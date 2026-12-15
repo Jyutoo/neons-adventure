@@ -1362,22 +1362,10 @@ function triggerBaby(row, automatic) {
   // Update baby button state
   baby.element.title = `奶娃 (${baby.usesLeft}/${baby.maxUses} 次)`;
   if (baby.usesLeft > 0) {
-    // Set cooldown for next use
+    // Cooldown state is synced by render() from game.time; no polling timer.
     baby.cooldownUntil = game.time + 10 * upgradeEffects.babyCooldownMul;
     baby.element.disabled = true;
     baby.element.classList.add('cooling');
-    // Re-enable after cooldown
-    const cooldownEnd = baby.cooldownUntil;
-    const checkCooldown = () => {
-      if (game.time >= cooldownEnd && baby.usesLeft > 0) {
-        baby.element.disabled = false;
-        baby.element.classList.remove('cooling');
-      }
-    };
-    const intervalId = setInterval(() => {
-      checkCooldown();
-      if (game.time >= cooldownEnd || baby.usesLeft <= 0) clearInterval(intervalId);
-    }, 200);
   } else {
     baby.element.classList.add('performing');
     baby.element.disabled = true;
@@ -1533,7 +1521,17 @@ function updateHealth(element, entity) {
   element.querySelector('.health-fill').style.width = `${ratio * 100}%`;
 }
 
+function syncBabyButtons() {
+  game.babies.forEach(baby => {
+    if (!baby || !baby.element) return;
+    const cooling = baby.usesLeft > 0 && game.time < baby.cooldownUntil;
+    baby.element.classList.toggle('cooling', cooling);
+    baby.element.disabled = baby.usesLeft <= 0 || cooling;
+  });
+}
+
 function render() {
+  syncBabyButtons();
   syncCollection('plants', game.plants, plant => {
     const element = document.createElement('div');
     element.className = `entity plant ${plant.type}`;

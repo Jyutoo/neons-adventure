@@ -475,6 +475,34 @@ test('Integration: a level-gated character is sold no purchase button', () => {
   assert.equal(ProgressStore.upgradeLevel(stored(env.save), 'horse'), 0);
 });
 
+test('Integration: baby cooldown needs no background timer and re-enables on render', () => {
+  const intervals = new Set();
+  let nextId = 1;
+  const env = boot({
+    files: TOWER_FILES,
+    save: seedV3({ highestCleared: 1, selectedLevel: 1, upgrades: { egg: 1 } }),
+    globals: {
+      setInterval() { const id = nextId++; intervals.add(id); return id; },
+      clearInterval(id) { intervals.delete(id); }
+    }
+  });
+  const api = env.global.__nailongTower;
+  api.game.sound = false;
+  api.startLevel(1);
+  api.spawnZombie('basic', 0);
+  const baby = api.game.babies[0];
+  baby.element.click();
+
+  assert.equal(intervals.size, 0, '奶娃冷却不能再启动 setInterval 轮询');
+  assert.equal(baby.element.disabled, true);
+  assert.equal(baby.element.classList.contains('cooling'), true);
+
+  api.game.time = baby.cooldownUntil + 0.1;
+  api.render();
+  assert.equal(baby.element.disabled, false, '冷却结束由渲染同步恢复按钮');
+  assert.equal(baby.element.classList.contains('cooling'), false);
+});
+
 // ── 5. Mode A level configuration ──────────────────────────────────────────
 
 test('Integration: all twelve tower levels report their waves through the page', () => {

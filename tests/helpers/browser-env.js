@@ -29,6 +29,17 @@ function createNode() {
       contains(name) { return classes.has(name); }
     },
     appendChild(child) { self.children.push(child); return child; },
+    append(...children) { children.forEach(child => self.children.push(child)); },
+    play() { return Promise.resolve(); },
+    pause() {},
+    getContext() {
+      return {
+        clearRect() {}, drawImage() {}, putImageData() {},
+        getImageData(x, y, width, height) {
+          return { data: new Uint8ClampedArray(Math.max(0, width * height * 4)) };
+        }
+      };
+    },
     remove() {},
     addEventListener(type, listener) {
       if (!listeners.has(type)) listeners.set(type, []);

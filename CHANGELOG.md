@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 移除奶娃冷却轮询定时器
+
+**更新类型：** 塔防状态同步与资源泄漏修复
+
+**改动内容：** 删除 `triggerBaby()` 中每次大笑创建的 200ms `setInterval` 轮询（暂停时 `game.time` 不前进会导致清理条件永不满足，旧按钮持续被轮询）。改为 `render()` 每帧通过 `syncBabyButtons()` 按 `game.time` 与 `cooldownUntil` 同步按钮禁用与 `cooling` 状态，冷却结束后按钮与样式照常自动恢复。测试 DOM 桩补齐 `append`、`getContext`、`play`、`pause` 以支持触发真实奶娃表演路径。
+
+**影响范围：** `src/js/game.js`、`tests/integration.test.js`、`tests/helpers/browser-env.js`。
+
+**验证：** 先新增失败用例（点击奶娃大笑不创建任何定时器，冷却到点后 `render()` 恢复按钮），再实现；全量 `node --test tests/*.test.js` 204 项通过，`node --check src/js/game.js` 通过。
+
+---
+
 ## 2026-12-16 横版选关记住上次选择
 
 **更新类型：** 选关交互与存档字段补充
