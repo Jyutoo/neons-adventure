@@ -371,6 +371,20 @@ test('Integration: checkCharacterUnlocks is idempotent and persists its result',
   assert.deepEqual(stored(save).unlocked, once, 'normalize already persisted the derived unlocks');
 });
 
+test('Integration: full clear replaces the next-level chip and reset copy lists what is cleared', () => {
+  const save = seedV3({ milkCoin: 0, highestCleared: 12, selectedLevel: 12 });
+  const { env } = bootTower(save);
+  const chip = env.document.getElementById('homeNextChip').textContent.replace(/\s+/g, ' ').trim();
+  assert.match(chip, /已通关全部 12 关/);
+  assert.doesNotMatch(chip, /下一关/);
+
+  env.global.showResetConfirm();
+  const modalText = env.nodes.get('modal').innerHTML;
+  for (const item of ['奶币', '强化等级', '两个模式', '无尽最佳', '已解锁角色']) {
+    assert.ok(modalText.includes(item), `重置说明缺少「${item}」`);
+  }
+});
+
 // ── 4. Upgrade shop purchase path ──────────────────────────────────────────
 
 test('Integration: buying an upgrade spends exactly the price the shop renders', () => {

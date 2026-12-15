@@ -680,7 +680,12 @@ function renderHome() {
   $('homeCleared').textContent = progress.highestCleared;
   $('homeUnlocked').textContent = progress.unlocked.length;
   $('homeRosterCount').textContent = progress.unlocked.length;
-  $('homeNextLevel').textContent = nextChallengeLevel();
+  const nextChip = $('homeNextChip');
+  if (progress.highestCleared >= MAX_LEVEL) {
+    nextChip.textContent = `已通关全部 ${MAX_LEVEL} 关`;
+  } else {
+    nextChip.innerHTML = `下一关 <b id="homeNextLevel">${nextChallengeLevel()}</b>`;
+  }
   renderLevelTrack();
   renderLevelPreview();
   renderRoster();
@@ -803,7 +808,7 @@ function showResetConfirm() {
   showModal(`
     <span class="modal-kicker">重置进度</span>
     <h2>重新开始庭院守护？</h2>
-    <p>奶币、强化等级、累计记录、关卡进度与已解锁角色都会清空，无法恢复。</p>
+    <p>奶币、强化等级、两个模式的通关与选关记录、无尽最佳、已解锁角色都会清空（回到初始四人），无法恢复。</p>
     <div class="result-actions">
       <button class="secondary-button" id="resetCancel">取消</button>
       <button class="danger-button" id="resetConfirm">确认重置</button>
