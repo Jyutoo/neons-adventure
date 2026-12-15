@@ -839,7 +839,7 @@ function spawnZombie(type, row = Math.floor(Math.random() * ROWS), summoned = fa
     biteTimer: .4, attackTimer: .8, eating: false,
     poisonUntil: 0, poisonTick: 0, slowUntil: 0,
     jumped: false, skillCount: 0, nextSkill: game.time + 5, enraged: false,
-    knockbackProtected: false, knockbackGraceUntil: 0,
+    knockbackGraceUntil: 0,
     dying: false, deathAt: 0, fallTilt: 0
   });
   game.spawned++;
@@ -988,10 +988,9 @@ function updatePlants(dt) {
       sound('hit');
     } else if (plant.type === 'ox' || plant.type === 'goat' || plant.type === 'horse') {
       damageZombie(target, type.damage);
-      const canKnock = plant.type !== 'ox' && !target.eating && !target.knockbackProtected && game.time >= target.knockbackGraceUntil;
+      const canKnock = plant.type !== 'ox' && !target.eating && game.time >= target.knockbackGraceUntil;
       if (canKnock) {
         target.x += plant.type === 'goat' ? 65 : 48;
-        target.knockbackProtected = true;
         target.knockbackGraceUntil = game.time + 4;
         if (plant.type === 'horse') {
           spawnEffect('', (plant.x + target.x) / 2, plant.y, 'charge-effect', Math.max(80, target.x - plant.x));
@@ -1154,10 +1153,7 @@ function updateZombies(dt) {
           spawnEffect('重击！', blocker.x, blocker.y - 40, 'combat-text damage');
         }
         sound('bite');
-        if (!game.plants.includes(blocker)) {
-          zombie.eating = false;
-          zombie.knockbackProtected = false;
-        }
+        if (!game.plants.includes(blocker)) zombie.eating = false;
       }
     } else {
       const slowed = zombie.slowUntil > game.time;
@@ -1925,6 +1921,7 @@ window.__nailongTower = {
   finishGame,
   placeUnit,
   spawnZombie,
+  updatePlants,
   spawnCustard,
   collectCustard,
   checkCharacterUnlocks,

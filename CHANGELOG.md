@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 击退抗性按时间窗口失效
+
+**更新类型：** 塔防战斗规则修复
+
+**改动内容：** 奶羊 / 奶马的击退抗性不再依赖 `knockbackProtected` 布尔锁（旧实现只有该敌人吃掉一株植物才清零，4 秒 `knockbackGraceUntil` 到期后仍会永久免击退）。现在只以 `knockbackGraceUntil` 时间戳判定：击退后 4 秒内不可再被击退，到期自动恢复；移除 `knockbackProtected` 字段与相关重置。调试句柄补导出 `updatePlants` 供规则验证。
+
+**影响范围：** `src/js/game.js`、`tests/integration.test.js`。
+
+**验证：** 先新增失败用例（首次击退 65px → 窗口内不再击退 → 4 秒后可再次击退），再实现；全量 `node --test tests/*.test.js` 205 项通过。
+
+---
+
 ## 2026-12-16 修正玩法页命名
 
 **更新类型：** 界面文案一致性

@@ -385,6 +385,34 @@ test('Integration: full clear replaces the next-level chip and reset copy lists 
   }
 });
 
+test('Integration: knockback immunity expires after its 4 second window', () => {
+  const { api } = bootTower(seedV3({ highestCleared: 10, selectedLevel: 1 }));
+  api.game.sound = false;
+  api.startLevel(1);
+  api.spawnCustard(500, 200, false, 500);
+  api.collectCustard(api.game.custards.at(-1).id);
+  assert.equal(api.placeUnit('goat', 0, 2), true);
+  const plant = api.game.plants.at(-1);
+  api.spawnZombie('basic', 0);
+  const zombie = api.game.zombies.at(-1);
+  zombie.x = plant.x + 20;
+  const startX = zombie.x;
+
+  api.updatePlants(0.5);
+  assert.equal(zombie.x, startX + 65, '第一次命中击退 65px');
+
+  api.game.time += 1;
+  plant.timer = 0;
+  api.updatePlants(0.01);
+  const afterProtectedHit = zombie.x;
+  assert.equal(afterProtectedHit, startX + 65, '4 秒抗性窗口内不能再次击退');
+
+  api.game.time += 4;
+  plant.timer = 0;
+  api.updatePlants(0.01);
+  assert.equal(zombie.x, afterProtectedHit + 65, '抗性窗口到期后应能再次击退，而不是永久免疫');
+});
+
 // ── 4. Upgrade shop purchase path ──────────────────────────────────────────
 
 test('Integration: buying an upgrade spends exactly the price the shop renders', () => {
