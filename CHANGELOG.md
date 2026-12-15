@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 横版受击硬直与 DoT 规则修复
+
+**更新类型：** 横版战斗手感与数值公平性修复
+
+**改动内容：** `damageEnemy()` 增加 `isDot` 参数，灼烧跳伤不再设置 `hurt`、不累计连击、不触发 `hitstop` 与震屏；Boss 受击只保留闪白并继续推进动作计时（不再在整个 `hurt` 期间提前 return 冻结冲锋 / 跳砸 / 召唤），精英怪在 `hurt` 期间也继续蓄力计时，普通杂兵保留原有受击硬直。Boss 与杂兵的灼烧调用显式传入 DoT 标记。
+
+**影响范围：** `src/js/action.js`、`tests/boss-settlement.test.js`。
+
+**验证：** 先新增 3 项失败用例（灼烧不触发硬直/连击/顿帧、Boss 受击时 `actionTimer` 继续增长、精英 `windup` 在受击期间继续减少），再实现；全量 `node --test tests/*.test.js` 208 项通过，`node --check src/js/action.js` 通过。
+
+---
+
 ## 2026-12-16 击退抗性按时间窗口失效
 
 **更新类型：** 塔防战斗规则修复

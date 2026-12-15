@@ -284,18 +284,20 @@
     };
   }
 
-  function damageEnemy(enemy, amount, knockback, direction) {
+  function damageEnemy(enemy, amount, knockback, direction, isDot = false) {
     if (enemy.hp <= 0) return;
     enemy.hp -= amount;
-    enemy.hurt = 0.2;
+    if (!isDot) {
+      enemy.hurt = 0.2;
+      state.combo.count += 1;
+      state.combo.timer = 2;
+      state.combo.max = Math.max(state.combo.max, state.combo.count);
+      state.hitstop = Math.max(state.hitstop, 0.045);
+      state.shake = Math.max(state.shake, 0.14);
+    }
     enemy.x += knockback * enemy.cfg.knockbackResist * direction;
     if (knockback > 0) sound('hit');
     spawnEffect(`-${Math.round(amount)}`, enemy.x, enemy.y - 130, 'damage-number');
-    state.combo.count += 1;
-    state.combo.timer = 2;
-    state.combo.max = Math.max(state.combo.max, state.combo.count);
-    state.hitstop = Math.max(state.hitstop, 0.045);
-    state.shake = Math.max(state.shake, 0.14);
     if (enemy.hp <= 0) {
       enemy.dying = 0.4;
       enemy.state = 'dying';
@@ -677,7 +679,7 @@
     }
     if (boss.burnUntil > state.time && state.time >= boss.burnTick) {
       boss.burnTick += 1;
-      damageEnemy(boss, DATA.player.fire.burnDps * state.player.persistentDotDamageMul, 0, 1);
+      damageEnemy(boss, DATA.player.fire.burnDps * state.player.persistentDotDamageMul, 0, 1, true);
       if (boss.hp <= 0) return;
     }
     if (!boss.phase2 && boss.hp <= boss.maxHp * DATA.boss.phase2At) {
@@ -686,11 +688,8 @@
       announceWave('奶康暴怒');
       state.shake = Math.max(state.shake, 0.5);
     }
-    if (boss.hurt > 0) {
-      boss.hurt = Math.max(0, boss.hurt - dt);
-      boss.state = 'hurt';
-      return;
-    }
+    // Hurt is a visual flash only: it must not pause windup or action timers.
+    if (boss.hurt > 0) boss.hurt = Math.max(0, boss.hurt - dt);
     if (state.time < boss.stunUntil) {
       boss.state = 'stun';
       return;
@@ -795,13 +794,16 @@
     if (enemy.hp <= 0) { enemy.dying = Math.max(0, enemy.dying - dt); return; }
     if (enemy.burnUntil > state.time && state.time >= enemy.burnTick) {
       enemy.burnTick += 1;
-      damageEnemy(enemy, DATA.player.fire.burnDps * state.player.persistentDotDamageMul, 0, 1);
+      damageEnemy(enemy, DATA.player.fire.burnDps * state.player.persistentDotDamageMul, 0, 1, true);
       if (enemy.hp <= 0) return;
     }
     if (enemy.hurt > 0) {
       enemy.hurt = Math.max(0, enemy.hurt - dt);
-      enemy.state = 'hurt';
-      return;
+      // Regular enemies flinch; elites keep their windup running while flashing.
+      if (enemy.type !== 'elite') {
+        enemy.state = 'hurt';
+        return;
+      }
     }
     const p = state.player;
     const dx = p.x - enemy.x;

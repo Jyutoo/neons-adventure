@@ -68,3 +68,49 @@ test('player death in the boss phase does not report a win', () => {
   assert.equal(state.status, 'lost');
   assert.doesNotMatch(overlay.innerHTML, /闯关成功/);
 });
+
+test('burn ticks do not stagger, build combo or trigger hitstop', () => {
+  const { api, state } = bootLevel();
+  state.spawnQueue = [];
+  const enemy = api.spawnEnemy('basic', state.player.x + 300);
+  state.combo.count = 0;
+  state.combo.max = 0;
+  state.hitstop = 0;
+  state.shake = 0;
+
+  api.damageEnemy(enemy, 3, 0, 1, true);
+
+  assert.equal(enemy.hurt, 0, 'DoT 不应触发受击硬直');
+  assert.equal(state.combo.count, 0, 'DoT 不应增加连击');
+  assert.equal(state.combo.max, 0);
+  assert.equal(state.hitstop, 0, 'DoT 不应触发顿帧');
+  assert.equal(state.shake, 0);
+});
+
+test('boss keeps advancing its action timer while hurt', () => {
+  const { api, state } = bootLevel();
+  const boss = enterBossPhase(api);
+  state.spawnQueue = [];
+  boss.cooldown = 0;
+  api.update(0.016);
+  assert.ok(boss.action, 'Boss 应已开始技能');
+  const before = boss.actionTimer;
+
+  boss.hurt = 0.2;
+  api.update(0.05);
+
+  assert.ok(boss.actionTimer > before, '受击不应暂停 Boss 动作计时，否则冲锋/跳砸会被拖慢');
+});
+
+test('elite windup continues through hurt flash', () => {
+  const { api, state } = bootLevel();
+  state.spawnQueue = [];
+  const elite = api.spawnEnemy('elite', state.player.x + 60);
+  elite.state = 'windup';
+  elite.windup = 0.5;
+  elite.hurt = 0.2;
+
+  api.update(0.1);
+
+  assert.ok(elite.windup < 0.5, '精英蓄力不应被受击闪白冻结');
+});
