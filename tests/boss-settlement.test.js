@@ -114,3 +114,22 @@ test('elite windup continues through hurt flash', () => {
 
   assert.ok(elite.windup < 0.5, '精英蓄力不应被受击闪白冻结');
 });
+
+test('boss shows the windup warning class during the last 0.3s of a skill', () => {
+  const { api, state } = bootLevel();
+  const boss = enterBossPhase(api);
+  state.spawnQueue = [];
+  boss.action = 'slam';
+  boss.windup = 0.8;
+  boss.actionTimer = 0.6;
+  boss.actionResolved = false;
+  boss.state = 'windup';
+  boss.hurt = 0;
+  boss.cooldown = 99;
+
+  api.update(0.05);
+
+  assert.equal(boss.el.classList.contains('windup'), true,
+    'Boss 剩余前摇不足 0.3s 时应出现蓄力预警类');
+  assert.equal(boss.el.classList.contains('charging'), false);
+});

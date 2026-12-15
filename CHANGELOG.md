@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 补全 Boss 蓄力预警与冲锋视觉
+
+**更新类型：** 横版 Boss 可读性修复
+
+**改动内容：** 修复 `syncEnemyElements()` 的蓄力预警条件：Boss 的 `windup` 是技能总前摇（0.7/0.8s），旧判断 `enemy.windup < 0.3` 恒不成立；改为用剩余时间 `windup - actionTimer` 判定，最后 0.3 秒正确出现 `windup` 类。`action.css` 为 Boss 蓄力增加红橙脉冲滤镜动画，并为原本没有样式的 `charging` 状态补充冲锋高亮。
+
+**影响范围：** `src/js/action.js`、`src/css/action.css`、`tests/boss-settlement.test.js`。
+
+**验证：** 先新增失败用例（Boss 剩余前摇 0.15s 时带 `windup` 类且未冲锋），再实现；全量 `node --test tests/*.test.js` 209 项通过，`node --check src/js/action.js` 通过。
+
+---
+
 ## 2026-12-16 横版受击硬直与 DoT 规则修复
 
 **更新类型：** 横版战斗手感与数值公平性修复

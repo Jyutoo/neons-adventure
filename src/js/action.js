@@ -1007,7 +1007,10 @@
         enemyLayer.appendChild(el);
       }
       enemy.el.style.transform = `translate3d(${enemy.x}px, ${enemy.y}px, 0) translate(-50%, -100%)`;
-      enemy.el.classList.toggle('windup', enemy.state === 'windup' && enemy.windup < 0.3);
+      const windupRemaining = enemy.type === 'boss'
+        ? Math.max(0, enemy.windup - enemy.actionTimer)
+        : enemy.windup;
+      enemy.el.classList.toggle('windup', enemy.state === 'windup' && windupRemaining < 0.3);
       enemy.el.classList.toggle('hurt', enemy.hurt > 0);
       enemy.el.classList.toggle('dying', enemy.dying > 0);
       enemy.el.style.opacity = enemy.dying > 0 ? String(Math.max(0, enemy.dying / 0.4)) : '1';
