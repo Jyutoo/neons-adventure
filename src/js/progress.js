@@ -26,7 +26,7 @@
     goat: 6, rooster: 7, pig: 8, horse: 9, dragon: 10
   };
   const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
-    'endlessBest', 'selectedLevel', 'unlocked', 'upgrades'];
+    'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades'];
 
   function intOf(value, fallback) {
     const num = Math.floor(Number(value));
@@ -51,6 +51,7 @@
       actionHighestCleared: 0,
       endlessBest: { wave: 0, kills: 0, date: null },
       selectedLevel: 1,
+      actionSelectedLevel: 1,
       unlocked: [...STARTING_UNITS],
       upgrades: defaultUpgrades()
     };
@@ -93,13 +94,16 @@
   function normalize(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
     const highestCleared = Math.max(0, Math.min(MAX_LEVEL, intOf(source.highestCleared, 0)));
+    const endlessBest = normalizeEndlessBest(source.endlessBest);
     return {
       milkCoin: Math.max(0, intOf(source.milkCoin, 0)),
       highestCleared,
       actionHighestCleared: Math.max(0, Math.min(MAX_LEVEL, intOf(source.actionHighestCleared, 0))),
-      endlessBest: normalizeEndlessBest(source.endlessBest),
+      endlessBest,
       selectedLevel: Math.max(1, Math.min(MAX_LEVEL, Math.min(highestCleared + 1,
         intOf(source.selectedLevel, 1)))),
+      actionSelectedLevel: Math.max(1, Math.min(actionLevelsUnlocked(endlessBest.wave),
+        intOf(source.actionSelectedLevel, 1))),
       unlocked: normalizeUnlocked(source.unlocked, highestCleared),
       upgrades: normalizeUpgrades(source.upgrades)
     };
@@ -115,6 +119,7 @@
       endlessBest: { wave: 0, kills: 0, date: null },
       selectedLevel: Math.max(1, Math.min(MAX_LEVEL, Math.min(highestCleared + 1,
         intOf(source.selectedLevel, 1)))),
+      actionSelectedLevel: 1,
       unlocked: normalizeUnlocked(source.unlocked, highestCleared),
       upgrades: defaultUpgrades()
     };

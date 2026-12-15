@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 横版选关记住上次选择
+
+**更新类型：** 选关交互与存档字段补充
+
+**改动内容：** 共享存档新增 `actionSelectedLevel`（默认 1；读取 / 写入时按当前无尽波次可解锁的关卡数夹紧）。横版选关页进入时恢复上次选中的关卡，点击可选关卡或通过 `selectLevel()` 切换时都会写入存档，不再每次回到第 1 关；`migrateV1` 与 v3 旧档缺省该字段时归一化为 1。
+
+**影响范围：** `src/js/progress.js`、`src/js/action-levels.js`、`tests/action-levels-ui.test.js`、`tests/progress-store.test.js`、`tests/save-migration.test.js`。
+
+**验证：** 先新增失败用例（重新进入恢复第 3 关、越界选择夹紧到已解锁关卡），再实现；全量 `node --test tests/*.test.js` 203 项通过。
+
+---
+
 ## 2026-12-16 修正全通与重置文案
 
 **更新类型：** 界面文案与状态显示修复

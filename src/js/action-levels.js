@@ -62,7 +62,10 @@ function renderLevelTrack() {
 }
 
 function selectLevel(level) {
-  selectedLevel = level;
+  const picked = Math.floor(Number(level));
+  const safe = Number.isFinite(picked) ? picked : 1;
+  selectedLevel = Math.max(1, Math.min(MAX_LEVEL, unlockedLevel(), safe));
+  ProgressStore.update(saved => { saved.actionSelectedLevel = selectedLevel; });
   renderLevelTrack();
   renderLevelPreview();
   renderUnlockHint();
@@ -132,8 +135,10 @@ function init() {
   document.getElementById('actionEndlessBest').textContent = best?.wave > 0 ? `第 ${best.wave} 波` : '暂无';
   const milkCoinEl = document.getElementById('milkCoinBalance');
   if (milkCoinEl) milkCoinEl.textContent = progress.milkCoin || 0;
+  selectedLevel = progress.actionSelectedLevel || 1;
   renderLevelTrack();
-  selectLevel(1);
+  renderLevelPreview();
+  renderUnlockHint();
 }
 
 init();

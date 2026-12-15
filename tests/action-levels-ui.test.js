@@ -58,3 +58,23 @@ test('available level clicks still select the level and start the correct battle
   page.nodes.get('startButton').click();
   assert.equal(page.global.location.href, 'action.html?mode=level&level=2');
 });
+
+test('level select restores the last chosen level instead of always starting at level 1', () => {
+  const save = createStorage({
+    [ProgressStore.SAVE_KEY]: JSON.stringify({ endlessBest: { wave: 9 }, actionHighestCleared: 0 })
+  });
+  const files = ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action-levels.js'];
+  const first = boot({ files, save });
+  assert.match(first.nodes.get('levelPreview').innerHTML, /<h3>第 1 关<\/h3>/);
+
+  first.global.selectLevel(3);
+  assert.equal(ProgressStore.load(save).actionSelectedLevel, 3);
+
+  const second = boot({ files, save });
+  assert.match(second.nodes.get('levelPreview').innerHTML, /<h3>第 3 关<\/h3>/);
+});
+
+test('stored level selection is clamped to the levels unlocked by endless', () => {
+  const page = bootLevels({ endlessBest: { wave: 2 }, actionSelectedLevel: 9 });
+  assert.match(page.nodes.get('levelPreview').innerHTML, /<h3>第 1 关<\/h3>/);
+});

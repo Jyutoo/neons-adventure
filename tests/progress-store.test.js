@@ -17,7 +17,7 @@ const V2 = ProgressStore.V2_SAVE_KEY;
 const V3 = ProgressStore.SAVE_KEY;
 
 const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
-  'endlessBest', 'selectedLevel', 'unlocked', 'upgrades'];
+  'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades'];
 
 test('a brand new player starts with 0 milkCoin and no legacy currency field', () => {
   const save = createStorage();

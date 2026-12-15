@@ -29,7 +29,7 @@ function readStoredV3(storage) {
 }
 
 const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
-  'endlessBest', 'selectedLevel', 'unlocked', 'upgrades'];
+  'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades'];
 
 // ── migrateV1：字段换算 ──────────────────────────────────────────────────────
 
