@@ -187,7 +187,8 @@ test('Integration: out-of-range legacy values are clamped before any page reads 
   const raw = ProgressStore.load(seedV1(junk));
   assert.equal(raw.milkCoin, 0, 'a negative legacy wallet floors to 0');
   assert.equal(raw.highestCleared, ProgressStore.MAX_LEVEL, 'the legacy track is capped to 12 levels');
-  assert.deepEqual(raw.unlocked, ['pig', ...ProgressStore.STARTING_UNITS], 'unknown units are dropped, starting units kept');
+  assert.deepEqual([...raw.unlocked].sort(), [...ProgressStore.ALL_UNITS].sort(),
+    'unknown units are dropped; with 12 levels cleared every gated character is registered');
 
   // 塔防开局不会再对奶币做 150 保底，也不会把 legacy 余额写成开局奶黄。
   const tower = bootTower(seedV1(junk));
@@ -357,7 +358,7 @@ test('Integration: checkCharacterUnlocks is idempotent and persists its result',
     unlocked: [...ProgressStore.STARTING_UNITS]
   });
   const { api } = bootTower(save);
-  assert.equal(api.progress.unlocked.length, ProgressStore.STARTING_UNITS.length);
+  assert.equal(api.progress.unlocked.length, 10, '6 个关卡门槛解锁 + 4 个初始角色，读取时即补全');
 
   api.checkCharacterUnlocks();
   const once = [...api.progress.unlocked];
@@ -367,7 +368,7 @@ test('Integration: checkCharacterUnlocks is idempotent and persists its result',
   assert.equal(api.progress.unlocked.length, new Set(api.progress.unlocked).size);
   assert.equal(api.isUnlocked('rooster'), true);
   assert.equal(api.isUnlocked('pig'), false, 'pig still waits for level 8');
-  assert.deepEqual(stored(save).unlocked, once, 'the unlock is written to the shared save');
+  assert.deepEqual(stored(save).unlocked, once, 'normalize already persisted the derived unlocks');
 });
 
 // ── 4. Upgrade shop purchase path ──────────────────────────────────────────

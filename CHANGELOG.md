@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 统一角色解锁状态与计数
+
+**更新类型：** 解锁逻辑修复
+
+**改动内容：** `ProgressStore.normalize()` 在读取 / 迁移 / 写入存档时，按 `highestCleared` 与角色门槛补全 `unlocked` 列表（保留旧档已拥有的角色），使 `isCharacterUnlocked()`、首页「已解锁 / 可用」计数、角色图鉴与强化页使用同一份结果，修复旧存档或迁移后「图鉴全亮但计数仍是 4/13」的矛盾。`checkCharacterUnlocks()` 改为对比结算前的解锁快照只负责弹出新解锁提示，不再重复写档。
+
+**影响范围：** `src/js/progress.js`、`src/js/game.js`、`tests/unlock-logic.test.js`、`tests/progress-store.test.js`、`tests/integration.test.js`。
+
+**验证：** 先更新并新增失败用例（陈旧 `unlocked` 读取时补全并落盘、关卡门槛解锁、已达门槛角色 toast），再实现；全量 `node --test tests/*.test.js` 200 项通过，全部 JS `node --check` 通过。
+
+---
+
 ## 2026-12-16 拆分局内奶黄与局外奶币
 
 **更新类型：** 货币体系重构与界面文案同步

@@ -41,7 +41,9 @@ test('v1 save survives an endless record written before the tower page loads', (
   const progress = ProgressStore.load(save);
   assert.equal(progress.milkCoin, 350);
   assert.equal(progress.highestCleared, 5);
-  assert.deepEqual(progress.unlocked, old.unlocked);
+  assert.deepEqual([...progress.unlocked].sort(),
+    [...new Set([...old.unlocked, 'egg', 'snake', 'ox', 'monkey', 'rabbit', 'dog', 'tiger'])].sort(),
+    'owned units kept and level-gate unlocks completed');
   assert.deepEqual(progress.endlessBest, { wave: 3, kills: 12, date: '2026-10-25' });
 });
 
@@ -122,4 +124,15 @@ test('mode B levels unlock three endless waves apart', () => {
   assert.equal(ProgressStore.actionLevelsUnlocked(6), 3);
   assert.equal(ProgressStore.actionLevelsUnlocked(33), 12);
   assert.equal(ProgressStore.actionLevelsUnlocked(999), 12);
+});
+
+test('stale unlocked list is completed from highestCleared when loading', () => {
+  const save = createStorage();
+  const progress = ProgressStore.update(p => {
+    p.highestCleared = 10;
+    p.unlocked = ['egg', 'snake', 'ox', 'monkey'];
+  }, save);
+  assert.equal(progress.unlocked.length, ProgressStore.ALL_UNITS.length);
+  assert.equal(progress.unlocked.includes('dragon'), true);
+  assert.equal(JSON.parse(save.getItem(V3)).unlocked.length, ProgressStore.ALL_UNITS.length);
 });

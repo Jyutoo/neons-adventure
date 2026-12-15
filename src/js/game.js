@@ -71,20 +71,18 @@ function isUnlocked(key) {
   return ProgressStore.isCharacterUnlocked(key, progress);
 }
 
-function checkCharacterUnlocks() {
-  let newUnlocks = [];
+// `progress.unlocked` is completed by ProgressStore.normalize() from
+// `highestCleared`; this only reports characters that were not owned before
+// this settlement (pass the pre-save snapshot so the toast stays accurate).
+function checkCharacterUnlocks(knownUnlocked = progress.unlocked) {
+  const known = new Set(knownUnlocked);
+  const newUnlocks = [];
   for (const [char, level] of Object.entries(CHARACTER_UNLOCK_LEVELS)) {
-    if (progress.highestCleared >= level && !progress.unlocked.includes(char)) {
-      progress.unlocked.push(char);
+    if (progress.highestCleared >= level && !known.has(char)) {
       newUnlocks.push(TYPES[char].name);
     }
   }
-  if (newUnlocks.length > 0) {
-    saveProgress(saved => {
-      saved.unlocked = [...new Set([...saved.unlocked, ...progress.unlocked])];
-    });
-    toast(`解锁新角色：${newUnlocks.join('、')}`);
-  }
+  if (newUnlocks.length > 0) toast(`解锁新角色：${newUnlocks.join('、')}`);
 }
 
 function seededRandom(seed) {
@@ -1436,6 +1434,7 @@ function finishGame(won) {
   updatePauseButton();
   sound(won ? 'win' : 'lose');
   const level = game.levelIndex;
+  const unlockedBefore = [...progress.unlocked];
   let settlement = { firstClear: false, reward: 0 };
   saveProgress(saved => {
     // 只按通关结果结算奶币；局内剩余奶黄不结转、不入账。
@@ -1443,7 +1442,7 @@ function finishGame(won) {
   });
   const firstClear = settlement.firstClear;
   const reward = settlement.reward;
-  if (firstClear) checkCharacterUnlocks();
+  if (firstClear) checkCharacterUnlocks(unlockedBefore);
   renderHome();
   lastResult = {
     won, level, reward, firstClear, milkCoin: progress.milkCoin,

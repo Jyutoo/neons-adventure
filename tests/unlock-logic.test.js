@@ -57,31 +57,25 @@ test('通关 0 关时只有四个初始角色，也不会弹解锁提示', () =>
   assert.equal(toastText(env), '');
 });
 
-test('通关第 2 关解锁奶鼠（toast 用角色中文名）', () => {
-  const { env, api } = towerWithProgress({ highestCleared: 2 });
-  api.checkCharacterUnlocks();
+test('读取存档时即按最高通关补全 unlocked，奶鼠随第 2 关记录直接登记', () => {
+  const { env, api, save } = towerWithProgress({ highestCleared: 2 });
   assert.ok(api.progress.unlocked.includes('rat'));
   assert.deepEqual(sorted(api.progress.unlocked), sorted([...STARTING, 'rat']));
-  assert.match(toastText(env), /解锁新角色/);
-  assert.match(toastText(env), /奶鼠/);
+  assert.deepEqual(sorted(persisted(save).unlocked), sorted([...STARTING, 'rat']));
+  assert.equal(toastText(env), '', '只补登记不弹解锁提示');
 });
 
 test('通关第 5 关解锁奶鼠、奶兔、奶狗、奶虎，奶羊还不解锁', () => {
-  const { env, api } = towerWithProgress({ highestCleared: 5 });
-  api.checkCharacterUnlocks();
+  const { api } = towerWithProgress({ highestCleared: 5 });
   for (const key of ['rat', 'rabbit', 'dog', 'tiger']) {
     assert.ok(api.progress.unlocked.includes(key), `${key} 应已解锁`);
   }
   assert.equal(api.progress.unlocked.includes('goat'), false);
   assert.deepEqual(sorted(api.progress.unlocked), sorted([...STARTING, 'rat', 'rabbit', 'dog', 'tiger']));
-  for (const name of ['奶鼠', '奶兔', '奶狗', '奶虎']) {
-    assert.ok(toastText(env).includes(name), `toast 缺少 ${name}`);
-  }
 });
 
 test('通关第 10 关解锁全部十三个角色', () => {
   const { api } = towerWithProgress({ highestCleared: 10 });
-  api.checkCharacterUnlocks();
   const all = [...STARTING, ...Object.keys(GATES)];
   assert.equal(all.length, ProgressStore.ALL_UNITS.length);
   assert.deepEqual(sorted(api.progress.unlocked), sorted(all));
@@ -99,7 +93,6 @@ test('已登记的角色不会被重复加进解锁列表', () => {
 
 test('通关第 7 关解锁到奶鸡，奶猪/奶马/奶龙仍未解锁', () => {
   const { api } = towerWithProgress({ highestCleared: 7 });
-  api.checkCharacterUnlocks();
   for (const key of ['rat', 'rabbit', 'dog', 'tiger', 'goat', 'rooster']) {
     assert.ok(api.progress.unlocked.includes(key), `${key} 应已解锁`);
   }
@@ -148,15 +141,9 @@ test('解锁检查是幂等的，第二次运行不再新增', () => {
   assert.equal(JSON.stringify(persisted(save)), storedAfterFirst, '第二次运行不该改存档');
 });
 
-test('解锁结果会写回存档，登记前卡池也已按关卡门槛放行', () => {
-  const { api, save } = towerWithProgress({ highestCleared: 2 });
-  // 生产的 isUnlocked 判定是"达到门槛 或 已经拥有"，
-  // 所以 unlocked 列表还没登记奶鼠时，第 2 关通关本身就已经放行。
-  assert.equal(api.progress.unlocked.includes('rat'), false);
-  assert.equal(api.isUnlocked('rat'), true);
-
-  api.checkCharacterUnlocks();
-
-  assert.ok(persisted(save).unlocked.includes('rat'), 'unlocked 必须落盘，否则下次进页面又被锁');
-  assert.equal(api.isUnlocked('rat'), true);
+test('旧存档的陈旧 unlocked 与计数在读取时就被补全，并落盘', () => {
+  const { api, save } = towerWithProgress({ highestCleared: 10, unlocked: [...STARTING] });
+  assert.equal(api.progress.unlocked.length, ProgressStore.ALL_UNITS.length);
+  assert.equal(api.isUnlocked('dragon'), true);
+  assert.equal(persisted(save).unlocked.length, ProgressStore.ALL_UNITS.length);
 });

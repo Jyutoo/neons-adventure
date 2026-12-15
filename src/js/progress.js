@@ -56,11 +56,17 @@
     };
   }
 
-  function normalizeUnlocked(rawUnlocked) {
+  // `unlocked` is the authoritative owned list: keep migrated ownership and
+  // fill every character whose level gate has been cleared, so isCharacterUnlocked
+  // and UI counts never disagree.
+  function normalizeUnlocked(rawUnlocked, highestCleared = 0) {
     const list = Array.isArray(rawUnlocked)
       ? rawUnlocked.filter(key => ALL_UNITS.includes(key))
       : [];
     STARTING_UNITS.forEach(key => { if (!list.includes(key)) list.push(key); });
+    for (const [key, level] of Object.entries(CHARACTER_UNLOCK_LEVELS)) {
+      if (highestCleared >= level && !list.includes(key)) list.push(key);
+    }
     return [...new Set(list)];
   }
 
@@ -94,7 +100,7 @@
       endlessBest: normalizeEndlessBest(source.endlessBest),
       selectedLevel: Math.max(1, Math.min(MAX_LEVEL, Math.min(highestCleared + 1,
         intOf(source.selectedLevel, 1)))),
-      unlocked: normalizeUnlocked(source.unlocked),
+      unlocked: normalizeUnlocked(source.unlocked, highestCleared),
       upgrades: normalizeUpgrades(source.upgrades)
     };
   }
@@ -109,7 +115,7 @@
       endlessBest: { wave: 0, kills: 0, date: null },
       selectedLevel: Math.max(1, Math.min(MAX_LEVEL, Math.min(highestCleared + 1,
         intOf(source.selectedLevel, 1)))),
-      unlocked: normalizeUnlocked(source.unlocked),
+      unlocked: normalizeUnlocked(source.unlocked, highestCleared),
       upgrades: defaultUpgrades()
     };
   }
