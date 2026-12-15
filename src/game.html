@@ -43,9 +43,9 @@
             <p>庭院守护 <span></span> 奶家小院</p>
           </div>
         </div>
-        <div class="wallet-card" aria-label="奶黄记录">
+        <div class="wallet-card" aria-label="奶币记录">
           <div class="wallet-coin"><svg><use href="#i-coin"></use></svg></div>
-          <div class="wallet-balance"><span>奶黄余额</span><strong id="homeCoins" aria-live="polite">0</strong></div>
+          <div class="wallet-balance"><span>奶币余额</span><strong id="homeMilkCoin" aria-live="polite">0</strong></div>
           <div class="wallet-stats">
             <span>已通关 <b id="homeCleared">0</b> 关</span>
             <span>已解锁 <b id="homeUnlocked">4</b> / 13</span>
@@ -53,7 +53,7 @@
         </div>
         <div class="home-actions">
           <a href="index.html" class="ghost-button back-to-menu">返回主菜单</a>
-          <button id="resetProgressButton" class="ghost-button" title="清空奶黄、解锁与关卡记录">重置进度</button>
+          <button id="resetProgressButton" class="ghost-button" title="清空奶币、强化、解锁与关卡记录">重置进度</button>
         </div>
       </header>
 
@@ -77,9 +77,9 @@
           </div>
           <div id="levelPreview" class="level-preview"></div>
           <div class="home-tips">
-            <span>全局奶黄作为开局资源</span>
-            <span>通关获得额外奖励</span>
-            <span>剩余奶黄自动保留</span>
+            <span>每局奶黄从 0 开始</span>
+            <span>通关获得奶币奖励</span>
+            <span>局内奶黄仅本局有效</span>
           </div>
         </section>
 
@@ -92,7 +92,7 @@
             <span class="progress-chip">已解锁 <b id="homeRosterCount">4</b> / 13</span>
           </div>
           <div id="rosterGrid" class="roster-grid"></div>
-          <p class="roster-tip">通关获得奶黄，解锁角色永久保留。初始四人始终可用。</p>
+          <p class="roster-tip">通关获得奶币，解锁角色永久保留。初始四人始终可用。</p>
         </aside>
       </main>
 
@@ -115,7 +115,7 @@
       <div class="top-actions">
         <div class="resource-pill" id="resourcePill" aria-label="当前奶黄">
           <svg class="custard-icon"><use href="#i-custard"></use></svg>
-          <strong id="custardCount">150</strong>
+          <strong id="custardCount">0</strong>
           <span>奶黄</span>
         </div>
         <button class="icon-button" id="homeButton" title="返回主页" aria-label="返回主页"><svg><use href="#i-home"></use></svg></button>
@@ -181,6 +181,7 @@
   <div id="toast" class="toast" role="status"></div>
 
   <script src="js/progress.js"></script>
+  <script src="js/economy.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

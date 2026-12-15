@@ -865,21 +865,26 @@
     if (state.status !== 'playing') return;
     state.status = 'won';
     keys.clear();
-    // Save progress for level mode
+    // 闯关通关结算奶币：只在模式B 关卡模式结算，无尽不经过这里。
+    let settlement = { firstClear: false, reward: 0 };
     if (state.mode === 'level') {
       ProgressStore.update(saved => {
-        saved.actionHighestCleared = Math.max(saved.actionHighestCleared,
-          Math.min(ProgressStore.MAX_LEVEL, state.levelParam));
+        settlement = GameEconomy.settleActionLevel(saved, state.levelParam);
       });
     }
+    const milkCoin = ProgressStore.load().milkCoin;
     const total = Math.floor(state.time);
     const minutes = Math.floor(total / 60);
     const seconds = total % 60;
+    const rewardLine = state.mode === 'level'
+      ? `<p class="result-reward">${settlement.firstClear ? '首次通关奖励' : '重复通关奖励（30%）'}：<strong>+${settlement.reward} 奶币</strong> · 奶币余额 ${milkCoin}</p>`
+      : '';
     openOverlay(`
       <div class="result-card">
         <span class="eyebrow">闯关成功</span>
         <h2>第 ${state.levelParam} 关通过！</h2>
         <p>用时 ${minutes} 分 ${seconds} 秒，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
+        ${rewardLine}
         <div class="result-actions">
           <button id="retryButton" class="primary-button">再玩一次</button>
           <a class="primary-button ghost" href="action-levels.html">返回关卡选择</a>
@@ -960,6 +965,7 @@
       <span class="eyebrow">本局结束</span>
       <h2>奶娃倒下了</h2>
       <p>到达第 ${Math.min(state.screenIndex + 1, state.levelFlow.screens.length)} 屏，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
+      <p class="result-reward muted">本局未获得奶币；通关关卡才能获得奶币奖励。</p>
       <div class="result-actions">
         <button id="retryButton" class="primary-button">重新挑战</button>
         <a class="primary-button ghost" href="action-levels.html">返回关卡选择</a>
@@ -1107,6 +1113,7 @@
         <span class="eyebrow">无尽模式</span>
         <h2>${newRecord ? '新纪录！' : '挑战结束'}</h2>
         <p>坚持到第 ${state.wave} 波，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
+        <p class="result-reward muted">无尽模式不产出奶币；通关闯关关卡才能获得奶币。</p>
         <div class="result-actions">
           <button id="retryButton" class="primary-button">再来一局</button>
           <a class="primary-button ghost" href="index.html">返回主菜单</a>
@@ -1292,6 +1299,7 @@
         <h2>奶家人的奇妙冒险</h2>
         <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 普攻三连，空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
         <p>击杀敌人获得经验，升级时三选一强化。闯关模式三段清怪后挑战奶康；无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
+        <p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p>
         <div class="result-actions"><button id="helpClose" class="primary-button">知道了</button></div>
       </div>`);
     document.getElementById('helpClose').addEventListener('click', () => {

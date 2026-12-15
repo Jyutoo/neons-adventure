@@ -24,8 +24,8 @@ const ProgressStore = require('../src/js/progress.js');
 const { boot, createStorage } = require('./helpers/browser-env');
 
 const MAX = ProgressStore.MAX_UPGRADE_LEVEL;
-const TOWER_FILES = ['progress.js', 'game.js'];
-const ACTION_FILES = ['progress.js', 'action-data.js', 'action-logic.js', 'action.js'];
+const TOWER_FILES = ['progress.js', 'economy.js', 'game.js'];
+const ACTION_FILES = ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action.js'];
 
 function assertClose(actual, expected, tolerance, message) {
   assert.ok(Math.abs(actual - expected) <= tolerance,
@@ -213,7 +213,7 @@ test('Mode A: a save with no upgrade table stays neutral', () => {
 
   // The `progress.upgrades || {}` guard, hit with an incomplete progress object.
   api.progress = {
-    custard: 500, selectedLevel: 1, unlocked: [...ProgressStore.STARTING_UNITS]
+    milkCoin: 0, selectedLevel: 1, unlocked: [...ProgressStore.STARTING_UNITS]
   };
   const guarded = api.applyModeAUpgrades();
   assert.equal(guarded.babyUses, 1, 'missing upgrades key must behave like level 0');
@@ -244,7 +244,7 @@ test('Mode B: an empty upgrade table gives neutral values', () => {
   assert.equal(fresh.shieldHp, 0);
 
   // Same neutral result when the save carries no upgrades field at all.
-  env.save.data[ProgressStore.SAVE_KEY] = JSON.stringify({ custard: 500 });
+  env.save.data[ProgressStore.SAVE_KEY] = JSON.stringify({ milkCoin: 0 });
   const legacy = api.applyModeBUpgrades();
   assert.equal(legacy.attackDamageMul, 1, 'save without upgrades must stay neutral');
   assert.equal(legacy.shieldHp, 0, 'save without upgrades must not grant HP');

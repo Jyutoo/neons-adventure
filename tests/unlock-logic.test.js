@@ -23,13 +23,13 @@ const GATES = ProgressStore.CHARACTER_UNLOCK_LEVELS;
 // 把存档写进 localStorage 桩，再加载真实页面脚本，读取生产算出来的 progress。
 function towerWithProgress(overrides = {}) {
   const stored = {
-    custard: 500,
+    milkCoin: 0,
     highestCleared: 0,
     unlocked: [...STARTING],
     ...overrides
   };
   const save = createStorage({ [V2]: JSON.stringify(stored) });
-  const env = boot({ files: ['progress.js', 'game.js'], save });
+  const env = boot({ files: ['progress.js', 'economy.js', 'game.js'], save });
   const api = env.global.__nailongTower;
   api.game.sound = false;
   return { env, api, save };
@@ -128,7 +128,7 @@ test('通关第 1 关不解锁任何新角色', () => {
   assert.equal(toastText(env), '');
 });
 
-test('奶黄时代买下的角色保持可用（拥有即解锁）', () => {
+test('旧存档买下的角色保持可用（拥有即解锁）', () => {
   const { env, api } = towerWithProgress({ highestCleared: 0, unlocked: [...STARTING, 'dragon'] });
   api.checkCharacterUnlocks();
   assert.ok(api.progress.unlocked.includes('dragon'), 'dragon 不能被检查过程抹掉');

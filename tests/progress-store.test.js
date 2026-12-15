@@ -2,6 +2,9 @@
 /**
  * Issue #2 items 1, 2, 5, 6 — the shared save store.
  * These import production progress.js; nothing is re-implemented here.
+ *
+ * 货币拆分后：存档只保存奶币 `milkCoin`（默认 0），旧 v1 `coins` / v2 `custard`
+ * 在读取时迁移为奶币并删除旧键；模式A 局内奶黄不进入存档。
  */
 
 const test = require('node:test');
@@ -10,11 +13,18 @@ const ProgressStore = require('../src/js/progress.js');
 const { createStorage } = require('./helpers/browser-env');
 
 const V1 = ProgressStore.V1_SAVE_KEY;
-const V2 = ProgressStore.SAVE_KEY;
+const V2 = ProgressStore.V2_SAVE_KEY;
+const V3 = ProgressStore.SAVE_KEY;
 
-test('a brand new player keeps the starting 500 custard', () => {
+const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
+  'endlessBest', 'selectedLevel', 'unlocked', 'upgrades'];
+
+test('a brand new player starts with 0 milkCoin and no legacy currency field', () => {
   const save = createStorage();
-  assert.equal(ProgressStore.load(save).custard, 500);
+  const progress = ProgressStore.load(save);
+  assert.equal(progress.milkCoin, 0);
+  assert.equal(Object.prototype.hasOwnProperty.call(progress, 'custard'), false);
+  assert.deepEqual(Object.keys(JSON.parse(save.getItem(V3))).sort(), [...FIELDS].sort());
 });
 
 test('v1 save survives an endless record written before the tower page loads', () => {
@@ -29,33 +39,35 @@ test('v1 save survives an endless record written before the tower page loads', (
   }, save);
 
   const progress = ProgressStore.load(save);
-  assert.equal(progress.custard, 350);
+  assert.equal(progress.milkCoin, 350);
   assert.equal(progress.highestCleared, 5);
   assert.deepEqual(progress.unlocked, old.unlocked);
   assert.deepEqual(progress.endlessBest, { wave: 3, kills: 12, date: '2026-10-25' });
 });
 
-test('a partial v2 object never masks the legacy save', () => {
+test('a v2 record keeps the v1 balance when it does not carry its own custard', () => {
   const save = createStorage({
     [V1]: JSON.stringify({ coins: 900, highestCleared: 4, unlocked: ['egg', 'snake', 'ox', 'monkey', 'pig'] }),
     [V2]: JSON.stringify({ endlessBest: { wave: 7, kills: 40, date: '2026-10-25' } })
   });
   const progress = ProgressStore.load(save);
-  assert.equal(progress.custard, 900);
+  assert.equal(progress.milkCoin, 900);
   assert.equal(progress.highestCleared, 4);
   assert.equal(progress.unlocked.includes('pig'), true);
   assert.equal(progress.endlessBest.wave, 7);
+  assert.equal(save.getItem(V1), null);
+  assert.equal(save.getItem(V2), null);
 });
 
-test('loading persists a complete save and retires the v1 key', () => {
+test('loading persists a complete save and retires the legacy keys', () => {
   const save = createStorage({ [V1]: JSON.stringify({ coins: 120, highestCleared: 2 }) });
   ProgressStore.load(save);
   assert.equal(save.getItem(V1), null);
-  const stored = JSON.parse(save.getItem(V2));
-  for (const field of ['custard', 'highestCleared', 'actionHighestCleared',
-    'endlessBest', 'selectedLevel', 'unlocked', 'upgrades']) {
+  const stored = JSON.parse(save.getItem(V3));
+  for (const field of FIELDS) {
     assert.ok(Object.prototype.hasOwnProperty.call(stored, field), `${field} missing`);
   }
+  assert.equal(stored.milkCoin, 120);
 });
 
 test('characters kept by migration stay upgradeable', () => {
@@ -81,7 +93,7 @@ test('progress cannot point past the twelve level track', () => {
 });
 
 test('winning the final level does not select a thirteenth', () => {
-  const save = createStorage({ [V2]: JSON.stringify({ highestCleared: 11, selectedLevel: 12 }) });
+  const save = createStorage({ [V3]: JSON.stringify({ milkCoin: 0, highestCleared: 11, selectedLevel: 12 }) });
   const progress = ProgressStore.update(p => {
     p.highestCleared = 12;
     p.selectedLevel = Math.min(ProgressStore.MAX_LEVEL, 12 + 1);
@@ -89,17 +101,18 @@ test('winning the final level does not select a thirteenth', () => {
   assert.equal(progress.selectedLevel, 12);
 });
 
-test('junk values are coerced instead of trusted', () => {
+test('junk values are coerced and a leftover custard field is ignored', () => {
   const progress = ProgressStore.normalize({
-    custard: 'NaN', highestCleared: -5, unlocked: ['egg', 'wizard', 'egg'],
+    milkCoin: 'NaN', custard: 9999, highestCleared: -5, unlocked: ['egg', 'wizard', 'egg'],
     upgrades: { egg: 99, rat: -3, snake: 'four' }, endlessBest: 'oops'
   });
-  assert.equal(progress.custard, 0);
+  assert.equal(progress.milkCoin, 0);
   assert.equal(progress.highestCleared, 0);
   assert.deepEqual(progress.unlocked, ['egg', 'snake', 'ox', 'monkey']);
   assert.equal(progress.upgrades.egg, ProgressStore.MAX_UPGRADE_LEVEL);
   assert.equal(progress.upgrades.rat, 0);
   assert.equal(progress.upgrades.snake, 0);
+  assert.equal(Object.prototype.hasOwnProperty.call(progress, 'custard'), false);
   assert.deepEqual(progress.endlessBest, { wave: 0, kills: 0, date: null });
 });
 

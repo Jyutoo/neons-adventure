@@ -1,14 +1,14 @@
 (function () {
   const modals = Array.from(document.querySelectorAll('.modal'));
   const bestEls = Array.from(document.querySelectorAll('[data-best-wave]'));
-  const custardEls = Array.from(document.querySelectorAll('[data-custard-balance]'));
+  const milkCoinEls = Array.from(document.querySelectorAll('[data-milkcoin-balance]'));
 
   function readBest() {
     return ProgressStore.load().endlessBest;
   }
 
-  function readCustard() {
-    return ProgressStore.load().custard;
+  function readMilkCoin() {
+    return ProgressStore.load().milkCoin;
   }
 
   function renderBest() {
@@ -17,9 +17,9 @@
     bestEls.forEach(el => { el.textContent = label; });
   }
 
-  function renderCustard() {
-    const custard = readCustard();
-    custardEls.forEach(el => { el.textContent = custard; });
+  function renderMilkCoin() {
+    const milkCoin = readMilkCoin();
+    milkCoinEls.forEach(el => { el.textContent = milkCoin; });
   }
 
   function open(id) {
@@ -54,5 +54,5 @@
   });
 
   renderBest();
-  renderCustard();
+  renderMilkCoin();
 })();

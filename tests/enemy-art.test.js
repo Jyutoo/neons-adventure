@@ -54,7 +54,7 @@ test('src/assets/enemies/ 下恰好 8 个文件，无多余产物', () => {
 });
 
 test('模式A ZOMBIES 每项都有 image、文件在磁盘上、名字不含"僵尸"', () => {
-  const env = boot({ files: ['progress.js', 'game.js'] });
+  const env = boot({ files: ['progress.js', 'economy.js', 'game.js'] });
   const ZOMBIES = env.global.__nailongTower.ZOMBIES;
   assert.deepEqual(Object.keys(ZOMBIES), Object.keys(ART), '模式A 敌人表键集合变了');
   for (const [type, cfg] of Object.entries(ZOMBIES)) {
@@ -67,7 +67,7 @@ test('模式A ZOMBIES 每项都有 image、文件在磁盘上、名字不含"僵
 });
 
 test('模式A 渲染不再产出假护甲节点', () => {
-  const env = boot({ files: ['progress.js', 'game.js'] });
+  const env = boot({ files: ['progress.js', 'economy.js', 'game.js'] });
   const api = env.global.__nailongTower;
   api.game.sound = false;
   api.startLevel(1);
@@ -99,7 +99,7 @@ test('模式B enemies 与 boss 都有 image、文件在磁盘上、名字不含"
 
 test('模式B 渲染不再注入假护甲', () => {
   const env = boot({
-    files: ['progress.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action.js'],
     search: '?mode=level&level=1'
   });
   const api = env.global.window.__nailong;

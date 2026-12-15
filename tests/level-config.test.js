@@ -21,7 +21,7 @@ const LEVELS = Array.from({ length: MAX_LEVEL }, (_, i) => i + 1);
 
 // 关卡配置函数是纯函数，但只在浏览器脚本里定义，所以先加载真实页面再取句柄。
 function tower(save = createStorage()) {
-  const env = boot({ files: ['progress.js', 'game.js'], save });
+  const env = boot({ files: ['progress.js', 'economy.js', 'game.js'], save });
   const api = env.global.__nailongTower;
   api.game.sound = false;
   return { env, api };
@@ -151,12 +151,12 @@ test('levelWaves 的出场时间与间隔取自 levelWaveConfig', () => {
 
 // ── 奖励 ─────────────────────────────────────────────────────────────────────
 
-test('firstClearReward: 第 1 关 50 奶黄', () => {
+test('firstClearReward: 第 1 关 50 奶币', () => {
   const { api } = tower();
   assert.equal(api.firstClearReward(1), 50);
 });
 
-test('firstClearReward: 第 12 关 215 奶黄', () => {
+test('firstClearReward: 第 12 关 215 奶币', () => {
   const { api } = tower();
   assert.equal(api.firstClearReward(12), 215);
 });
@@ -167,7 +167,7 @@ test('firstClearReward: 每关线性 +15', () => {
     [50, 65, 80, 95, 110, 125, 140, 155, 170, 185, 200, 215]);
 });
 
-test('repeatReward: 首通奖励的三成，最低 10 奶黄', () => {
+test('repeatReward: 首通奖励的三成，最低 10 奶币', () => {
   const { api } = tower();
   assert.equal(api.repeatReward(1), 15);
   assert.equal(api.repeatReward(2), 19);
@@ -220,7 +220,7 @@ test('difficultyLabel: 十二关的标签都落在已定义的档位里', () => 
 test('关卡轨道封顶 12 关，页面不会接受第 13 关', () => {
   assert.equal(MAX_LEVEL, 12);
   const save = createStorage({
-    [V2]: JSON.stringify({ custard: 900, highestCleared: 12, selectedLevel: 12 })
+    [V2]: JSON.stringify({ milkCoin: 900, highestCleared: 12, selectedLevel: 12 })
   });
   const { env, api } = tower(save);
 

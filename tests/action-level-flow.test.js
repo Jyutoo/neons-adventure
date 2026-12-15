@@ -12,7 +12,7 @@ const Logic = require('../src/js/action-logic.js');
 const ProgressStore = require('../src/js/progress.js');
 const { boot, createStorage } = require('./helpers/browser-env');
 
-const FILES = ['progress.js', 'action-data.js', 'action-logic.js', 'action.js'];
+const FILES = ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action.js'];
 
 function bootAction(level) {
   const env = boot({

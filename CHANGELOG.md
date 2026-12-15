@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 拆分局内奶黄与局外奶币
+
+**更新类型：** 货币体系重构与界面文案同步
+
+**改动内容：** 将原「奶黄」拆为两套互不通用的货币。局内奶黄保留图标 `#i-custard`，模式A 每次进入 / 开始关卡都从 0 开始，仅靠局内收集与奶蛋、奶猪产出，放置消耗，不再跨关卡累计、不结转也不写档；删除开局的 150 保底写档与退出 / 结算的差额回写。局外持久货币改名「奶币」（存档字段 `milkCoin`，新玩家默认 0），只能通过模式A 或模式B 通关关卡获得：两模式共用奖励表，首通全额、重复通关 30%，失败、中途退出、无尽模式与其它途径均不产出；模式B 闯关首次接入通关奖励与结算显示，横版选关页显示奶币余额与关卡奖励。强化页「强化奶娃」改为只消耗奶币，改用 `ProgressStore.update()` + 纯逻辑 `buyUpgrade()` 并校验角色解锁、满级与余额，同时复用单个 AudioContext。新增无 DOM 模块 `economy.js` 集中奖励表、通关结算与强化定价；`progress.js` 存档升为 v3，读取时把 v1 `coins` / v2 `custard` 全额迁移为奶币并删除旧键，残留 `custard` 字段不再被读取。首页、塔防大厅、强化页、横版选关与结算、帮助说明、README 与 AGENTS 的命名与来源说明同步更新；模式A 局内 HUD、奶黄产出与消耗文案保持「奶黄」。
+
+**影响范围：** `src/js/economy.js`（新增）、`src/js/progress.js`、`src/js/game.js`、`src/js/upgrade.js`、`src/js/action.js`、`src/js/action-levels.js`、`src/js/menu.js`、`src/index.html`、`src/game.html`、`src/upgrade.html`、`src/action.html`、`src/action-levels.html`、`src/css/menu.css`、`src/css/upgrade.css`、`src/css/action.css`、`src/css/action-levels.css`、`tests/*.test.js`、`README.md`、`AGENTS.md`；存档键由 v2 升为 `nailong-vs-zombies-progress-v3`，旧余额转为奶币，已购强化与通关记录保留。
+
+**验证：** 先新增货币拆分失败用例再实现；全量 `node --test tests/*.test.js` 通过（覆盖默认 0 奶币、v1/v2→v3 迁移与层级合并、模式A 固定 0 开局与退出 / 失败 / 通关不结转、模式B 首通 / 重复 / 无尽不产出、强化只扣奶币与拒绝未解锁 / 满级 / 余额不足），全部 JS `node --check` 通过。用本地服务与无头 Chrome 实测 1280×900 与 390×844：首页与强化页奶币余额与文案、帮助弹窗、v2 旧档 321 迁移为奶币并清理旧键、强化扣款 150→50 与余额不足拒绝、塔防大厅奶币 1000 而开局 HUD 奶黄 0（奶滴图标不变）、点击自然掉落奶黄收集 25、离开确认文案、受控结算（调用 `finishGame(true)`，非人工通关）首通 +50 奶币且局内剩余不结转、横版受控结算（调用 `winLevel()`）首通 +50 与重复 +15、无尽结算不发奶币、横版选关预览奖励；首页 / 强化页 / 选关页窄屏无横向溢出。控制台无 JS 异常，仅保留既有 favicon 404 与无用户手势合成点击触发的 AudioContext 自动播放提示。
+
+---
+
 ## 2026-10-26 发布 v1.2
 
 **更新类型：** 版本发布与文档调整

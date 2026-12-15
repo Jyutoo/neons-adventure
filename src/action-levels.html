@@ -16,12 +16,14 @@
       <div class="header-stats">
         <span>已通关 <b id="actionCleared">0</b> 关</span>
         <span>无尽最佳：<b id="actionEndlessBest">暂无</b></span>
+        <span>奶币：<b id="milkCoinBalance">0</b></span>
       </div>
       <button id="backButton" class="ghost-button">返回主菜单</button>
     </header>
 
     <div class="unlock-guidance">
       <p>解锁规则：无尽最佳每提高 3 波，解锁 1 个闯关关卡；闯关通关不会解锁下一关。</p>
+      <p>通关闯关关卡获得奶币：首次通关全额，重复通关 30%；无尽模式不产出奶币。</p>
       <p id="unlockHint" role="status" aria-live="polite"></p>
       <a href="action.html?mode=endless">去挑战无尽 →</a>
     </div>
@@ -39,6 +41,7 @@
   </div>
 
   <script src="js/progress.js"></script>
+  <script src="js/economy.js"></script>
   <script src="js/action-data.js"></script>
   <script src="js/action-logic.js"></script>
   <script src="js/action-levels.js"></script>

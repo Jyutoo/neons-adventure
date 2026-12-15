@@ -149,11 +149,11 @@ function enemyTypesForLevel(level) {
 }
 
 function firstClearReward(level) {
-  return 50 + (level - 1) * 15;
+  return GameEconomy.firstClearReward(level);
 }
 
 function repeatReward(level) {
-  return Math.max(10, Math.floor(firstClearReward(level) * .3));
+  return GameEconomy.repeatReward(level);
 }
 
 function difficultyLabel(level) {
@@ -219,7 +219,7 @@ const game = {
   waves: [],
   scaling: levelScaling(progress.selectedLevel),
   time: 0,
-  custard: 150,
+  custard: GameEconomy.START_CUSTARD,
   speed: 1,
   sound: true,
   plants: [],
@@ -577,16 +577,13 @@ function resetGame(autostart = false, level = progress.selectedLevel) {
   lastResult = null;
   const waves = levelWaves(level);
   const queue = buildQueue(waves);
-  const startCustard = Math.max(150, progress.custard);
-  if (startCustard > progress.custard) {
-    saveProgress(saved => { saved.custard = Math.max(150, saved.custard); });
-  }
+  // 局内奶黄每局固定从 0 开始，不读取也不改写存档奶币。
   Object.assign(game, {
     state: autostart ? 'running' : 'ready',
     levelIndex: level,
     waves,
     scaling: levelScaling(level),
-    time: 0, custard: startCustard, startCustard, speed: 1,
+    time: 0, custard: GameEconomy.START_CUSTARD, speed: 1,
     plants: [], zombies: [], projectiles: [], enemyProjectiles: [], custards: [], babies: [],
     selected: null, queue, spawned: 0, kills: 0,
     collected: 0, placed: 0, wave: -1, naturalTimer: 5,
@@ -662,11 +659,7 @@ function hideHome() {
 }
 
 function leaveToHome() {
-  if (game.state === 'running' || game.state === 'paused') {
-    saveProgress(saved => {
-      saved.custard = Math.max(0, saved.custard + game.custard - game.startCustard);
-    });
-  }
+  // 中途离开不结算：局内奶黄直接清空，不写回存档。
   progress = ProgressStore.load();
   stopBabyPerformances();
   showHome();
@@ -685,7 +678,7 @@ function nextChallengeLevel() {
 }
 
 function renderHome() {
-  $('homeCoins').textContent = progress.custard;
+  $('homeMilkCoin').textContent = progress.milkCoin;
   $('homeCleared').textContent = progress.highestCleared;
   $('homeUnlocked').textContent = progress.unlocked.length;
   $('homeRosterCount').textContent = progress.unlocked.length;
@@ -812,7 +805,7 @@ function showResetConfirm() {
   showModal(`
     <span class="modal-kicker">重置进度</span>
     <h2>重新开始庭院守护？</h2>
-    <p>奶黄、累计记录、关卡进度与已解锁角色都会清空，无法恢复。</p>
+    <p>奶币、强化等级、累计记录、关卡进度与已解锁角色都会清空，无法恢复。</p>
     <div class="result-actions">
       <button class="secondary-button" id="resetCancel">取消</button>
       <button class="danger-button" id="resetConfirm">确认重置</button>
@@ -1443,22 +1436,17 @@ function finishGame(won) {
   updatePauseButton();
   sound(won ? 'win' : 'lose');
   const level = game.levelIndex;
-  let firstClear = false;
-  let reward = 0;
+  let settlement = { firstClear: false, reward: 0 };
   saveProgress(saved => {
-    firstClear = won && level === saved.highestCleared + 1;
-    reward = won ? (firstClear ? firstClearReward(level) : repeatReward(level)) : 0;
-    // Apply this run's delta to the latest wallet, preserving other tabs' purchases.
-    saved.custard = Math.max(0, saved.custard + game.custard - game.startCustard + reward);
-    if (firstClear) {
-      saved.highestCleared = level;
-      saved.selectedLevel = Math.min(MAX_LEVEL, level + 1);
-    }
+    // 只按通关结果结算奶币；局内剩余奶黄不结转、不入账。
+    settlement = GameEconomy.settleTowerLevel(saved, level, won);
   });
+  const firstClear = settlement.firstClear;
+  const reward = settlement.reward;
   if (firstClear) checkCharacterUnlocks();
   renderHome();
   lastResult = {
-    won, level, reward, firstClear, custard: progress.custard,
+    won, level, reward, firstClear, milkCoin: progress.milkCoin,
     kills: game.kills, collected: game.collected, placed: game.placed
   };
   showResult(lastResult);
@@ -1470,19 +1458,19 @@ function showResult(result) {
   const isFinal = won && level === MAX_LEVEL;
   const title = isFinal ? '全部关卡通关！' : won ? `第 ${level} 关守住啦！` : '敌人闯进奶家了';
   const copy = isFinal
-    ? `你守住了全部 ${MAX_LEVEL} 关，包括奶康镇守的最终决战。随时可以重复挑战任意关卡刷奶黄。`
+    ? `你守住了全部 ${MAX_LEVEL} 关，包括奶康镇守的最终决战。随时可以重复挑战任意关卡赚奶币。`
     : won
       ? firstClear
-        ? `首次通关第 ${level} 关，获得额外奶黄奖励，第 ${level + 1} 关正式解锁。`
-        : `再次守住第 ${level} 关，重复通关获得 30% 额外奖励。`
-      : `第 ${level} 关防守失败，剩余奶黄已保留。调整阵容再来一次。`;
+        ? `首次通关第 ${level} 关，获得奶币奖励，第 ${level + 1} 关正式解锁。`
+        : `再次守住第 ${level} 关，重复通关获得 30% 奶币奖励。`
+      : `第 ${level} 关防守失败，本局未获得奶币，剩余奶黄不保留。调整阵容再来一次。`;
   const rewardBox = reward > 0
     ? `<div class="result-reward">
         <svg><use href="#i-coin"></use></svg>
-        <div><strong>+${reward}</strong><span>${firstClear ? '首通额外奖励' : '重复通关奖励 · 30%'}</span></div>
-        <small>奶黄余额 ${result.custard}</small>
+        <div><strong>+${reward}</strong><span>${firstClear ? '首通奶币奖励' : '重复通关奖励 · 30% 奶币'}</span></div>
+        <small>奶币余额 ${result.milkCoin}</small>
       </div>`
-    : `<div class="result-reward muted"><span>剩余奶黄已保留 · 余额 ${result.custard}</span></div>`;
+    : `<div class="result-reward muted"><span>本局未获得奶币 · 奶币余额 ${result.milkCoin}</span></div>`;
   const actions = won
     ? `<div class="result-actions">
         ${isFinal ? '' : '<button class="primary-button" id="nextLevelButton">下一关<svg><use href="#i-play"></use></svg></button>'}
@@ -1706,7 +1694,7 @@ function requestHome() {
   pauseBabyPerformances();
   updatePauseButton();
   showModal(`
-    <span class="modal-kicker">返回主页</span><h2>离开当前关卡？</h2><p>当前剩余奶黄将带回主页，通关奖励不再发放。</p>
+    <span class="modal-kicker">返回主页</span><h2>离开当前关卡？</h2><p>离开后本局剩余奶黄会清空，且不发放通关奶币奖励。</p>
     <div class="result-actions"><button class="secondary-button" id="leaveCancel">继续守护</button><button class="danger-button" id="leaveConfirm">返回主页</button></div>`, 'compact');
   $('leaveCancel').addEventListener('click', resumeGame);
   $('leaveConfirm').addEventListener('click', leaveToHome);
@@ -1736,7 +1724,8 @@ function showHelp() {
   showModal(`
     <span class="modal-kicker">玩法说明</span><h2>守护奶家小院</h2>
     <div class="help-list">
-      <div><strong>关卡与奶黄</strong><br>每关有多波敌人（5-10波，随关卡递增）。首次通关获得全额奶黄并解锁下一关；重复挑战旧关卡获得 30% 奶黄；失败不扣奶黄。</div>
+      <div><strong>关卡与奶币</strong><br>每关有多波敌人（5-10波，随关卡递增）。首次通关获得全额奶币奖励并解锁下一关；重复挑战已通关关卡获得 30% 奶币奖励；失败不扣奶币，也不会获得奶币。</div>
+      <div><strong>奶黄与奶币</strong><br>每局开局奶黄从 0 开始，靠收集发光的奶黄以及奶蛋、奶猪产出；局内奶黄只在当局使用，不会带到下一关或带出。奶币只能通过通关关卡获得，只能在主页「强化奶娃」中消耗，与局内奶黄互不通用。</div>
       <div><strong>奶家人解锁</strong><br>初始可用奶蛋、奶蛇、奶牛、奶猴。其他奶家人通过通关对应关卡自动解锁（通关第 2 关解锁奶鼠，第 3 关解锁奶兔，依此类推）。</div>
       <div><strong>收集与放置</strong><br>点击发光的奶黄收集资源。拖动左侧卡牌到空草地即可种植；也可以点击卡牌后点击草地放置。小铲子可移除角色。</div>
       <div><strong>奶娃的最后防线</strong><br>每行奶娃都可点击触发捧腹大笑，击倒本行普通敌人并重创大块头与奶康；敌人突破时也会自动触发。升级后可多次使用，冷却后恢复。</div>

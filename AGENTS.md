@@ -12,6 +12,7 @@
 | 横版选关 | `src/action-levels.html`、`src/css/action-levels.css`、`src/js/action-levels.js` |
 | 永久强化 | `src/upgrade.html`、`src/css/upgrade.css`、`src/js/upgrade.js` |
 | 共用存档 | `src/js/progress.js` |
+| 奶币规则 / 强化定价 | `src/js/economy.js` |
 | 横版数值 / 纯逻辑 | `src/js/action-data.js` / `src/js/action-logic.js` |
 | 测试 / 真实脚本加载器 | `tests/*.test.js` / `tests/helpers/browser-env.js` |
 
@@ -36,17 +37,19 @@ node --check src/js/game.js
 
 ## 界面与命名
 
-- 延续绿色庭院背景、奶油白面板、深绿文字；黄色用于主要操作与奶黄。维持清晰层级，避免重新引入深色科技风。
+- 延续绿色庭院背景、奶油白面板、深绿文字；黄色用于主要操作与局内奶黄。维持清晰层级，避免重新引入深色科技风。
 - 首页「庭院守护」「亲自上阵」是同等主入口；「强化奶娃」为右上角小型次要入口，使用单色购物车图标，不喧宾夺主。
+- 命名边界：局外（首页、强化页、塔防大厅、横版选关 / 结算）只显示「奶币」并使用硬币图标；战斗内只显示局内资源「奶黄」。`#i-custard` 与 `.custard-icon` 仅属于局内奶黄，保持不变；帮助与说明可同时解释两者关系。
 - 模式A 固定 12 关，不称为「无尽守护」；无尽仅属于模式B。模式B 主角为奶娃，技能名称为「音波」，不要写回奶龙或喷火。
 - 保留锁定、选中、余额不足等状态的可辨识性；调整 HUD 时保护战斗区域和既有实体几何。
 
 ## 存档、货币与解锁
 
-- `progress.js` 是唯一存档入口，页面先加载它再加载业务脚本。存档键 `nailong-vs-zombies-progress-v2` 保持不变；v1 迁移后删除旧键。新增字段同步维护默认值、`FIELDS`、`normalize()` 与迁移测试；v2 未携带的字段不能覆盖 v1 迁移值。
-- 页面修改前读取最新存档，只改本次操作负责的字段，禁止回写陈旧整档缓存。普通更新优先用 `ProgressStore.update()`，塔防用 `saveProgress(mutator)`；仅明确的重置操作可以清空进度。
-- `progress.custard` 是全局钱包，`game.custard` 是塔防局内资源。开局读取最新余额与强化，保底 150，记录 `game.startCustard`；退出 / 结算把 `game.custard - game.startCustard` 加到最新钱包，结算再加奖励，余额最低为 0。退出不能重新初始化一局触发保底。
-- `leaveToHome()` 仅在 `running` / `paused` 保存未结算局；`won` / `lost` / `ready` 返回不再入账。首通奖励按结算时最新记录判断，防止重复奖励。
+- `progress.js` 是唯一存档入口，页面先加载它（再加载 `economy.js`）后加载业务脚本。当前存档键为 `nailong-vs-zombies-progress-v3`；读取时按层合并 v1（`coins`）→ v2（`custard`）→ v3（`milkCoin`），旧余额全额转为奶币后删除旧键。新增字段同步维护默认值、`FIELDS`、`normalize()` 与迁移测试；旧层未携带的字段不能覆盖下层迁移值。v3 存档不得再写入 `custard` 字段。
+- 页面修改前读取最新存档，只改本次操作负责的字段，禁止回写陈旧整档缓存。普通更新使用 `ProgressStore.update()`，塔防用 `saveProgress(mutator)`；强化页也必须走 `ProgressStore.update()` + `GameEconomy.buyUpgrade()`；仅明确的重置操作可以清空进度。
+- 货币边界：`progress.milkCoin` 是唯一持久货币「奶币」，新玩家默认 0。奶币只能通过模式A / 模式B 通关关卡结算发放（`GameEconomy.settleTowerLevel()` / `settleActionLevel()`：首通全额、重复 30%）；失败、中途退出、无尽模式不发放，也没有开局保底、余额带入或与奶黄兑换。奶币只能在强化页经 `GameEconomy.buyUpgrade()` 消耗，并校验角色解锁、满级与余额。
+- `game.custard` 是模式A 局内资源「奶黄」，每局固定从 `GameEconomy.START_CUSTARD`（0）开始，只由局内收集 / 奶蛋 / 奶猪产出、放置角色消耗；仅当局有效，不跨关卡累计、不写回存档。`leaveToHome()` 与失败结算不改存档货币；通关只按奖励表入账奶币，局内剩余奶黄不结转。
+- 首通奖励按结算时最新记录判断，防止重复奖励：模式A 以 `highestCleared + 1` 判首通并推进选关；模式B 以 `level > actionHighestCleared` 判首通并只抬升最高记录。两模式通关奖励共用 `economy.js` 的同一奖励表。
 - 两模式上限均为 `ProgressStore.MAX_LEVEL`（12）。塔防拒绝越界，最终关不提供下一关；角色按塔防通关解锁，已拥有即保持解锁。
 - 横版关卡按 `ProgressStore.actionLevelsUnlocked(endlessWave)` 解锁，每 3 波增加一关。选关页显示解锁目标，战斗入口独立校验，不能只在 UI 上加锁。
 - 永久强化上限为 `MAX_UPGRADE_LEVEL`（7），两模式分别通过 `applyModeAUpgrades()` / `applyModeBUpgrades()` 注入。修改效果时验证其确实被战斗读取，而非只改变显示值。

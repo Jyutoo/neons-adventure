@@ -68,6 +68,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid #527b37; outline-offs
 .result-card { width: min(520px, 82%); padding: 30px 32px; border-radius: 24px; background: var(--cream); border: 1px solid #e0e9d0; box-shadow: 0 24px 60px rgba(30,49,23,.2); text-align: center; }
 .result-card h2 { margin: 6px 0 12px; color: var(--ink); font-size: 30px; }
 .result-card p { margin: 0 0 20px; color: var(--muted); line-height: 1.7; }
+.result-card p.result-reward { margin-top: -8px; color: var(--ink); font-weight: 700; }
+.result-card p.result-reward strong { color: #9a6a1f; font-variant-numeric: tabular-nums; }
+.result-card p.result-reward.muted { color: var(--muted); font-weight: 600; font-size: 13px; }
 .result-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 22px; border-radius: 14px; border: 1px solid #ebc445; background: linear-gradient(180deg, #ffe978, #ffd852); color: #624719; font-weight: 800; text-decoration: none; cursor: pointer; box-shadow: 0 3px 0 rgba(201,152,34,.2); transition: background .18s ease, box-shadow .18s ease; }
 .primary-button:hover { background: #ffed91; box-shadow: 0 4px 12px rgba(201,152,34,.18); }

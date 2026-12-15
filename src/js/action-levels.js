@@ -81,13 +81,18 @@ function renderLevelPreview() {
   const progress = loadProgress();
   const actionCleared = progress.actionHighestCleared || 0;
   const isCleared = selectedLevel <= actionCleared;
+  const firstClear = selectedLevel > actionCleared;
   const combatSegments = ActionLogic.levelConfig(selectedLevel).screens.filter(screen => !screen.boss).length;
+  const reward = firstClear
+    ? GameEconomy.firstClearReward(selectedLevel)
+    : GameEconomy.repeatReward(selectedLevel);
 
   preview.innerHTML = `
     <div class="preview-main">
       <span class="preview-kicker">LEVEL ${String(selectedLevel).padStart(2, '0')} · ${isBoss ? 'BOSS 关' : '闯关'}</span>
       <h3>第 ${selectedLevel} 关</h3>
       <p class="preview-desc">${isCleared ? '已通关 · ' : ''}${combatSegments} 段战斗 + 奶康 Boss 战</p>
+      <p class="preview-reward">${firstClear ? '首通奖励' : '重复通关奖励（30%）'}：<strong>+${reward} 奶币</strong> · 奶币余额 ${progress.milkCoin || 0}</p>
     </div>
     <div class="preview-action">
       <button id="startButton" class="primary-button">${isCleared ? '再次闯关' : '开始闯关'}</button>
@@ -125,6 +130,8 @@ function init() {
   document.getElementById('actionCleared').textContent = progress.actionHighestCleared || 0;
   const best = progress.endlessBest;
   document.getElementById('actionEndlessBest').textContent = best?.wave > 0 ? `第 ${best.wave} 波` : '暂无';
+  const milkCoinEl = document.getElementById('milkCoinBalance');
+  if (milkCoinEl) milkCoinEl.textContent = progress.milkCoin || 0;
   renderLevelTrack();
   selectLevel(1);
 }

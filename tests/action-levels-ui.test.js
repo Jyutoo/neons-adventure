@@ -7,7 +7,7 @@ const ProgressStore = require('../src/js/progress');
 
 function bootLevels(progress = {}) {
   return boot({
-    files: ['progress.js', 'action-data.js', 'action-logic.js', 'action-levels.js'],
+    files: ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action-levels.js'],
     save: createStorage({ [ProgressStore.SAVE_KEY]: JSON.stringify(progress) })
   });
 }

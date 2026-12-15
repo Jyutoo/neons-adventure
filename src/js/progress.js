@@ -2,13 +2,17 @@
 
    Every page (tower defence, action mode, level select, upgrade shop, main
    menu) must read and write progress through this module. A partial save is
-   always completed from the defaults and, when present, the legacy v1 save,
-   so no page can silently zero out another page's fields. */
+   always completed from the defaults and, when present, the legacy v1/v2
+   saves, so no page can silently zero out another page's fields.
+
+   Persisted currencies: only `milkCoin` (奶币), earned from level clears and
+   spent on upgrades. Mode A's in-run 奶黄 is not persisted here. */
 
 (function (root) {
   'use strict';
 
-  const SAVE_KEY = 'nailong-vs-zombies-progress-v2';
+  const SAVE_KEY = 'nailong-vs-zombies-progress-v3';
+  const V2_SAVE_KEY = 'nailong-vs-zombies-progress-v2';
   const V1_SAVE_KEY = 'nailong-vs-zombies-progress-v1';
   const MAX_LEVEL = 12;
   const MAX_UPGRADE_LEVEL = 7;
@@ -21,7 +25,7 @@
     rat: 2, rabbit: 3, dog: 4, tiger: 5,
     goat: 6, rooster: 7, pig: 8, horse: 9, dragon: 10
   };
-  const FIELDS = ['custard', 'highestCleared', 'actionHighestCleared',
+  const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
     'endlessBest', 'selectedLevel', 'unlocked', 'upgrades'];
 
   function intOf(value, fallback) {
@@ -42,7 +46,7 @@
 
   function defaultProgress() {
     return {
-      custard: 500,
+      milkCoin: 0,
       highestCleared: 0,
       actionHighestCleared: 0,
       endlessBest: { wave: 0, kills: 0, date: null },
@@ -84,7 +88,7 @@
     const source = raw && typeof raw === 'object' ? raw : {};
     const highestCleared = Math.max(0, Math.min(MAX_LEVEL, intOf(source.highestCleared, 0)));
     return {
-      custard: Math.max(0, intOf(source.custard, 0)),
+      milkCoin: Math.max(0, intOf(source.milkCoin, 0)),
       highestCleared,
       actionHighestCleared: Math.max(0, Math.min(MAX_LEVEL, intOf(source.actionHighestCleared, 0))),
       endlessBest: normalizeEndlessBest(source.endlessBest),
@@ -99,7 +103,7 @@
     const source = v1Data && typeof v1Data === 'object' ? v1Data : {};
     const highestCleared = Math.max(0, Math.min(MAX_LEVEL, intOf(source.highestCleared, 0)));
     return {
-      custard: Math.max(0, intOf(source.coins, 0)),
+      milkCoin: Math.max(0, intOf(source.coins, 0)),
       highestCleared,
       actionHighestCleared: 0,
       endlessBest: { wave: 0, kills: 0, date: null },
@@ -110,15 +114,38 @@
     };
   }
 
+  // v2 的全局钱包字段是 custard；拆分后全额转为奶币，其他记录原样保留。
+  function migrateV2(v2Data) {
+    const source = v2Data && typeof v2Data === 'object' ? v2Data : {};
+    return normalize({
+      milkCoin: source.custard,
+      highestCleared: source.highestCleared,
+      actionHighestCleared: source.actionHighestCleared,
+      endlessBest: source.endlessBest,
+      selectedLevel: source.selectedLevel,
+      unlocked: source.unlocked,
+      upgrades: source.upgrades
+    });
+  }
+
   // Layered so a save written by one page cannot erase fields owned by another:
-  // defaults, then the legacy v1 save, then only the fields v2 actually carries.
-  function mergeProgress(rawV1, rawV2) {
-    const base = rawV1 && typeof rawV1 === 'object' ? migrateV1(rawV1) : defaultProgress();
-    if (!rawV2 || typeof rawV2 !== 'object') return base;
-    const cleaned = normalize(rawV2);
-    const merged = {};
-    for (const field of FIELDS) {
-      merged[field] = has(rawV2, field) ? cleaned[field] : base[field];
+  // defaults, then the legacy v1 save, then only fields v2 actually carries,
+  // then only fields v3 actually carries.
+  function mergeProgress(rawV1, rawV2, rawV3) {
+    let merged = defaultProgress();
+    if (rawV1 && typeof rawV1 === 'object') merged = migrateV1(rawV1);
+    if (rawV2 && typeof rawV2 === 'object') {
+      const cleanedV2 = migrateV2(rawV2);
+      for (const field of FIELDS) {
+        const legacyField = field === 'milkCoin' ? 'custard' : field;
+        if (has(rawV2, legacyField)) merged[field] = cleanedV2[field];
+      }
+    }
+    if (rawV3 && typeof rawV3 === 'object') {
+      const cleanedV3 = normalize(rawV3);
+      for (const field of FIELDS) {
+        if (has(rawV3, field)) merged[field] = cleanedV3[field];
+      }
     }
     return merged;
   }
@@ -140,10 +167,12 @@
   function load(storage) {
     const store = storage || localStorage;
     const rawV1 = readJson(store, V1_SAVE_KEY);
-    const progress = normalize(mergeProgress(rawV1, readJson(store, SAVE_KEY)));
+    const rawV2 = readJson(store, V2_SAVE_KEY);
+    const progress = normalize(mergeProgress(rawV1, rawV2, readJson(store, SAVE_KEY)));
     save(progress, store);
     try {
       if (rawV1) store.removeItem(V1_SAVE_KEY);
+      if (rawV2) store.removeItem(V2_SAVE_KEY);
     } catch {}
     return progress;
   }
@@ -178,6 +207,7 @@
 
   const api = {
     SAVE_KEY,
+    V2_SAVE_KEY,
     V1_SAVE_KEY,
     MAX_LEVEL,
     MAX_UPGRADE_LEVEL,
@@ -187,6 +217,7 @@
     defaultProgress,
     normalize,
     migrateV1,
+    migrateV2,
     mergeProgress,
     load,
     save,

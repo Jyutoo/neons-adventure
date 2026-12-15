@@ -30,17 +30,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const ProgressStore = require('../src/js/progress.js');
+const GameEconomy = require('../src/js/economy.js');
 const DATA = require('../src/js/action-data.js');
 const { boot, createStorage } = require('./helpers/browser-env');
 
 const V1 = ProgressStore.V1_SAVE_KEY;
-const V2 = ProgressStore.SAVE_KEY;
+const V2 = ProgressStore.V2_SAVE_KEY;
+const V3 = ProgressStore.SAVE_KEY;
 
 // Load order taken from each HTML page's own <script> tags.
-const TOWER_FILES = ['progress.js', 'game.js'];                                   // game.html
-const ACTION_FILES = ['progress.js', 'action-data.js', 'action-logic.js', 'action.js']; // action.html
-const SHOP_FILES = ['progress.js', 'upgrade.js'];                                 // upgrade.html
-const LEVELS_FILES = ['progress.js', 'action-data.js', 'action-logic.js', 'action-levels.js']; // action-levels.html
+const TOWER_FILES = ['progress.js', 'economy.js', 'game.js'];                                   // game.html
+const ACTION_FILES = ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action.js']; // action.html
+const SHOP_FILES = ['progress.js', 'economy.js', 'upgrade.js'];                                 // upgrade.html
+const LEVELS_FILES = ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action-levels.js']; // action-levels.html
 
 // ── Drivers (they only read/seed production output) ────────────────────────
 
@@ -56,9 +58,13 @@ function seedV2(v2Data) {
   return createStorage({ [V2]: JSON.stringify(v2Data) });
 }
 
+function seedV3(v3Data) {
+  return createStorage({ [V3]: JSON.stringify(v3Data) });
+}
+
 // What a page last wrote into the shared save.
 function stored(save) {
-  return JSON.parse(save.getItem(V2));
+  return JSON.parse(save.getItem(V3));
 }
 
 // Objects built inside a VM context carry that context's prototypes, so strict
@@ -97,7 +103,7 @@ function upgradeCard(env, key) {
 
 // The price the shop itself shows, straight off the card.
 function renderedPrice(card) {
-  const match = card.innerHTML.match(/强化：(\d+) 奶黄/);
+  const match = card.innerHTML.match(/强化：(\d+) 奶币/);
   return match ? Number(match[1]) : null;
 }
 
@@ -138,7 +144,7 @@ test('Integration: legacy v1 save migrates through the tower page into a complet
   const progress = api.progress;
 
   // Values carried over by production.
-  assert.equal(progress.custard, 1200);
+  assert.equal(progress.milkCoin, 1200);
   assert.equal(progress.highestCleared, 5);
   assert.equal(progress.selectedLevel, 4);
   assert.equal(progress.actionHighestCleared, 0);
@@ -165,7 +171,7 @@ test('Integration: legacy v1 save migrates through the tower page into a complet
 test('Integration: a fresh player boots the tower page with the store defaults', () => {
   const { api, save } = bootTower();
   assert.deepEqual(plain(api.progress), ProgressStore.defaultProgress());
-  assert.equal(api.progress.custard, 500);
+  assert.equal(api.progress.milkCoin, 0);
   assert.equal(api.progress.highestCleared, 0);
   assert.equal(api.progress.selectedLevel, 1);
   assert.deepEqual(plain(api.progress.unlocked), ProgressStore.STARTING_UNITS);
@@ -179,22 +185,26 @@ test('Integration: out-of-range legacy values are clamped before any page reads 
     unlocked: ['wizard', 'pig', 'pig']
   };
   const raw = ProgressStore.load(seedV1(junk));
-  assert.equal(raw.custard, 0, 'a negative legacy wallet floors to 0');
+  assert.equal(raw.milkCoin, 0, 'a negative legacy wallet floors to 0');
   assert.equal(raw.highestCleared, ProgressStore.MAX_LEVEL, 'the legacy track is capped to 12 levels');
   assert.deepEqual(raw.unlocked, ['pig', ...ProgressStore.STARTING_UNITS], 'unknown units are dropped, starting units kept');
 
-  // The tower page then applies its own 150 entry floor on the way in.
-  assert.equal(bootTower(seedV1(junk)).api.progress.custard, 150);
+  // 塔防开局不会再对奶币做 150 保底，也不会把 legacy 余额写成开局奶黄。
+  const tower = bootTower(seedV1(junk));
+  assert.equal(tower.api.progress.milkCoin, 0);
+  assert.equal(tower.api.game.custard, 0);
 
-  // A v2 save claiming a level nobody cleared is pulled back to the track.
-  assert.equal(bootTower(seedV2({ custard: 700, highestCleared: 0, selectedLevel: 8 })).api.progress.selectedLevel, 1);
+  // A legacy v2 save's custard becomes milkCoin; a claimed level nobody cleared is pulled back to the track.
+  const legacy = bootTower(seedV2({ custard: 700, highestCleared: 0, selectedLevel: 8 }));
+  assert.equal(legacy.api.progress.selectedLevel, 1);
+  assert.equal(legacy.api.progress.milkCoin, 700);
 });
 
 // ── 2. Mode A level progression ────────────────────────────────────────────
 
 test('Integration: clearing a level pays the first-clear reward and opens the next one', () => {
   const { env, api } = bootTower();
-  const wallet = api.progress.custard;
+  const wallet = api.progress.milkCoin;
 
   api.startLevel(1);
   assert.equal(api.game.state, 'running');
@@ -202,55 +212,58 @@ test('Integration: clearing a level pays the first-clear reward and opens the ne
 
   assert.equal(api.progress.highestCleared, 1);
   assert.equal(api.progress.selectedLevel, 2);
-  assert.equal(api.progress.custard, wallet + api.firstClearReward(1));
+  assert.equal(api.progress.milkCoin, wallet + api.firstClearReward(1));
   assert.match(node(env, 'modal').innerHTML, /首次通关第 1 关/);
 
   // Re-entering the settlement must not pay again (the old copy had no such guard).
-  const paid = api.progress.custard;
+  const paid = api.progress.milkCoin;
   api.finishGame(true);
-  assert.equal(api.progress.custard, paid);
+  assert.equal(api.progress.milkCoin, paid);
   assert.equal(api.progress.highestCleared, 1);
 
   api.startLevel(2);
   api.finishGame(true);
   assert.equal(api.progress.highestCleared, 2);
   assert.equal(api.progress.selectedLevel, 3);
-  assert.equal(api.progress.custard, paid + api.firstClearReward(2));
+  assert.equal(api.progress.milkCoin, paid + api.firstClearReward(2));
 });
 
 test('Integration: replaying a cleared level pays the repeat reward and never advances the track', () => {
-  const { env, api } = bootTower(seedV2({ custard: 500, highestCleared: 5, selectedLevel: 6 }));
+  const { env, api } = bootTower(seedV3({ milkCoin: 500, highestCleared: 5, selectedLevel: 6 }));
   api.startLevel(3);
   api.finishGame(true);
 
-  assert.equal(api.progress.custard, 500 + api.repeatReward(3));
+  assert.equal(api.progress.milkCoin, 500 + api.repeatReward(3));
   assert.equal(api.repeatReward(3) < api.firstClearReward(3), true, 'a repeat pays strictly less');
   assert.equal(api.progress.highestCleared, 5, 'replaying must not advance the track');
   assert.equal(api.progress.selectedLevel, 3, 'playing an old level moves the selection, not the track');
   assert.match(node(env, 'modal').innerHTML, /重复通关奖励/);
 });
 
-test('Integration: losing writes back the in-run custard and keeps the track', () => {
-  const clean = bootTower();
+test('Integration: losing keeps milkCoin unchanged and discards in-run custard', () => {
+  const clean = bootTower(seedV3({ milkCoin: 40 }));
   clean.api.startLevel(1);
+  assert.equal(clean.api.game.custard, 0, '每局奶黄从 0 开始');
   clean.api.finishGame(false);
   assert.equal(clean.api.game.state, 'lost');
-  assert.equal(clean.api.progress.custard, 500, 'a run where nothing was spent changes nothing');
+  assert.equal(clean.api.progress.milkCoin, 40, 'a loss never pays milkCoin');
   assert.equal(clean.api.progress.highestCleared, 0);
   assert.equal(clean.api.progress.unlocked.length, ProgressStore.STARTING_UNITS.length);
 
-  const spent = bootTower();
+  const spent = bootTower(seedV3({ milkCoin: 40 }));
   spent.api.startLevel(1);
+  spent.api.spawnCustard(200, 100, false, 90);
+  spent.api.collectCustard(spent.api.game.custards.at(-1).id);
   assert.equal(spent.api.placeUnit('egg', 0, 0), true);
-  const leftInRun = spent.api.game.custard;
-  assert.ok(leftInRun < 500, 'planting spends in-run custard');
+  assert.equal(spent.api.game.custard, 30);
   spent.api.finishGame(false);
-  assert.equal(spent.api.progress.custard, leftInRun, 'a lost run banks what is left in the field');
+  assert.equal(spent.api.progress.milkCoin, 40, 'a lost run discards leftover custard instead of banking it');
+  assert.equal(stored(spent.save).milkCoin, 40);
 });
 
 test('Integration: clearing all twelve levels pays each first-clear reward exactly once', () => {
   const { api } = bootTower();
-  const start = api.progress.custard;
+  const start = api.progress.milkCoin;
   let owed = 0;
 
   for (let level = 1; level <= ProgressStore.MAX_LEVEL; level++) {
@@ -261,7 +274,7 @@ test('Integration: clearing all twelve levels pays each first-clear reward exact
     assert.equal(api.progress.highestCleared, level);
   }
 
-  assert.equal(api.progress.custard, start + owed);
+  assert.equal(api.progress.milkCoin, start + owed);
   assert.equal(api.progress.selectedLevel, ProgressStore.MAX_LEVEL, 'the final level does not open a thirteenth');
   assert.equal(api.progress.unlocked.length, ProgressStore.ALL_UNITS.length, 'the whole roster is owned by the end');
 });
@@ -339,8 +352,8 @@ test('Integration: character unlock pacing matches the level gates', () => {
 });
 
 test('Integration: checkCharacterUnlocks is idempotent and persists its result', () => {
-  const save = seedV2({
-    custard: 900, highestCleared: 7, selectedLevel: 8,
+  const save = seedV3({
+    milkCoin: 900, highestCleared: 7, selectedLevel: 8,
     unlocked: [...ProgressStore.STARTING_UNITS]
   });
   const { api } = bootTower(save);
@@ -360,37 +373,37 @@ test('Integration: checkCharacterUnlocks is idempotent and persists its result',
 // ── 4. Upgrade shop purchase path ──────────────────────────────────────────
 
 test('Integration: buying an upgrade spends exactly the price the shop renders', () => {
-  const save = createStorage();
+  const save = seedV3({ milkCoin: 500 });
   const env = bootShop(save);
   const price = renderedPrice(upgradeCard(env, 'egg'));
-  assert.equal(node(env, 'custardBalance').textContent, 500);
+  assert.equal(node(env, 'milkCoinBalance').textContent, 500);
   assert.ok(price !== null, 'an unlocked card must show its price');
 
   env.global.upgradeCharacter('egg');
 
   const after = stored(save);
   assert.equal(after.upgrades.egg, 1);
-  assert.equal(after.custard, 500 - price);
-  assert.equal(node(env, 'custardBalance').textContent, 500 - price, 'the banner re-renders from the new save');
+  assert.equal(after.milkCoin, 500 - price);
+  assert.equal(node(env, 'milkCoinBalance').textContent, 500 - price, 'the banner re-renders from the new save');
   assert.match(upgradeCard(env, 'egg').innerHTML, /Lv\.1/);
   assert.deepEqual(Object.keys(after).sort(), Object.keys(ProgressStore.defaultProgress()).sort());
 });
 
 test('Integration: the seven-level ladder charges every rendered price and then refuses', () => {
-  const save = seedV2({ custard: 100000 });
+  const save = seedV3({ milkCoin: 100000 });
   const env = bootShop(save);
 
   const prices = [];
   for (let i = 0; i < ProgressStore.MAX_UPGRADE_LEVEL; i++) {
-    const before = stored(save).custard;
+    const before = stored(save).milkCoin;
     prices.push(renderedPrice(upgradeCard(env, 'egg')));
     env.global.upgradeCharacter('egg');
-    assert.equal(stored(save).custard, before - prices[i], `step ${i + 1} charges the rendered price`);
+    assert.equal(stored(save).milkCoin, before - prices[i], `step ${i + 1} charges the rendered price`);
     assert.equal(stored(save).upgrades.egg, i + 1);
   }
 
   assert.deepEqual(prices, [100, 200, 400, 800, 1600, 3200, 6400], 'costs escalate per level, never flat');
-  assert.equal(100000 - stored(save).custard, 12700, 'one character to max costs 12,700');
+  assert.equal(100000 - stored(save).milkCoin, 12700, 'one character to max costs 12,700');
   assert.equal(stored(save).upgrades.egg, ProgressStore.MAX_UPGRADE_LEVEL);
 
   const maxed = upgradeCard(env, 'egg');
@@ -398,13 +411,13 @@ test('Integration: the seven-level ladder charges every rendered price and then 
   assert.doesNotMatch(maxed.innerHTML, /data-upgrade="egg"/, 'a maxed card offers no button');
   env.global.upgradeCharacter('egg');
   assert.equal(stored(save).upgrades.egg, ProgressStore.MAX_UPGRADE_LEVEL, 'max stays max');
-  assert.equal(stored(save).custard, 100000 - 12700, 'the refused purchase is free');
+  assert.equal(stored(save).milkCoin, 100000 - 12700, 'the refused purchase is free');
 });
 
 test('Integration: maxing the whole roster costs 13 x 12,700 through the shop', () => {
-  const save = seedV2({ custard: 200000, highestCleared: ProgressStore.MAX_LEVEL, selectedLevel: ProgressStore.MAX_LEVEL });
+  const save = seedV3({ milkCoin: 200000, highestCleared: ProgressStore.MAX_LEVEL, selectedLevel: ProgressStore.MAX_LEVEL });
   const env = bootShop(save);
-  const wallet = () => stored(save).custard;
+  const wallet = () => stored(save).milkCoin;
 
   let spent = 0;
   for (const key of ProgressStore.ALL_UNITS) {
@@ -425,16 +438,16 @@ test('Integration: maxing the whole roster costs 13 x 12,700 through the shop', 
 });
 
 test('Integration: an unaffordable upgrade is refused without touching the save', () => {
-  const save = seedV2({ custard: 50 });
+  const save = seedV3({ milkCoin: 50 });
   const env = bootShop(save);
   const card = upgradeCard(env, 'egg');
   assert.match(card.innerHTML, /disabled/);
-  assert.match(card.innerHTML, /奶黄不足/);
+  assert.match(card.innerHTML, /奶币不足/);
   assert.equal(renderedPrice(card), 100, 'the shop still shows the real price');
 
   env.global.upgradeCharacter('egg');
 
-  assert.equal(stored(save).custard, 50);
+  assert.equal(stored(save).milkCoin, 50);
   assert.equal(ProgressStore.upgradeLevel(stored(save), 'egg'), 0);
 });
 
@@ -470,8 +483,8 @@ test('Integration: all twelve tower levels report their waves through the page',
 
 test('Integration: the level a run actually plays is the level the page configured', () => {
   // Every level has to be startable, so hand the page a completed track.
-  const { api } = bootTower(seedV2({
-    custard: 500,
+  const { api } = bootTower(seedV3({
+    milkCoin: 500,
     highestCleared: ProgressStore.MAX_LEVEL,
     selectedLevel: ProgressStore.MAX_LEVEL
   }));
@@ -482,7 +495,7 @@ test('Integration: the level a run actually plays is the level the page configur
     assert.equal(api.game.queue.length, api.game.waves.reduce((sum, wave) => sum + wave.types.length, 0),
       'every scheduled zombie reaches the spawn queue');
     assert.deepEqual(plain(api.game.scaling), plain(api.levelScaling(level)), 'the run uses this level scaling');
-    assert.equal(api.game.custard, api.progress.custard, 'the run starts from the shared wallet');
+    assert.equal(api.game.custard, 0, 'the run always starts from 0 in-run custard, never the milkCoin wallet');
     assert.equal(api.game.queue.some(entry => entry.type === 'boss'), level === ProgressStore.MAX_LEVEL,
       'only the final run summons the zombie king');
   }
@@ -522,20 +535,22 @@ test('Integration: an endless record opens Mode B levels on the level-select pag
 });
 
 test('Integration: a deep endless run opens the whole Mode B track, junk never does', () => {
-  assert.equal(bootLevels(seedV2({ endlessBest: { wave: 33 } })).global.unlockedLevel(), ProgressStore.MAX_LEVEL);
-  assert.equal(bootLevels(seedV2({ endlessBest: { wave: 999 } })).global.unlockedLevel(), ProgressStore.MAX_LEVEL);
+  assert.equal(bootLevels(seedV3({ endlessBest: { wave: 33 } })).global.unlockedLevel(), ProgressStore.MAX_LEVEL);
+  assert.equal(bootLevels(seedV3({ endlessBest: { wave: 999 } })).global.unlockedLevel(), ProgressStore.MAX_LEVEL);
 
-  const broken = bootLevels(seedV2({ endlessBest: { wave: -5 } }));
+  const broken = bootLevels(seedV3({ endlessBest: { wave: -5 } }));
   assert.equal(broken.global.unlockedLevel(), 1, 'a negative record cannot unlock past level 1');
   assert.equal(stored(broken.save).endlessBest.wave, 0, 'the store floors the record itself');
 });
 
 test('Integration: winning a Mode B level marks it cleared on the level-select page', () => {
-  const save = seedV2({ custard: 500, endlessBest: { wave: 12 } });
+  const save = seedV3({ milkCoin: 500, endlessBest: { wave: 12 } });
   const action = bootAction(save, '?mode=level&level=3');
   action.api.winLevel();
   assert.equal(stored(save).actionHighestCleared, 3);
-  assert.equal(stored(save).custard, 500, 'a Mode B win must not touch the wallet');
+  assert.equal(stored(save).milkCoin, 500 + GameEconomy.firstClearReward(3),
+    'a Mode B level win pays its first-clear milkCoin reward');
+  assert.match(node(action.env, 'overlay').innerHTML, /首次通关奖励.*奶币/);
 
   const levels = bootLevels(save);
   assert.equal(levels.global.unlockedLevel(), 5);
@@ -550,7 +565,7 @@ test('Integration: winning a Mode B level marks it cleared on the level-select p
 // ── 7. Upgrade effects, consumed for real ──────────────────────────────────
 
 test('Integration: maxed upgrades reach the tower baby and the Mode B player', () => {
-  const save = seedV2({ custard: 1000, upgrades: maxUpgrades() });
+  const save = seedV3({ milkCoin: 1000, upgrades: maxUpgrades() });
 
   const tower = bootTower(save);
   const modeA = tower.api.applyModeAUpgrades();
@@ -602,7 +617,7 @@ test('Integration: a fresh save boots with baseline effects in both modes', () =
 });
 
 test('Integration: upgrading one character does not leak into another group', () => {
-  const modeA = bootTower(seedV2({ custard: 500, upgrades: { ox: 5 } })).api.applyModeAUpgrades();
+  const modeA = bootTower(seedV3({ milkCoin: 500, upgrades: { ox: 5 } })).api.applyModeAUpgrades();
   closeTo(modeA.babyDamageMul, 1.75, 'ox alone gives 5 × 15%');
   assert.equal(modeA.babyCooldownMul, 1, 'rat is still level 0');
   assert.equal(modeA.babyDotMul, 1, 'snake is still level 0');
@@ -610,7 +625,7 @@ test('Integration: upgrading one character does not leak into another group', ()
 });
 
 test('Integration: both modes read the same ladder from the same save', () => {
-  const save = seedV2({ custard: 500, upgrades: { egg: 3, rat: 2, snake: 1, ox: 4, horse: 2, dog: 1 } });
+  const save = seedV3({ milkCoin: 500, upgrades: { egg: 3, rat: 2, snake: 1, ox: 4, horse: 2, dog: 1 } });
   const modeA = bootTower(save).api.applyModeAUpgrades();
   const modeB = bootAction(save).api.applyModeBUpgrades();
 
@@ -626,7 +641,7 @@ test('Integration: both modes read the same ladder from the same save', () => {
 });
 
 test('Integration: shop purchases are consumed by both modes', () => {
-  const save = seedV2({ custard: 10000 });
+  const save = seedV3({ milkCoin: 10000, highestCleared: ProgressStore.MAX_LEVEL });
   const shop = bootShop(save);
   for (let i = 0; i < 3; i++) shop.global.upgradeCharacter('egg');
   for (let i = 0; i < 2; i++) shop.global.upgradeCharacter('rat');
@@ -659,7 +674,7 @@ test('Integration: full run — migrate, clear levels, buy upgrades, feel them, 
 
   // Step 1: the tower page migrates the legacy wallet.
   const tower = bootTower(save);
-  assert.equal(tower.api.progress.custard, 300);
+  assert.equal(tower.api.progress.milkCoin, 300);
   assert.equal(save.getItem(V1), null);
 
   // Step 2: clear levels 1-5 through the real settlement path.
@@ -669,7 +684,7 @@ test('Integration: full run — migrate, clear levels, buy upgrades, feel them, 
     owed += tower.api.firstClearReward(level);
     tower.api.finishGame(true);
   }
-  assert.equal(tower.api.progress.custard, 300 + owed, 'migrated wallet plus exactly the level rewards');
+  assert.equal(tower.api.progress.milkCoin, 300 + owed, 'migrated wallet plus exactly the level rewards');
   assert.equal(tower.api.progress.highestCleared, 5);
   for (const key of ['rat', 'rabbit', 'dog', 'tiger']) {
     assert.equal(tower.api.progress.unlocked.includes(key), true, `${key} unlocked by the run`);
@@ -678,13 +693,13 @@ test('Integration: full run — migrate, clear levels, buy upgrades, feel them, 
 
   // Step 3: spend part of it in the shop, paying the prices the shop shows.
   const shop = bootShop(save);
-  let wallet = stored(save).custard;
+  let wallet = stored(save).milkCoin;
   assert.equal(wallet, 300 + owed);
   for (let i = 0; i < 2; i++) {
     const price = renderedPrice(upgradeCard(shop, 'rat'));
     shop.global.upgradeCharacter('rat');
     wallet -= price;
-    assert.equal(stored(save).custard, wallet, `purchase ${i + 1} charged ${price}`);
+    assert.equal(stored(save).milkCoin, wallet, `purchase ${i + 1} charged ${price}`);
   }
   assert.equal(ProgressStore.upgradeLevel(stored(save), 'rat'), 2);
 
@@ -701,7 +716,7 @@ test('Integration: full run — migrate, clear levels, buy upgrades, feel them, 
   assert.equal(bootLevels(save).global.unlockedLevel(), 4);
 
   // Step 6: nobody along the way clobbered the shared wallet.
-  assert.equal(stored(save).custard, wallet, 'every page preserved the wallet it inherited');
+  assert.equal(stored(save).milkCoin, wallet, 'every page preserved the wallet it inherited');
   assert.equal(stored(save).highestCleared, 5);
   assert.equal(stored(save).endlessBest.wave, 9);
   assert.equal(ProgressStore.upgradeLevel(stored(save), 'rat'), 2);
@@ -709,7 +724,7 @@ test('Integration: full run — migrate, clear levels, buy upgrades, feel them, 
 
 test('Integration: a rich save round-trips through every page that reads it', () => {
   const rich = {
-    custard: 1234,
+    milkCoin: 1234,
     highestCleared: 7,
     actionHighestCleared: 5,
     endlessBest: { wave: 15, kills: 200, date: '2026-10-25' },
@@ -717,10 +732,10 @@ test('Integration: a rich save round-trips through every page that reads it', ()
     unlocked: [...ProgressStore.STARTING_UNITS, 'rat', 'rabbit', 'dog', 'tiger', 'goat', 'rooster', 'pig', 'horse'],
     upgrades: { egg: 3, rat: 2 }
   };
-  const save = seedV2(rich);
+  const save = seedV3(rich);
 
   const tower = bootTower(save);
-  assert.equal(tower.api.progress.custard, 1234);
+  assert.equal(tower.api.progress.milkCoin, 1234);
   assert.equal(tower.api.progress.highestCleared, 7);
   assert.equal(tower.api.progress.actionHighestCleared, 5);
   assert.deepEqual(plain(tower.api.progress.endlessBest), rich.endlessBest);
@@ -730,7 +745,7 @@ test('Integration: a rich save round-trips through every page that reads it', ()
   assert.equal(tower.api.progress.upgrades.snake, 0, 'units absent from the save read as 0');
 
   const shop = bootShop(save);
-  assert.equal(node(shop, 'custardBalance').textContent, 1234);
+  assert.equal(node(shop, 'milkCoinBalance').textContent, 1234);
   assert.equal(bootLevels(save).global.unlockedLevel(), 6, 'floor(15/3) + 1');
   assert.equal(bootAction(save).api.state.player.autoHealPerSec, 3);
 
@@ -742,7 +757,7 @@ test('Integration: a rich save round-trips through every page that reads it', ()
   assert.deepEqual(stored(save), persisted, 'the page persists the object it holds');
   assert.deepEqual(plain(bootTower(save).api.progress), persisted, 'a fresh page reads the same values back');
   assert.deepEqual(
-    plain(ProgressStore.load(createStorage({ [V2]: JSON.stringify(stored(save)) }))),
+    plain(ProgressStore.load(createStorage({ [V3]: JSON.stringify(stored(save)) }))),
     persisted,
     'serialization round-trips through the real store'
   );

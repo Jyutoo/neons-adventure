@@ -1,7 +1,7 @@
-/* upgrade.js — Upgrade system logic */
+/* upgrade.js — Upgrade system logic (spends 奶币 only) */
 
-const UPGRADE_COSTS = [100, 200, 400, 800, 1600, 3200, 6400];
 const MAX_UPGRADE_LEVEL = ProgressStore.MAX_UPGRADE_LEVEL;
+const UPGRADE_COSTS = GameEconomy.UPGRADE_COSTS;
 
 const CHARACTER_UPGRADES = {
   egg:     { name: '奶蛋', modeA: '+使用次数',   modeB: '+自动回复',   perLevel: { modeA: '+1次',    modeB: '+1HP/秒' } },
@@ -27,10 +27,6 @@ function loadProgress() {
   return ProgressStore.load();
 }
 
-function saveProgress(progress) {
-  ProgressStore.save(progress);
-}
-
 function isUnlocked(key, progress) {
   return ProgressStore.isCharacterUnlocked(key, progress);
 }
@@ -39,16 +35,16 @@ function renderUpgradeCards() {
   const progress = loadProgress();
 
   const grid = document.getElementById('upgradeGrid');
-  const custardEl = document.getElementById('custardBalance');
+  const milkCoinEl = document.getElementById('milkCoinBalance');
 
-  custardEl.textContent = progress.custard || 0;
+  milkCoinEl.textContent = progress.milkCoin || 0;
   grid.innerHTML = '';
 
   for (const [key, info] of Object.entries(CHARACTER_UPGRADES)) {
     const level = (progress.upgrades && progress.upgrades[key]) || 0;
     const unlocked = isUnlocked(key, progress);
     const cost = level < MAX_UPGRADE_LEVEL ? UPGRADE_COSTS[level] : null;
-    const canAfford = cost !== null && progress.custard >= cost;
+    const canAfford = cost !== null && progress.milkCoin >= cost;
     const isMaxed = level >= MAX_UPGRADE_LEVEL;
 
     const card = document.createElement('div');
@@ -75,9 +71,9 @@ function renderUpgradeCards() {
       </div>
       ${!unlocked ? `<div class="card-locked">通关第 ${CHARACTER_UNLOCK_LEVELS[key]} 关解锁</div>` : ''}
       ${unlocked && !isMaxed ? `<div class="card-action">
-        <span class="upgrade-cost">强化：${cost} 奶黄</span>
+        <span class="upgrade-cost">强化：${cost} 奶币</span>
         <button class="upgrade-button" data-upgrade="${key}" ${canAfford ? '' : 'disabled'}>
-          ${canAfford ? '强化' : '奶黄不足'}
+          ${canAfford ? '强化' : '奶币不足'}
         </button>
       </div>` : ''}
       ${isMaxed ? '<div class="card-maxed">已满级</div>' : ''}
@@ -92,26 +88,14 @@ function renderUpgradeCards() {
   });
 }
 
-function upgradeCharacter(key) {
-  const progress = loadProgress();
-  if (!progress) return;
+let upgradeAudioContext;
 
-  const level = (progress.upgrades && progress.upgrades[key]) || 0;
-  if (level >= MAX_UPGRADE_LEVEL) return;
-
-  const cost = UPGRADE_COSTS[level];
-  if (progress.custard < cost) return;
-
-  progress.custard -= cost;
-  if (!progress.upgrades) progress.upgrades = {};
-  progress.upgrades[key] = level + 1;
-
-  saveProgress(progress);
-  renderUpgradeCards();
-
-  // Play upgrade sound (simple ascending tone)
+function playUpgradeSound() {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (!upgradeAudioContext) {
+      upgradeAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    const ctx = upgradeAudioContext;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
@@ -124,6 +108,18 @@ function upgradeCharacter(key) {
     osc.start(ctx.currentTime);
     osc.stop(ctx.currentTime + 0.3);
   } catch {}
+}
+
+function upgradeCharacter(key) {
+  let result = { ok: false, reason: 'unknown' };
+  ProgressStore.update(saved => {
+    result = GameEconomy.buyUpgrade(saved, key);
+  });
+  if (!result.ok) return result;
+
+  renderUpgradeCards();
+  playUpgradeSound();
+  return result;
 }
 
 // Event listeners
