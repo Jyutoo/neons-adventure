@@ -1,12 +1,14 @@
 # 敌方角色替换（第一步：换形象 + 改身份）实现计划
 
+> 历史文档：记录 2026-10-25 重构前的方案与路径，仅供追溯；当前结构、脚本顺序与验证命令以仓库根目录 `README.md` / `AGENTS.md` 为准。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 用用户设计的 8 名「邪恶家人」角色替换两个模式里的旧僵尸形象与全部玩家可见称呼，不改任何数值、波次、碰撞几何与存档。
 
 **Architecture:** 三个改动面各自独立闭合——(1) 一条离线 Python 流水线把需求包三视图加工成 8 张透明 PNG；(2) 两个模式各加一个 `image` 字段驱动渲染，同时删掉过去用来"区分同一张图"的 CSS 假护甲与调色滤镜；(3) 一次纯文本层的称呼清扫。形象与身份分两轮落地，机制层（光环/护盾/亡语/敌方弹道）整体推到第二步。
 
-**Tech Stack:** 原生 HTML / CSS / JS（无构建、无依赖）；Node 内置 `node --test`；开发期 Python 3 + Pillow 12.3.0 + numpy 2.5.4 + scipy 1.18.1（`C:/Users/Lenovo/miniconda3/python.exe`，不进游戏运行时）。
+**Tech Stack:** 原生 HTML / CSS / JS（无构建、无依赖）；Node 内置 `node --test`；开发期 Python 3 + Pillow 12.3.0 + numpy 2.5.4 + scipy 1.18.1（`python`，不进游戏运行时）。
 
 **Spec:** [docs/superpowers/specs/2026-10-25-enemy-reskin-design.md](../specs/2026-10-25-enemy-reskin-design.md) — 本计划从它论证，执行者两份都要读。角色映射见 spec §三，**完整文案替换对照表见 spec §四**，素材实测面板数据见 spec §6.1。
 
@@ -20,7 +22,7 @@
 - `src/assets/source-*` 与 `.superpowers/` 有意保留，不许删。
 - 每个 JS 文件改完跑 `node --check`。
 - 提交信息中文 + conventional 前缀（`feat:` / `fix:` / `test:` / `docs:` / `chore:`），分支 `dev`。
-- 本地服务 `"C:/Users/Lenovo/miniconda3/python.exe" -m http.server 4173 --bind 127.0.0.1`，入口 `http://127.0.0.1:4173/src/index.html`，**用完必须关掉**。
+- 本地服务 `python -m http.server 4173 --bind 127.0.0.1`，入口 `http://127.0.0.1:4173/src/index.html`，**用完必须关掉**。
 - 最终任务必须写 `CHANGELOG.md`（倒序置顶，含更新类型 / 改动内容 / 影响范围 + 验证方式）。
 - 稳定契约：`src/assets/enemies/` 下恰好 8 个文件 `naidou.png` `feidudu.png` `niulai.png` `doujiao.png` `tangbao.png` `lulu.png` `gugugaga.png` `naikang.png`。
 
@@ -44,9 +46,9 @@
 需求包解在一个 ASCII 临时目录（避开中文路径工具链问题）。源目录 = 本计划执行时由控制者提供的 `pack/assets/enemies` 路径，下记为 `$SRC_DIR`。
 
 ```bash
-mkdir -p "D:/奶龙大战僵尸/src/assets/source-enemies"
-cp "C:/Users/Lenovo/AppData/Local/Temp/enemy-pack/pack/assets/enemies/"*.jpg "D:/奶龙大战僵尸/src/assets/source-enemies/"
-ls -1 "D:/奶龙大战僵尸/src/assets/source-enemies/"
+mkdir -p "src/assets/source-enemies"
+cp <temp>/enemy-pack/pack/assets/enemies/*.jpg "src/assets/source-enemies/"
+ls -1 "src/assets/source-enemies/"
 ```
 
 Expected: 8 个文件 —— `doujiao.jpg feidudu.jpg gugugaga-child.jpg lulu.jpg naidou.jpg naikang.jpg niulai.jpg tangbao.jpg`。
@@ -242,7 +244,7 @@ if __name__ == "__main__":
 Run（在项目根执行，脚本自己算 `OUT`）:
 
 ```bash
-cd "D:/奶龙大战僵尸" && "C:/Users/Lenovo/miniconda3/python.exe" tools/prep-enemy-art.py "C:/Users/Lenovo/AppData/Local/Temp/enemy-pack/pack/assets/enemies"
+python tools/prep-enemy-art.py <temp>/enemy-pack/pack/assets/enemies
 ```
 
 Expected: 7 行 `裁切框… → 导出 …` + 1 行占位 + `完成 →`，无异常退出。
@@ -274,7 +276,7 @@ Expected: PASS，2 项。
 - [x] **Step 9: 提交**
 
 ```bash
-cd "D:/奶龙大战僵尸"
+# 在仓库根目录执行
 git add tools/prep-enemy-art.py src/assets/enemies src/assets/source-enemies tests/enemy-art.test.js
 git commit -m "feat: 新增敌方角色形象加工流水线与 8 张立绘素材"
 ```
@@ -428,7 +430,7 @@ const ZOMBIES = {
 - [x] **Step 8: 语法检查 + 跑测试**
 
 ```bash
-cd "D:/奶龙大战僵尸" && node --check src/js/game.js && node --test tests/enemy-art.test.js
+node --check src/js/game.js && node --test tests/enemy-art.test.js
 ```
 Expected: `node --check` 无输出；测试 PASS，4 项。
 
@@ -587,7 +589,7 @@ Expected: 零命中。
 - [ ] **Step 6: 语法检查 + 跑测试**
 
 ```bash
-cd "D:/奶龙大战僵尸" && node --check src/js/action.js && node --check src/js/action-data.js && node --test tests/enemy-art.test.js
+node --check src/js/action.js && node --check src/js/action-data.js && node --test tests/enemy-art.test.js
 ```
 Expected: 测试 PASS，7 项（Task 1 的 2 项 + Task 2 的 2 项 + 本任务 3 项）。
 
@@ -711,7 +713,7 @@ Expected: FAIL，两条都红，且第二条列出的行号应与 spec §四 清
 - [ ] **Step 8: 跑测试确认通过**
 
 ```bash
-cd "D:/奶龙大战僵尸" && node --check src/js/game.js && node --check src/js/action.js && node --check src/js/action-levels.js && node --test tests/enemy-art.test.js
+node --check src/js/game.js && node --check src/js/action.js && node --check src/js/action-levels.js && node --test tests/enemy-art.test.js
 ```
 Expected: 测试 PASS，9 项。
 
@@ -772,7 +774,7 @@ git commit -m "feat: 玩家可见文案改用邪恶家人称呼，标题改为�
 - [ ] **Step 3: 跑全量测试**
 
 ```bash
-cd "D:/奶龙大战僵尸" && node --test tests/*.test.js
+node --test tests/*.test.js
 ```
 Expected: 全绿（CSS 不在单测覆盖内，此步只确认没误碰 JS）。
 
@@ -859,7 +861,7 @@ api.spawnBoss();
 - [ ] **Step 5: 全量测试**
 
 ```bash
-cd "D:/奶龙大战僵尸" && node --test tests/*.test.js
+node --test tests/*.test.js
 ```
 Expected: 全绿，共 141 项（既有 132 + 新增 9）。**以实跑输出为准，不要照抄这个数字。**
 

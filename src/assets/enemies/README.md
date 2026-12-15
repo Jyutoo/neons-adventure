@@ -30,8 +30,8 @@
 ## 重新生成
 
 ```bash
-cd "D:/奶龙大战僵尸"
-"C:/Users/Lenovo/miniconda3/python.exe" tools/prep-enemy-art.py src/assets/source-enemies
+# 在仓库根目录执行
+python tools/prep-enemy-art.py src/assets/source-enemies
 ```
 
 源图是 `src/assets/source-enemies/` 下的需求包三视图纸（有意保留，代码零引用，别删）。

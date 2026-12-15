@@ -1,5 +1,7 @@
 # 奶龙大战僵尸 - 大型重构实现计划
 
+> 历史文档：记录 2026-10-25 重构前的方案与路径，仅供追溯；当前结构、脚本顺序与验证命令以仓库根目录 `README.md` / `AGENTS.md` 为准。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 重构游戏经济系统、关卡结构和角色体系，引入持久化强化系统

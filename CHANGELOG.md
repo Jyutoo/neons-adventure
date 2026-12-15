@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 清理公开文档中的个人本地路径
+
+**更新类型：** 文档维护
+
+**改动内容：** `src/assets/enemies/README.md` 的重新生成命令改为在仓库根目录执行的通用写法（`python tools/prep-enemy-art.py src/assets/source-enemies`），移除写死的 `D:/奶龙大战僵尸` 与个人 Python 路径；4 份 2026-10-25 历史计划 / 设计文档顶部加「历史文档」说明，并将个人绝对路径替换为 `python`、仓库相对路径与 `<temp>` 占位，保留原有方案内容供追溯。
+
+**影响范围：** `src/assets/enemies/README.md`、`docs/superpowers/plans/*.md`、`docs/superpowers/specs/*.md`；不改运行时代码。
+
+**验证：** `grep` 确认 `docs/`、`src/assets/enemies/README.md`、`README.md`、`AGENTS.md` 不再包含 `C:/`、`D:/`、`Lenovo`、`miniconda` 等个人路径；文档无代码行为变化，未重复运行游戏测试。
+
+---
+
 ## 2026-12-16 补全页面 favicon
 
 **更新类型：** 静态资源与页面元信息
