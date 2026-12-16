@@ -146,7 +146,9 @@
       healOnKill: upgradeEffects.healOnKill,
       persistentAttackDamageMul: upgradeEffects.attackDamageMul,
       persistentDotDamageMul: upgradeEffects.dotDamageMul,
-      persistentSkillCooldownMul: upgradeEffects.skillCooldownMul
+      persistentSkillCooldownMul: upgradeEffects.skillCooldownMul,
+      slowUntil: 0,
+      slowMul: 0.55
     };
   }
 
@@ -222,7 +224,8 @@
 
   function updatePlayer(dt) {
     const p = state.player;
-    const speed = DATA.player.speed * state.stats.moveSpeedMul;
+    const slowed = state.time < p.slowUntil ? p.slowMul : 1;
+    const speed = DATA.player.speed * state.stats.moveSpeedMul * slowed;
     let dir = 0;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) dir -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) dir += 1;
@@ -289,7 +292,7 @@
     };
   }
 
-  function damageEnemy(enemy, amount, knockback, direction, isDot = false) {
+  function damageEnemy(enemy, amount, knockback, direction, isDot = false, source = 'melee') {
     if (enemy.hp <= 0) return;
     enemy.hp -= amount;
     if (!isDot) {
@@ -308,6 +311,10 @@
       enemy.state = 'dying';
       state.kills += 1;
       sound('death');
+      if (enemy.type === 'runner' && source === 'melee' && !isDot) {
+        state.player.slowUntil = state.time + 2.5;
+        spawnEffect('减速！', state.player.x, state.player.y - 150, 'combat-text slow');
+      }
       if (state.stats.lifesteal > 0) healPlayer(state.stats.lifesteal);
       if (state.player.healOnKill > 0) healPlayer(state.player.healOnKill);
       gainXp(enemy.cfg.xp);
@@ -474,7 +481,7 @@
       const body = { x: enemy.x - width / 2, y: enemy.y - height, w: width, h: height };
       if (!Logic.rectsOverlap(box, body)) continue;
       const wasResonating = enemy.resonanceUntil > state.time;
-      damageEnemy(enemy, fire.damage * state.stats.fireDamageMul * state.stats.attackDamageMul, 30, p.facing);
+      damageEnemy(enemy, fire.damage * state.stats.fireDamageMul * state.stats.attackDamageMul, 30, p.facing, false, 'ranged');
       if (enemy.hp > 0) {
         enemy.resonanceUntil = state.time + fire.resonanceSeconds;
         enemy.resonanceTick = state.time + 1;
@@ -1250,6 +1257,7 @@
     xpFill.style.width = `${Math.min(1, state.xp / Logic.xpToNext(state.level)) * 100}%`;
     comboText.textContent = state.combo.count > 1 ? `${state.combo.count} 连击` : '';
     comboText.classList.toggle('show', state.combo.count > 1);
+    playerEl.classList.toggle('slowed', state.time < p.slowUntil);
     if (state.boss && state.boss.hp > 0) {
       bossBar.classList.add('visible');
       bossFill.style.width = `${Math.max(0, state.boss.hp / state.boss.maxHp) * 100}%`;

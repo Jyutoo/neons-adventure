@@ -26,7 +26,7 @@ const ZOMBIES = {
   basic: { name: '奶豆', image: 'assets/enemies/naidou.png', hp: 190, speed: 11, bite: 24 },
   cone: { name: '肥嘟嘟', image: 'assets/enemies/feidudu.png', hp: 325, speed: 11, bite: 27 },
   bucket: { name: '牛来', image: 'assets/enemies/niulai.png', hp: 525, speed: 9, bite: 31 },
-  runner: { name: '豆脚', image: 'assets/enemies/doujiao.png', hp: 155, speed: 16, bite: 22 },
+  runner: { name: '豆脚', image: 'assets/enemies/doujiao.png', hp: 155, speed: 16, bite: 22, deathHaste: { mul: 1.6, seconds: 4 } },
   brute: { name: '唐包', image: 'assets/enemies/tangbao.png', hp: 1100, speed: 5.5, bite: 60 },
   spitter: { name: '噜噜', image: 'assets/enemies/lulu.png', hp: 260, speed: 8, bite: 24, range: 340, rate: 2.8, damage: 35 },
   jumper: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 190, speed: 20, bite: 26 },
@@ -842,6 +842,7 @@ function spawnZombie(type, row = Math.floor(Math.random() * ROWS), summoned = fa
     biteTimer: .4, attackTimer: .8, eating: false,
     poisonUntil: 0, poisonTick: 0, burnUntil: 0, burnTick: 0, slowUntil: 0,
     jumped: false, skillCount: 0, nextSkill: game.time + 5, enraged: false,
+    hasteUntil: 0, hasteMul: 1,
     knockbackGraceUntil: 0,
     dying: false, deathAt: 0, fallTilt: 0
   });
@@ -1188,13 +1189,26 @@ function updateZombies(dt) {
     } else {
       const slowed = zombie.slowUntil > game.time;
       const enraged = zombie.type === 'boss' && zombie.enraged ? 1.45 : 1;
-      moveZombie(zombie, zombie.speed * (slowed ? .55 : 1) * enraged * dt);
+      const hasted = zombie.hasteUntil > game.time ? (zombie.hasteMul || 1) : 1;
+      moveZombie(zombie, zombie.speed * (slowed ? .55 : 1) * enraged * hasted * dt);
     }
     const babyRow = zombieLaneRows(zombie).find(row => game.babies[row] && game.babies[row].usesLeft > 0 && game.time >= game.babies[row].cooldownUntil);
     if (zombie.x < 122 && babyRow !== undefined) triggerBaby(babyRow, true);
     if (!zombie.dying && zombie.x < 20 && game.state === 'running') finishGame(false);
   }
   game.zombies = game.zombies.filter(zombie => !zombie.dying || performance.now() < zombie.deathAt);
+}
+
+function triggerDeathSkill(zombie) {
+  if (zombie.type !== 'runner') return;
+  const haste = ZOMBIES.runner.deathHaste;
+  game.zombies
+    .filter(other => other !== zombie && !other.dying && other.hp > 0 && zombieOccupiesRow(other, zombie.row))
+    .forEach(other => {
+      other.hasteUntil = Math.max(other.hasteUntil || 0, game.time + haste.seconds);
+      other.hasteMul = Math.max(other.hasteMul || 1, haste.mul);
+      spawnEffect('加速！', other.x, other.y - 45, 'combat-text haste');
+    });
 }
 
 function damageZombie(zombie, amount) {
@@ -1208,6 +1222,7 @@ function damageZombie(zombie, amount) {
     zombie.deathAt = performance.now() + (DEATH_DURATION[zombie.type] || 850);
     zombie.fallTilt = (Math.random() < .5 ? -1 : 1) * (68 + Math.random() * 18);
     game.kills++;
+    triggerDeathSkill(zombie);
     spawnEffect('', zombie.x, zombie.y + 20, 'dirt-burst');
   }
 }
@@ -1581,6 +1596,7 @@ function render() {
     if (zombie.type === 'brute') element.style.top = pctY(Math.max(85, Math.min(BOARD_H - 85, zombie.y)));
     element.classList.toggle('eating', zombie.eating);
     element.classList.toggle('poisoned', zombie.poisonUntil > game.time);
+    element.classList.toggle('hasted', zombie.hasteUntil > game.time);
     element.classList.toggle('enraged', zombie.enraged);
     element.classList.toggle('dying', zombie.dying);
     element.style.setProperty('--death-duration', `${DEATH_DURATION[zombie.type] || 850}ms`);
@@ -1948,6 +1964,7 @@ window.__nailongTower = {
   finishGame,
   placeUnit,
   spawnZombie,
+  damageZombie,
   updatePlants,
   updateProjectiles,
   updateZombies,

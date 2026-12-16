@@ -173,6 +173,7 @@ body.is-card-dragging .cell.drop-invalid { cursor: not-allowed; }
 .zombie.boss::before { content: ""; position: absolute; inset: 6% -5% 0; border-radius: 50%; background: radial-gradient(circle, rgba(190,55,40,.28), transparent 68%); animation: bossAura 1s ease-in-out infinite alternate; }
 .zombie.boss.enraged > img { filter: saturate(1.25) brightness(.82) drop-shadow(0 0 12px #e33f28); }
 .zombie.poisoned > img { filter: drop-shadow(0 0 9px rgba(171, 86, 226, .88)) brightness(1.06); }
+.zombie.hasted > img { filter: drop-shadow(0 0 8px rgba(255, 214, 94, .95)) brightness(1.07); animation-duration: .3s; }
 .zombie.dying { z-index: 0; }
 .zombie.dying > img { animation: zombieFall var(--death-duration, 850ms) cubic-bezier(.34,.02,.66,1) forwards; transform-origin: 50% 92%; }
 .zombie.dying::before { animation: deathFade calc(var(--death-duration, 850ms) * .55) ease forwards; }
@@ -208,6 +209,7 @@ body.is-card-dragging .cell.drop-invalid { cursor: not-allowed; }
 .combat-text { position: absolute; transform: translate(-50%,-50%); color: #fff6ad; font-size: 18px; font-weight: 900; text-shadow: 0 2px 3px #7c491f; animation: floatText .75s ease-out forwards; white-space: nowrap; }
 .combat-text.heal { color: #d7ffb9; text-shadow: 0 2px 3px #3c762d; }
 .combat-text.damage { color: #fff; font-size: 13px; }
+.combat-text.haste { color: #ffe88b; font-size: 14px; text-shadow: 0 2px 3px #7a4b12; }
 .slash-effect { position: absolute; width: 8%; height: 15%; transform: translate(-50%,-50%); border: 5px solid #fff2a2; border-left-color: transparent; border-bottom-color: transparent; border-radius: 50%; animation: slashOut .35s ease-out forwards; }
 .charge-effect { position: absolute; height: 12%; transform: translateY(-50%); background: linear-gradient(90deg, transparent, rgba(255,244,155,.7), transparent); clip-path: polygon(0 40%, 100% 0, 90% 50%, 100% 100%, 0 60%); animation: chargeOut .4s ease-out forwards; }
 .dirt-burst { position: absolute; width: 8%; height: 12%; transform: translate(-50%,-50%); border-radius: 50%; background: radial-gradient(ellipse, rgba(109,89,42,.35), transparent 65%); animation: dirtOut .5s ease-out forwards; }
