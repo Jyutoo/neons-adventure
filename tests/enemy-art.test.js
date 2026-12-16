@@ -48,6 +48,17 @@ test('8 张敌人形象齐备且导出高度符合规格', () => {
   }
 });
 
+test('敌人立绘是带透明通道的真图，不是纯色剪影占位', () => {
+  // 旧占位图 2.6KB / 4 色；正式立绘 40KB 以上、RGBA。这两条守住"别再退回占位剪影"。
+  for (const art of Object.values(ART)) {
+    const file = path.join(ENEMIES_DIR, art.file);
+    const buf = fs.readFileSync(file);
+    assert.equal(buf[24], 8, `${art.file} 位深应为 8`);
+    assert.equal(buf[25], 6, `${art.file} 颜色类型应为 RGBA(6)，实际 ${buf[25]}`);
+    assert.ok(buf.length > 20000, `${art.file} 仅 ${buf.length} 字节，疑似占位剪影或空图`);
+  }
+});
+
 test('src/assets/enemies/ 下恰好 8 个文件，无多余产物', () => {
   const extra = fs.readdirSync(ENEMIES_DIR).filter(n => n !== 'README.md');
   assert.deepEqual(extra.sort(), Object.values(ART).map(a => a.file).sort());

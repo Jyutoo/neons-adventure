@@ -61,6 +61,6 @@ node --check src/js/game.js
 - `Logic.levelConfig(level)` 生成横版战斗段并追加 Boss 段，段数预览复用该配置；Boss 下标取实际 `levelFlow.screens.length - 1`。`updateLevelFlow()` 仅在 `combat` 清场推进，不能跳过 Boss 结算。
 - 肉鸽乘法升级键须进入 `MULTIPLIER_KEYS` 并有消费点。`DATA.player.fire.halfAngleDeg` 当前未使用，音波按矩形命中框实现，不是锥形。
 - `BABY_VIDEO_CROP` 绑定 `assets/baby-laugh.mp4` 原片（592×1280）；更换视频须重新标定裁切矩形并检查 canvas 帧，避免录屏界面混入角色。
-- 敌人素材由 `ZOMBIES[type].image` / `DATA.enemies[type].image` 读取，新增类型必须提供图片。`src/assets/enemies/` 文件名是契约；`source-*` 与 `source-enemies/` 是有意保留的原始素材，不能按未引用文件删除。
+- 敌人素材由 `ZOMBIES[type].image` / `DATA.enemies[type].image` 读取，新增类型必须提供图片。`src/assets/enemies/` 文件名是契约；`source-*` 与 `source-enemies/` 是有意保留的原始素材，不能按未引用文件删除。8 张立绘须保持透明底 RGBA 且不能退回纯色占位（`tests/enemy-art.test.js` 校验 RGBA 与体积）；`tools/prep-enemy-art.py` 的 `gugugaga` 源图是透明底，走 `segment="alpha"` 分支。
 - 敌方技能以 `ZOMBIES` / `DATA.enemies` 中的配置字段为准：`heal`（奶豆）、`aura`（肥嘟嘟加攻 / 唐包降智）、`shieldAura`（牛来）、`deathHaste`（豆脚）、`ranged` / `phase2At`（噜噜、咕咕嘎嘎）、`DATA.boss.shoot`（奶康降维子弹）。敌人输出必须经 `zombieDamage()` / `enemyDamage()` 计算肥嘟嘟光环；护盾吸收统一放在 `damageZombie()` / `damageEnemy()`；治疗、光环和护盾都要跳过 `dying` 敌人，击倒辅助角色后加成立即失效。模式B 敌方弹体统一走 `state.enemyShots`（`spawnEnemyShot` / `updateEnemyShots` / `clearEnemyShots`），保持可起跳躲避；`damageEnemy(..., source)` 的 `source='ranged'` 不得触发豆脚近战减速。两模式敌方键均含 `basic/cone/bucket/runner/brute/spitter/elite(或 jumper)/boss`，新增类型须同步 `tests/enemy-art.test.js`。
 - 横版舞台固定 1280×720，窄窗口存在偏移，这是待改善的已知限制；不要因菜单支持窄屏就宣称战斗已支持手机。含中文路径遇到工具兼容问题时，再考虑 ASCII 临时目录。

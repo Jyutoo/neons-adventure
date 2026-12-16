@@ -37,7 +37,9 @@ python tools/prep-enemy-art.py src/assets/source-enemies
 源图是 `src/assets/source-enemies/` 下的需求包三视图纸（有意保留，代码零引用，别删）。
 加工脚本只服务开发期，不进游戏运行时。
 
-`gugugaga.png` 目前是纯色剪影**占位图**——用户重出 3D 卡通版之前先用它占住文件位与
-尺寸，重出后同名覆盖即可。
+`gugugaga.png` 已替换为正式的 3D 卡通立绘（白连体衣、举水枪的幼儿，高度 324，透明底）。
+源图是 `source-enemies/gugugaga.png`（参考 `gugugaga-child.jpg` 生成并 AI 抠图的 648 高透明图），
+脚本对它的 `Spec` 走 `segment="alpha"` 分支直接按 alpha 通道裁切，不再跑背景模型；重新
+生成前先准备同规格的透明底源图即可。
 
 `doujiao.png` 就是"一颗大头挂在两条腿上"，没有躯干是设计如此，不要当抠图事故去补。

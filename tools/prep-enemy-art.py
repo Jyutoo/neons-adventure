@@ -13,13 +13,16 @@
 自己，模型被污染后会在肚皮上抠出一道缝（肥嘟嘟第一版就是这样）。分区定好后先用
 边缘模型起个初值，再拿「当前可信为背景」的像素逐行重建背景、重算残差迭代两轮，
 摄影棚光池这类横向起伏就能被模型吸收掉，不再被当成角色。
+
+咕咕嘎嘎的源图是透明底 PNG（由图像生成 + AI 抠图得到），走 segment="alpha" 分支：
+只用 alpha 通道取最大连通块，不参与上面的背景建模。
 """
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 from scipy import ndimage
 
 REPO = Path(__file__).resolve().parent.parent
@@ -39,7 +42,7 @@ class Spec:
     trim: float = 0.03      # 连通块底部裁掉的比例（切落地投影）
     fade: float = 0.04      # 脚底渐隐比例
     model: str = "lr"       # lr=逐行左右内插；left=逐行左边缘常量
-    segment: str = "color"  # color=比背景残差；flood=从边框生长的局部梯度连通域
+    segment: str = "color"  # color=比背景残差；flood=从边框生长的局部梯度连通域；alpha=源图已透明
 
 
 # 分区只负责"取哪一格"，格子内角色的包围盒由前景最大连通块自动量出——上一版手写
@@ -62,8 +65,12 @@ CHARACTERS = [
          segment="flood"),
     Spec("lulu",    "lulu.jpg",    (0,    0,  800, 1280), 240),              # 角色占 131-743
     Spec("naikang", "naikang.jpg", (760, 178, 1520, 1280), 448, trim=0.055),  # 正面在中格，顶边避开背景卡片凸舌
+    # 咕咕嘎嘎：参考 gugugaga-child.jpg 重出的 3D 卡通版，先经 AI 抠图得到透明底源图
+    # gugugaga.png（648 高 ≈ 导出高度 324 的 2 倍），这里直接按 alpha 取最大连通块裁切，
+    # 不再跑背景模型；trim/fade 设 0 保留脚趾，透明边缘原样带入缩放。
+    Spec("gugugaga", "gugugaga.png", (0, 0, 473, 648), 324, trim=0.0, fade=0.0,
+         segment="alpha"),
 ]
-PLACEHOLDER_HEIGHT = 324   # 咕咕嘎嘎小孩：用户重出 3D 版前的占位剪影
 
 
 def smooth_rows(model, win=15, max_dev=40):
@@ -222,10 +229,18 @@ def character_mask(rgb, spec):
 
 
 def process(src_dir, spec):
-    full = repair_guide_lines(
-        np.asarray(Image.open(src_dir / spec.src).convert("RGB"), dtype=np.uint8))
-    rgb = full[spec.region[1]:spec.region[3], spec.region[0]:spec.region[2]]
-    mask = character_mask(rgb, spec)
+    if spec.segment == "alpha":
+        arr = np.asarray(Image.open(src_dir / spec.src).convert("RGBA"), dtype=np.uint8)
+        x0, y0, x1, y1 = spec.region
+        rgb = arr[y0:y1, x0:x1, :3]
+        source_alpha = arr[y0:y1, x0:x1, 3]
+        mask = _biggest(source_alpha > 16)
+    else:
+        full = repair_guide_lines(
+            np.asarray(Image.open(src_dir / spec.src).convert("RGB"), dtype=np.uint8))
+        rgb = full[spec.region[1]:spec.region[3], spec.region[0]:spec.region[2]]
+        mask = character_mask(rgb, spec)
+        source_alpha = None
     if mask is None:
         raise SystemExit(f"{spec.key}: 分区 {spec.region} 内找不到角色，检查正面格与源图")
 
@@ -235,7 +250,10 @@ def process(src_dir, spec):
     band = mask[top:bottom, :]
     xs = np.nonzero(band.any(axis=0))[0]
     left, right = xs.min(), xs.max() + 1
-    alpha = band[:, left:right].astype(np.uint8) * 255
+    if source_alpha is None:
+        alpha = band[:, left:right].astype(np.uint8) * 255
+    else:
+        alpha = np.where(band[:, left:right], source_alpha[top:bottom, left:right], 0).astype(np.uint8)
     if spec.fade > 0:  # 裁切后仍贴在脚底的一两行投影残边
         n = max(1, int(alpha.shape[0] * spec.fade))
         alpha[-n:, :] = (alpha[-n:, :] * np.linspace(1.0, 0.0, n + 1)[1:, None]).astype(np.uint8)
@@ -249,32 +267,6 @@ def process(src_dir, spec):
     print(f"{spec.key:9s} region{spec.region} 裁切 {out_w}x{spec.height} -> png {canvas_w}x{spec.height}")
 
 
-def write_placeholder():
-    """纯色剪影占位图。文件位置与尺寸规格和正式素材完全一致，重出后同名覆盖零代码改动。"""
-    height = PLACEHOLDER_HEIGHT
-    width = round(height * 0.62)
-    img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    fill, edge = (255, 220, 110, 255), (94, 62, 34, 255)
-    head_r = round(width * 0.42)
-    head_cy = head_r + round(height * 0.02)
-    d.rounded_rectangle([round(width * 0.12), head_cy + round(head_r * 0.5),
-                         round(width * 0.88), height - 1],
-                        radius=round(width * 0.22), fill=fill, outline=edge, width=3)
-    d.ellipse([round(width / 2) - head_r, head_cy - head_r,
-               round(width / 2) + head_r, head_cy + head_r],
-              fill=fill, outline=edge, width=3)
-    eye_r = max(2, round(width * 0.05))
-    for ex in (round(width * 0.36), round(width * 0.64)):
-        d.ellipse([ex - eye_r, head_cy - eye_r, ex + eye_r, head_cy + eye_r], fill=edge)
-    pr = round(width * 0.14)
-    py = head_cy + round(head_r * 0.55)
-    d.ellipse([round(width / 2) - pr, py - pr, round(width / 2) + pr, py + pr],
-              fill=(243, 181, 138, 255), outline=edge, width=3)   # 奶嘴
-    img.save(OUT / "gugugaga.png")
-    print(f"{'gugugaga':9s} 占位剪影 -> png {width}x{height}")
-
-
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("用法：python tools/prep-enemy-art.py <源图目录>")
@@ -284,7 +276,6 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for spec in CHARACTERS:
         process(src_dir, spec)
-    write_placeholder()
     print(f"完成 -> {OUT}")
 
 

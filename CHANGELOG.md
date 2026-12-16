@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 咕咕嘎嘎正式立绘替换占位剪影（F-1）
+
+**更新类型：** 素材替换
+
+**改动内容：** 将 `src/assets/enemies/gugugaga.png` 从纯色剪影占位图（157×324 旧占位 2.6KB）替换为参考 `source-enemies/gugugaga-child.jpg`（白衣举水枪幼儿）生成的 3D 卡通立绘：经图像生成得到立绘再用 AI 抠图导出 1300×1776 透明底图，缩至 648 高作为透明源图 `src/assets/source-enemies/gugugaga.png`；`tools/prep-enemy-art.py` 新增 `segment="alpha"` 分支（直接按 alpha 通道取最大连通块、保留软边），`gugugaga` 的 `Spec` 改走该分支并删除占位剪影函数，导出 157×324 透明 PNG，脚底贴画布底边，与其他 7 名敌人同规格。`tests/enemy-art.test.js` 新增 RGBA 颜色类型与体积守卫，防止退回纯色占位。同步更新敌方素材 README、根 README 素材说明与 AGENTS 素材约定。D 批次的毒液/技能特效与首页主角图（`baby-glance.png`）此前已完成，本批只余此占位素材。
+
+**影响范围：** `src/assets/enemies/gugugaga.png`（替换内容，尺寸不变）、`src/assets/source-enemies/gugugaga.png`（新增透明源图，`gugugaga-child.jpg` 保留）、`tools/prep-enemy-art.py`、`tests/enemy-art.test.js`、`src/assets/enemies/README.md`、`README.md`、`AGENTS.md`。
+
+**验证：** `node --test tests/enemy-art.test.js` 10 项通过；全量 `node --test tests/*.test.js` 240 项通过，全部 JS `node --check` 通过。无头 Chrome 实测模式A（第 1 关暂停态摆出全部杂兵）与模式B（第 1 关）中 `gugugaga.png` 均 `complete=true`、naturalWidth×naturalHeight 157×324，立绘脚底与同一排/同一地面线其他敌人对齐，白色连体衣与浅色背景无残留底块，无失败请求、无页面异常、无非音频控制台告警。
+
+---
+
 ## 2026-12-16 敌方技能图例与帮助说明同步
 
 **更新类型：** 界面文案与文档同步（E-9）
