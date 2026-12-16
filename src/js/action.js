@@ -643,6 +643,8 @@
       stunUntil: 0,
       phase2: false,
       summonIndex: 0,
+      shootTimer: 1.2,
+      shotsFired: 0,
       lastAction: null,
       repeatCount: 0,
       chargeDamageDone: false,
@@ -655,7 +657,7 @@
     };
     state.boss = boss;
     state.enemies.push(boss);
-    announceWave('奶康登场');
+    announceWave('奶康登场 · 降维打击！');
     state.shake = Math.max(state.shake, 0.6);
     sound('boss');
     playNaikangEntranceAudio();
@@ -733,6 +735,12 @@
     }
     boss.cooldown -= dt;
     if (!boss.action) {
+      boss.shootTimer -= dt;
+      if (boss.shootTimer <= 0) {
+        boss.shootTimer = boss.phase2 ? DATA.boss.shoot.phase2Interval : DATA.boss.shoot.interval;
+        startBossAction(boss, 'shoot', DATA.boss.shoot.windup);
+        return;
+      }
       if (boss.cooldown <= 0) {
         chooseBossAction(boss);
         return;
@@ -749,6 +757,23 @@
       return;
     }
     boss.actionTimer += dt;
+    if (boss.action === 'shoot') {
+      if (boss.actionTimer < boss.windup) {
+        boss.state = 'windup';
+        return;
+      }
+      if (!boss.actionResolved) {
+        boss.actionResolved = true;
+        spawnEnemyShot(boss, 'boss-shot', enemyDamage(boss, DATA.boss.shoot.damage), DATA.boss.shoot.speed);
+        boss.shotsFired = (boss.shotsFired || 0) + 1;
+      }
+      boss.state = 'shoot';
+      if (boss.actionTimer >= boss.windup + DATA.boss.shoot.recover) {
+        finishBossAction(boss);
+        boss.cooldown = Math.min(boss.cooldown, 0.45);
+      }
+      return;
+    }
     if (boss.action === 'charge') {
       if (boss.actionTimer < boss.windup) {
         boss.state = 'windup';
@@ -762,7 +787,7 @@
           && Math.abs(boss.x - state.player.x) < 90
           && Logic.verticalOverlap(state.player.y, PLAYER_BODY_HEIGHT, boss.y, enemyBodyHeight(boss))) {
         boss.chargeDamageDone = true;
-        hurtPlayer(DATA.boss.charge.damage);
+        hurtPlayer(enemyDamage(boss, DATA.boss.charge.damage));
         state.shake = Math.max(state.shake, 0.3);
       }
       if ((boss.facing > 0 && boss.x >= bounds.max) || (boss.facing < 0 && boss.x <= bounds.min)) {
@@ -782,8 +807,8 @@
         boss.y = DATA.arena.groundY;
         spawnEffect('', boss.x, boss.y, 'dirt-burst');
         state.shake = Math.max(state.shake, 0.45);
-        createShockwave(boss.x, -1);
-        createShockwave(boss.x, 1);
+        createShockwave(boss.x, -1, enemyDamage(boss, DATA.boss.slam.damage));
+        createShockwave(boss.x, 1, enemyDamage(boss, DATA.boss.slam.damage));
       }
       if (boss.actionTimer >= boss.windup + DATA.boss.slam.recover) finishBossAction(boss);
       return;
@@ -801,11 +826,11 @@
     }
   }
 
-  function createShockwave(x, direction) {
+  function createShockwave(x, direction, damage = DATA.boss.slam.damage) {
     const el = document.createElement('div');
     el.className = 'shockwave';
     enemyLayer.appendChild(el);
-    state.shockwaves.push({ x, direction, speed: DATA.boss.slam.waveSpeed, hit: false, el });
+    state.shockwaves.push({ x, direction, speed: DATA.boss.slam.waveSpeed, damage, hit: false, el });
   }
 
   function updateShockwaves(dt) {
@@ -813,7 +838,7 @@
       wave.x += wave.speed * wave.direction * dt;
       if (!wave.hit && state.player.onGround && Math.abs(wave.x - state.player.x) < 60) {
         wave.hit = true;
-        hurtPlayer(DATA.boss.slam.damage);
+        hurtPlayer(wave.damage);
       }
       wave.el.style.transform = `translate3d(${wave.x}px, ${DATA.arena.groundY}px, 0) translate(-50%, -100%)`;
       wave.el.classList.toggle('spent', wave.hit);
@@ -1252,6 +1277,7 @@
   }
 
   function announceWave(text) {
+    state.lastAnnouncement = text;
     stage.querySelectorAll('.wave-announce').forEach(el => el.remove());
     const el = document.createElement('div');
     el.className = 'wave-announce';

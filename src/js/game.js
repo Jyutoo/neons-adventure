@@ -852,7 +852,7 @@ function spawnZombie(type, row = Math.floor(Math.random() * ROWS), summoned = fa
   game.spawned++;
   if (summoned) game.total++;
   if (type === 'boss') {
-    announce('奶康来了！');
+    announce('奶康来了！降维打击！');
     sound('wave');
     playNaikangEntranceAudio();
   }
@@ -1072,7 +1072,7 @@ function spawnEnemyProjectile(zombie, target, kind = 'orange') {
     speed: bossShot ? 230 : eliteShot ? 330 : 300,
     damage: Math.round(zombieDamage(zombie, baseDamage) * game.scaling.bite)
   });
-  spawnEffect(bossShot ? '巨石！' : eliteShot ? '远程射击！' : '橘子！', zombie.x, zombie.y - 65, 'combat-text damage');
+  spawnEffect(bossShot ? '降维打击！' : eliteShot ? '远程射击！' : '橘子！', zombie.x, zombie.y - 65, 'combat-text damage');
   sound(bossShot ? 'fire' : 'throw');
 }
 
@@ -1121,18 +1121,19 @@ function updateBossSkill(zombie) {
     spawnEffect('暴怒！', zombie.x, zombie.y - 80, 'combat-text damage');
   }
   if (game.time < zombie.nextSkill) return;
-  if (zombie.skillCount % 2 === 0 || !game.plants.length) {
-    const summonType = zombie.skillCount % 4 === 0 ? 'runner' : 'basic';
+  if (zombie.skillCount % 3 === 0 || !game.plants.length) {
+    const summonType = zombie.skillCount % 2 === 0 ? 'runner' : 'basic';
     spawnZombie(summonType, (zombie.row + 1) % ROWS, true);
     spawnZombie(summonType, (zombie.row + ROWS - 1) % ROWS, true);
     spawnEffect('召唤援军！', zombie.x, zombie.y - 80, 'combat-text damage');
     sound('wave');
   } else {
-    const target = game.plants[Math.floor(Math.random() * game.plants.length)];
-    spawnEnemyProjectile(zombie, target, 'boss-rock');
+    const ordered = [...game.plants].sort((a, b) => b.x - a.x).slice(0, 2);
+    const targets = ordered.length > 1 ? ordered : [ordered[0], ordered[0]];
+    targets.forEach(target => spawnEnemyProjectile(zombie, target, 'boss-rock'));
   }
   zombie.skillCount++;
-  zombie.nextSkill = game.time + (zombie.enraged ? 4.2 : 7);
+  zombie.nextSkill = game.time + (zombie.enraged ? 3.6 : 5.5);
 }
 
 function moveZombie(zombie, distance) {
@@ -1743,7 +1744,7 @@ function render() {
   $('bossHud').classList.toggle('visible', Boolean(boss));
   if (boss) {
     $('bossHealthFill').style.width = `${Math.max(0, boss.hp / boss.maxHp * 100)}%`;
-    $('bossPhase').textContent = boss.enraged ? '暴怒：加速移动 · 技能更频繁' : '召唤援军 · 远程压制';
+    $('bossPhase').textContent = boss.enraged ? '暴怒：加速移动 · 技能更频繁' : '降维打击 · 召唤援军';
   }
   updateCards();
 }
@@ -1781,6 +1782,7 @@ function spawnEffect(text, x, y, className, width) {
 }
 
 function announce(text) {
+  game.lastAnnouncement = text;
   const banner = $('waveBanner');
   banner.textContent = text;
   banner.classList.remove('show');

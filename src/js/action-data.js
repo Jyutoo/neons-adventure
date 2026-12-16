@@ -94,7 +94,8 @@
       phase2WindupReduce: 0.1,
       charge: { windup: 0.7, speed: 700, duration: 0.5, damage: 26, knockback: 220, stunOnWall: 0.8 },
       slam: { windup: 0.8, damage: 20, waveSpeed: 260, jumpHeight: 170, recover: 1 },
-      summon: { thresholds: [0.6, 0.3], windup: 0.8, adds: ['basic', 'basic', 'cone'] }
+      summon: { thresholds: [0.6, 0.3], windup: 0.8, adds: ['basic', 'basic', 'cone'] },
+      shoot: { interval: 2.6, phase2Interval: 1.8, windup: 0.45, recover: 0.35, damage: 12, speed: 430 }
     },
     upgrades: [
       { id: 'power', name: '奶香重拳', desc: '普攻伤害 +20%', apply: { attackDamageMul: 1.2 } },

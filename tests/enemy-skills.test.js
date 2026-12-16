@@ -531,3 +531,105 @@ test('Mode B tangbao aura drains the player on an interval, ignores i-frames, an
   assert.match(css, /\.enemy\.brute::before/);
   assert.match(css, /\.combat-text\.aura/);
 });
+
+test('Mode A naikang announces the line and fires two-dimensional volleys between summons', () => {
+  const { env, api, game } = bootTower();
+  assert.equal(api.placeUnit('ox', 0, 2), true);
+  const plantA = game.plants.at(-1);
+  assert.equal(api.placeUnit('egg', 0, 3), true);
+  const plantB = game.plants.at(-1);
+  const boss = addZombie(api, 'boss', 0, 880);
+  assert.match(game.lastAnnouncement || '', /降维打击/, '奶康登场应播报降维打击');
+  assert.equal(boss.row, 0);
+  assert.equal(boss.maxHp, 4200);
+
+  boss.skillCount = 1;
+  boss.nextSkill = 0;
+  const t0 = game.time;
+  api.updateZombies(0.05);
+  assert.equal(game.enemyProjectiles.length, 2, '远程回合应双发降维子弹');
+  const targets = new Set(game.enemyProjectiles.map(shot => shot.targetId));
+  assert.equal(targets.size, 2, '两发子弹应分别锁定不同植物');
+  assert.ok(plantA.id || plantB.id);
+  assert.equal(game.enemyProjectiles.every(shot => shot.kind === 'boss-rock'), true);
+  assert.ok(boss.nextSkill > t0, '下次技能计时应推进');
+  const effects = env.nodes.get('effectLayer')?.children.map(node => node.textContent).join('|') || '';
+  assert.ok(effects.includes('降维打击'), '应出现降维打击表现提示');
+
+  game.enemyProjectiles = [];
+  boss.skillCount = 2;
+  boss.nextSkill = 0;
+  api.updateZombies(0.05);
+  assert.equal(game.enemyProjectiles.length, 2, '连续远程回合应继续双发');
+
+  game.enemyProjectiles = [];
+  const before = game.zombies.length;
+  boss.skillCount = 3;
+  boss.nextSkill = 0;
+  api.updateZombies(0.05);
+  assert.ok(game.zombies.length >= before + 2, '召唤回合应召唤援军');
+  assert.equal(game.enemyProjectiles.length, 0, '召唤回合不发射子弹');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/styles.css'), 'utf8');
+  assert.match(css, /\.enemy-projectile\.boss-rock/);
+});
+
+test('Mode B naikang announces the line and fires periodic dodgeable boss bullets', () => {
+  const { api, state } = bootAction();
+  state.player.x = 400;
+  state.player.y = 560;
+  state.player.hp = 100;
+  state.player.invulnUntil = 0;
+  const boss = api.spawnBoss();
+  assert.match(state.lastAnnouncement || '', /降维打击/, '奶康登场应播报降维打击');
+  boss.x = 600;
+  boss.cooldown = 999;
+  boss.shootTimer = 0;
+  boss.action = null;
+  boss.stunUntil = 0;
+  api.update(0.05);
+  assert.equal(boss.action, 'shoot', '射速计时到点应进入射击动作');
+  api.update(0.5);
+  const shot = state.enemyShots.at(-1);
+  assert.ok(shot, 'Boss 应发射降维子弹');
+  assert.equal(shot.kind, 'boss-shot');
+  assert.equal(shot.damage, 12);
+  assert.match(shot.el.className, /boss-shot/);
+
+  for (let i = 0; i < 30 && state.player.hp === 100; i++) api.update(0.05);
+  assert.equal(state.player.hp, 88, '站立奶娃被 Boss 子弹命中扣 12');
+
+  const shotsBefore = boss.shotsFired;
+  for (let i = 0; i < 90 && (boss.shotsFired || 0) <= shotsBefore; i++) {
+    boss.cooldown = 999;
+    api.update(0.05);
+  }
+  assert.ok(boss.shotsFired > shotsBefore, 'Boss 应按周期持续射击');
+
+  // 起跳可以躲开已射出的水平弹体
+  const dodge = bootAction();
+  dodge.state.player.x = 400;
+  dodge.state.player.hp = 100;
+  dodge.state.player.invulnUntil = 0;
+  const boss2 = dodge.api.spawnBoss();
+  boss2.x = 600;
+  boss2.cooldown = 999;
+  boss2.shootTimer = 0;
+  boss2.action = null;
+  boss2.stunUntil = 0;
+  dodge.api.update(0.05);
+  dodge.api.update(0.5);
+  assert.equal(dodge.state.enemyShots.length, 1, '应先射出一发子弹');
+  for (let i = 0; i < 40 && dodge.state.enemyShots.length > 0; i++) {
+    dodge.state.player.y = 560 - 150;
+    dodge.state.player.vy = 0;
+    dodge.state.player.onGround = false;
+    dodge.api.update(0.05);
+  }
+  assert.equal(dodge.state.enemyShots.length, 0, '子弹应飞出离场');
+  assert.equal(dodge.state.player.hp, 100, '奶娃起跳后不应被水平子弹命中');
+  assert.ok(boss2.shotsFired > 0);
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/action.css'), 'utf8');
+  assert.match(css, /\.enemy-shot\.boss-shot/);
+});
