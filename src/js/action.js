@@ -197,14 +197,30 @@
   state.stats.dashCooldownMul *= p.persistentSkillCooldownMul;
 
   const keys = new Set();
+  let releaseTouchInputs = () => {};   // G-3 触控按键接入后替换
   const playerEl = document.createElement('div');
   playerEl.className = 'player';
   playerEl.innerHTML = '<img src="assets/baby-glance.png" alt="奶娃">';
   playerLayer.appendChild(playerEl);
 
+  let portraitBlocked = false;
+  function syncOrientationLock() {
+    // 手机竖屏（窄且高）时冻结战场，提示旋转；横屏后恢复原状态机，不算暂停。
+    const blocked = window.innerWidth <= 900 && window.innerHeight > window.innerWidth;
+    if (blocked === portraitBlocked) return;
+    portraitBlocked = blocked;
+    document.body.classList.toggle('rotate-blocked', blocked);
+    document.getElementById('rotateHint')?.setAttribute('aria-hidden', String(!blocked));
+    if (blocked) {
+      keys.clear();
+      releaseTouchInputs();
+    }
+  }
+
   function resize() {
     const scale = Math.min(window.innerWidth / DATA.arena.width, window.innerHeight / DATA.arena.height);
-    stage.style.transform = `scale(${scale})`;
+    stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+    syncOrientationLock();
   }
 
   function clampPlayerX() {
@@ -1510,7 +1526,7 @@
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    if (state.status === 'playing') update(dt);
+    if (!portraitBlocked && state.status === 'playing') update(dt);
     render();
     requestAnimationFrame(frame);
   }
@@ -1603,6 +1619,10 @@
     keys.delete(event.code);
   });
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => {
+    resize();
+    setTimeout(resize, 160);
+  });
   window.addEventListener('blur', () => {
     keys.clear();
     if (state.status === 'playing') togglePause();
@@ -1631,6 +1651,7 @@
   window.__nailong = {
     state, spawnEnemy, spawnBoss, damageEnemy, update, updateLevelFlow,
     startScreen, hurtPlayer, gainXp, winLevel, finishEndless, resetActionGame,
+    resize, isPortraitBlocked: () => portraitBlocked,
     applyModeBUpgrades, getUpgradeMultiplier, tryHeavy, tryFire, tryDash, showHelp
   };
 })();

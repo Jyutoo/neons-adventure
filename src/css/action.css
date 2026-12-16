@@ -9,13 +9,21 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 1024px; min-height: 100vh; overflow: hidden; background: #cce4a1; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color: var(--ink); user-select: none; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; overflow: hidden; background: #cce4a1; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color: var(--ink); user-select: none; }
 button { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible { outline: 3px solid #527b37; outline-offset: 4px; }
 
-.stage-wrap { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; }
-.stage { position: relative; width: 1280px; height: 720px; overflow: hidden; transform-origin: center center; background: #bfe8ff; }
+.stage-wrap { position: fixed; inset: 0; overflow: hidden; }
+.rotate-hint { position: fixed; inset: 0; z-index: 60; display: none; place-items: center; align-content: center; gap: 12px; padding: 28px; text-align: center; color: var(--ink); background: linear-gradient(160deg, #dff2c7, #bfe0a0); }
+body.rotate-blocked .rotate-hint { display: grid; }
+.rotate-phone { width: 92px; height: 92px; display: grid; place-items: center; border-radius: 26px; background: rgba(255,255,243,.82); border: 1px solid #d8e4c6; box-shadow: 0 10px 24px rgba(47,79,36,.12); color: #4f7a45; }
+.rotate-phone svg { width: 68px; height: 68px; animation: rotatePhone 2.2s ease-in-out infinite; }
+.rotate-hint strong { font-size: 24px; letter-spacing: 2px; color: #315b34; }
+.rotate-hint span { font-size: 13px; color: #5d7656; font-weight: 700; }
+@keyframes rotatePhone { 0%, 18% { transform: rotate(0deg); } 55%, 100% { transform: rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { .rotate-phone svg { animation: none; transform: rotate(90deg); } }
+.stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; overflow: hidden; transform-origin: center center; background: #bfe8ff; }
 .scene { position: absolute; inset: 0; overflow: hidden; }
 .parallax { position: absolute; left: 0; top: 0; height: 100%; width: calc(100% + 3400px); will-change: transform; }
 .sky { background: linear-gradient(180deg, #bfe8ff 0%, #e7f6d4 62%, #d8edb8 100%); }

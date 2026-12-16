@@ -1,5 +1,18 @@
 # 优化记录
 
+## 2026-12-16 横版竖屏旋转提示与舞台居中缩放（G-2）
+
+**更新类型：** 移动端适配（横版屏幕方向）
+
+**改动内容：** `action.css` 取消 `body` 的 1024px 最小宽度；`action.html` viewport 增加 `viewport-fit=cover` 并新增 `#rotateHint` 提示层（手机图标 + 「请旋转手机横屏」+ 旋转后自动继续）。`action.js` 新增 `syncOrientationLock()`：当 `innerWidth ≤ 900` 且高度大于宽度时给 `body` 加 `rotate-blocked`、清空按键并释放触控按压，`frame()` 在竖屏期间跳过 `update(dt)`（不修改 `state.status`，不打开暂停弹窗），横屏后自动继续；`resize` 导出供测试，监听 `orientationchange` 并在 160ms 后补一次 `resize`。同时修复既有舞台定位缺陷：`.stage-wrap` 改为纯 `fixed` 容器，`.stage` 绝对定位到 `left/top:50%`，缩放改为 `translate(-50%, -50%) scale(s)`，窄窗口/横屏下舞台真正居中不再被网格轨道挤到右下裁剪。
+
+**影响范围：** `src/action.html`、`src/css/action.css`、`src/js/action.js`、`tests/mobile-layout.test.js`。
+
+**验证：** 新增 G-2 断言（无 1024px 最小宽、提示样式、竖屏 `isPortraitBlocked()`/`rotate-blocked` 状态与状态机保持 `playing`），`node --test tests/mobile-layout.test.js` 3 项通过。无头 Chrome 实测 `action.html?mode=level&level=1`：390×844 竖屏 `rotateHint` 显示、0.5 秒内 `state.time` 保持 0 且 `status=playing`；切到 844×390 后 `rotateHint` 隐藏、`time` 从 0.6 正常推进到 1.1、玩家位置正常，舞台矩形 `[75,0,693,390]` 居中；无失败请求与控制台错误。
+
+---
+
+
 ## 2026-12-16 塔防页与选关主页窄屏单列布局（G-1）
 
 **更新类型：** 移动端适配（塔防）
