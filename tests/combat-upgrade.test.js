@@ -263,3 +263,26 @@ test('Mode B shield is an independent absorbing bar instead of bonus max HP', ()
   assert.equal(player.shield, 0, '护盾被击破');
   closeTo(player.hp, 70, 1e-9, '溢出 30 点伤害才扣到生命');
 });
+
+
+test('upgrade cards and tower help describe the real wired effects', () => {
+  const env = boot({
+    files: ['progress.js', 'economy.js', 'upgrade.js'],
+    save: seedSave({})
+  });
+  const cards = env.document.getElementById('upgradeGrid').children.map(card => card.innerHTML).join('\n');
+  for (const phrase of ['全队攻击力', '蛇毒伤害', '灼烧伤害', '同行回血', '+10HP/5秒', '同行护盾', '独立护盾', '技能冷却']) {
+    assert.ok(cards.includes(phrase), `强化卡片文案缺少「${phrase}」`);
+  }
+  const desc = env.document.getElementById('milkCoinBalance');
+  assert.ok(desc, '强化页余额元素仍存在');
+
+  const tower = boot({ files: TOWER_FILES, save: seedSave({ highestCleared: 1, selectedLevel: 1 }) });
+  const api = tower.global.__nailongTower;
+  api.game.sound = false;
+  tower.global.showHelp();
+  const help = tower.document.getElementById('modal').innerHTML;
+  for (const phrase of ['普通敌人会被直接笑倒', '大块头与奶康', '固定伤害', '5 秒', '护盾']) {
+    assert.ok(help.includes(phrase), `塔防帮助缺少「${phrase}」`);
+  }
+});

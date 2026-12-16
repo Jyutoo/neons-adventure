@@ -4,19 +4,19 @@ const MAX_UPGRADE_LEVEL = ProgressStore.MAX_UPGRADE_LEVEL;
 const UPGRADE_COSTS = GameEconomy.UPGRADE_COSTS;
 
 const CHARACTER_UPGRADES = {
-  egg:     { name: '奶蛋', modeA: '+使用次数',   modeB: '+自动回复',   perLevel: { modeA: '+1次',    modeB: '+1HP/秒' } },
-  rat:     { name: '奶鼠', modeA: '-使用冷却',   modeB: '-技能冷却',   perLevel: { modeA: '-10%',    modeB: '-10%' } },
-  snake:   { name: '奶蛇', modeA: '+持续伤害',   modeB: '+持续伤害',   perLevel: { modeA: '+20%',    modeB: '+20%' } },
-  dragon:  { name: '奶龙', modeA: '+持续伤害',   modeB: '+持续伤害',   perLevel: { modeA: '+20%',    modeB: '+20%' } },
-  rabbit:  { name: '奶兔', modeA: '-使用冷却',   modeB: '-技能冷却',   perLevel: { modeA: '-10%',    modeB: '-10%' } },
-  tiger:   { name: '奶虎', modeA: '+攻击力',     modeB: '+攻击力',     perLevel: { modeA: '+15%',    modeB: '+15%' } },
-  ox:      { name: '奶牛', modeA: '+攻击力',     modeB: '+攻击力',     perLevel: { modeA: '+15%',    modeB: '+15%' } },
-  monkey:  { name: '奶猴', modeA: '+攻击力',     modeB: '+攻击力',     perLevel: { modeA: '+15%',    modeB: '+15%' } },
-  goat:    { name: '奶羊', modeA: '+同行回血',   modeB: '+杀敌回血',   perLevel: { modeA: '+10HP',   modeB: '+2HP' } },
-  rooster: { name: '奶鸡', modeA: '-使用冷却',   modeB: '-技能冷却',   perLevel: { modeA: '-10%',    modeB: '-10%' } },
-  pig:     { name: '奶猪', modeA: '+同行盾牌',   modeB: '+盾牌',       perLevel: { modeA: '+20HP',   modeB: '+30HP' } },
-  horse:   { name: '奶马', modeA: '+同行回血',   modeB: '+杀敌回血',   perLevel: { modeA: '+10HP',   modeB: '+2HP' } },
-  dog:     { name: '奶狗', modeA: '+同行盾牌',   modeB: '+盾牌',       perLevel: { modeA: '+20HP',   modeB: '+30HP' } }
+  egg:     { name: '奶蛋', modeA: '奶娃大笑次数', modeB: '自动回复',   perLevel: { modeA: '+1次',     modeB: '+1HP/秒' } },
+  rat:     { name: '奶鼠', modeA: '奶娃冷却',     modeB: '技能冷却',   perLevel: { modeA: '-10%',     modeB: '-10%' } },
+  snake:   { name: '奶蛇', modeA: '蛇毒伤害',     modeB: '持续伤害',   perLevel: { modeA: '+20%',     modeB: '+20%' } },
+  dragon:  { name: '奶龙', modeA: '灼烧伤害',     modeB: '持续伤害',   perLevel: { modeA: '+20%',     modeB: '+20%' } },
+  rabbit:  { name: '奶兔', modeA: '奶娃冷却',     modeB: '技能冷却',   perLevel: { modeA: '-10%',     modeB: '-10%' } },
+  tiger:   { name: '奶虎', modeA: '全队攻击力',   modeB: '攻击力',     perLevel: { modeA: '+15%',     modeB: '+15%' } },
+  ox:      { name: '奶牛', modeA: '全队攻击力',   modeB: '攻击力',     perLevel: { modeA: '+15%',     modeB: '+15%' } },
+  monkey:  { name: '奶猴', modeA: '全队攻击力',   modeB: '攻击力',     perLevel: { modeA: '+15%',     modeB: '+15%' } },
+  goat:    { name: '奶羊', modeA: '同行回血',     modeB: '杀敌回血',   perLevel: { modeA: '+10HP/5秒', modeB: '+2HP' } },
+  rooster: { name: '奶鸡', modeA: '奶娃冷却',     modeB: '技能冷却',   perLevel: { modeA: '-10%',     modeB: '-10%' } },
+  pig:     { name: '奶猪', modeA: '同行护盾',     modeB: '独立护盾',   perLevel: { modeA: '+20HP',     modeB: '+30HP' } },
+  horse:   { name: '奶马', modeA: '同行回血',     modeB: '杀敌回血',   perLevel: { modeA: '+10HP/5秒', modeB: '+2HP' } },
+  dog:     { name: '奶狗', modeA: '同行护盾',     modeB: '独立护盾',   perLevel: { modeA: '+20HP',     modeB: '+30HP' } }
 };
 
 const CHARACTER_UNLOCK_LEVELS = ProgressStore.CHARACTER_UNLOCK_LEVELS;

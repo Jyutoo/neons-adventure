@@ -10,7 +10,7 @@ const TYPES = {
   egg: { name: '奶蛋', role: '奶黄生产', cost: 60, hp: 160, cooldown: 5, rate: 12, produce: 20, description: '每隔 12 秒生成 20 奶黄，需要更谨慎地规划阵容。' },
   rat: { name: '奶鼠', role: '远程投石', cost: 120, hp: 190, cooldown: 5, rate: 1.15, damage: 30, range: Infinity, projectile: 'rock', description: '向本行最近的敌人丢石头，稳定单体输出。' },
   snake: { name: '奶蛇', role: '毒液持续伤害', cost: 90, hp: 160, cooldown: 7, rate: 1.7, damage: 16, range: Infinity, projectile: 'glob', description: '喷出毒液，命中后造成 4 秒持续毒伤。' },
-  dragon: { name: '奶龙', role: '范围火焰', cost: 210, hp: 280, cooldown: 11, rate: 1.9, damage: 48, range: 330, projectile: 'fire', description: '喷出奶香火焰，对目标及附近敌人造成范围伤害。' },
+  dragon: { name: '奶龙', role: '范围火焰', cost: 210, hp: 280, cooldown: 11, rate: 1.9, damage: 48, range: 330, projectile: 'fire', description: '喷出奶香火焰，对目标及附近敌人造成范围伤害，并让目标持续灼烧。' },
   rabbit: { name: '奶兔', role: '群体治疗', cost: 90, hp: 170, cooldown: 9, rate: 3, description: '每 3 秒治疗自身及周围八格的奶家人 24 点耐久。' },
   tiger: { name: '奶虎', role: '近战爆发', cost: 180, hp: 330, cooldown: 9, rate: .85, damage: 75, range: 100, description: '近距离猛击敌人，出手快、单次伤害高。' },
   ox: { name: '奶牛', role: '高耐久防线', cost: 90, hp: 900, cooldown: 11, rate: 2.2, damage: 20, range: 90, description: '拥有 900 点耐久，能长时间挡住敌人并近身顶撞。' },
@@ -1750,7 +1750,8 @@ function showHelp() {
       <div><strong>奶黄与奶币</strong><br>每局开局奶黄从 0 开始，靠收集发光的奶黄以及奶蛋、奶猪产出；局内奶黄只在当局使用，不会带到下一关或带出。奶币只能通过通关关卡获得，只能在主页「强化奶娃」中消耗，与局内奶黄互不通用。</div>
       <div><strong>奶家人解锁</strong><br>初始可用奶蛋、奶蛇、奶牛、奶猴。其他奶家人通过通关对应关卡自动解锁（通关第 2 关解锁奶鼠，第 3 关解锁奶兔，依此类推）。</div>
       <div><strong>收集与放置</strong><br>点击发光的奶黄收集资源。拖动左侧卡牌到空草地即可种植；也可以点击卡牌后点击草地放置。小铲子可移除角色。</div>
-      <div><strong>奶娃的最后防线</strong><br>每行奶娃都可点击触发捧腹大笑，击倒本行普通敌人并重创大块头与奶康；敌人突破时也会自动触发。升级后可多次使用，冷却后恢复。</div>
+      <div><strong>奶娃的最后防线</strong><br>每行奶娃都可点击触发捧腹大笑：普通敌人会被直接笑倒，大块头与奶康不会被直接笑倒，只承受固定伤害；敌人突破时也会自动触发。升级后可增加使用次数、缩短冷却，并让同行植物在笑声中补满护盾。</div>
+      <div><strong>强化效果</strong><br>在主页「强化奶娃」消耗奶币，效果在两种模式都生效：提升全队攻击力与持续伤害（模式A 为蛇毒与灼烧）、增加奶娃大笑次数、缩短奶娃冷却（模式B 同时缩短重击、音波、冲刺）、同行回血每 5 秒触发、同行护盾由奶娃大笑补至上限；模式B 的护盾独立吸收伤害，杀敌可回血。</div>
       <div><strong>奶康</strong><br>第 12 关的最后一波会出现奶康。它占据上下两行，两行的奶家人都能攻击它；它也必须吃掉挡路的角色才会继续前进。</div>
       <div><strong>快捷键</strong><br>空格暂停或继续，数字 1 / 2 切换速度，Esc 或鼠标右键取消选择。</div>
     </div>
