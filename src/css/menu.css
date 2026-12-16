@@ -6,7 +6,7 @@ button { font:inherit; cursor:pointer; }
 a { color:inherit; }
 button:focus-visible,a:focus-visible { outline:3px solid #527b37; outline-offset:5px; }
 .modal-card:focus { outline:none; }
-.menu-bg { position:absolute; z-index:-1; inset:0; background:url("../assets/menu-courtyard.png") center center / cover no-repeat; pointer-events:none; }
+.menu-bg { position:absolute; z-index:-1; inset:0; background:url("../assets/menu-courtyard.webp") center center / cover no-repeat; pointer-events:none; }
 .menu-shell { width:min(1360px,calc(100% - 64px)); margin:0 auto; padding:24px 0 14px; }
 .site-header { min-height:72px; padding:14px 24px; display:flex; align-items:center; justify-content:space-between; gap:20px; background:rgba(255,255,246,.91); border:1px solid rgba(255,255,255,.8); border-radius:18px; box-shadow:0 3px 10px rgba(45,79,30,.05); }
 .wordmark { display:inline-flex; align-items:center; gap:10px; font-size:19px; font-weight:800; text-decoration:none; white-space:nowrap; }
@@ -65,7 +65,7 @@ button:focus-visible,a:focus-visible { outline:3px solid #527b37; outline-offset
  .menu-shell { width:calc(100% - 28px); padding-top:14px; } .site-header { flex-wrap:wrap; gap:12px; padding:13px 16px; border-radius:15px; }
  .wordmark { font-size:16px; } .header-actions { width:100%; justify-content:space-between; gap:10px; }
  .milkcoin-balance strong { font-size:19px; } .milkcoin-balance svg { width:20px; } .text-button,.upgrade-entry { font-size:13px; } .upgrade-entry { padding:7px 10px; }
- .menu-bg { background-image:linear-gradient(180deg,#cce4a1 0,#d3ebbc 130px,rgba(211,235,188,.94) 210px,transparent 360px,transparent 85%,#cce4a1 100%),url("../assets/menu-courtyard.png"); background-size:100% 100%,auto 650px; background-position:center,62% 155px; } .hero { min-height:480px; padding:30px 8px 0; align-items:flex-start; }
+ .menu-bg { background-image:linear-gradient(180deg,#cce4a1 0,#d3ebbc 130px,rgba(211,235,188,.94) 210px,transparent 360px,transparent 85%,#cce4a1 100%),url("../assets/menu-courtyard.webp"); background-size:100% 100%,auto 650px; background-position:center,62% 155px; } .hero { min-height:480px; padding:30px 8px 0; align-items:flex-start; }
  .hero-copy { max-width:100%; } .hero h1 { font-size:clamp(43px,11vw,66px); line-height:1.12; letter-spacing:-1px; }
  .subtitle { font-size:18px; letter-spacing:3px; margin-top:12px; }
  .hero-description { margin-top:12px; font-size:13px; padding:5px 8px; margin-left:-8px; border-radius:8px; background:rgba(246,255,233,.72); }

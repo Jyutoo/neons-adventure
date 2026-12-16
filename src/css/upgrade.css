@@ -16,7 +16,7 @@ body {
   min-width: 320px;
   min-height: 100svh;
   background: linear-gradient(rgba(232, 240, 214, .91), rgba(232, 240, 214, .97)),
-    url("../assets/menu-courtyard.png") center top / cover fixed;
+    url("../assets/menu-courtyard.webp") center top / cover fixed;
   color: var(--text);
   font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
 }

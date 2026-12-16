@@ -1,5 +1,18 @@
 # 优化记录
 
+## 2026-12-16 重素材转 WebP 压缩（H-5）
+
+**更新类型：** 性能 / 素材体积
+
+**改动内容：** 将占用最大的两张不透明图片转为同分辨率 WebP（Pillow，quality 86，method 6）：`src/assets/menu-courtyard.png` 2,039,416 → `src/assets/menu-courtyard.webp` 150,232 字节（1536×1024，-92.6%）；`docs/images/readme-banner.png` 2,507,817 → `docs/images/readme-banner.webp` 176,328 字节（1942×809，-93.0%）；合计减少 4.22MB，旧 PNG 从工作树移除（Git 历史可取回）。`menu.css`、`styles.css`（两处）、`upgrade.css`、`action-levels.css` 的 `url()` 与 README 顶部宣传图全部改指 WebP；透明底角色/敌人立绘保持 PNG 无损不降质。README 素材说明与 AGENTS 增加体积预算和旧引用清理约定，新增 `tests/asset-budget.test.js` 解析 WebP 头校验 RIFF/WEBP、分辨率、体积区间及旧文件/旧引用不残留。
+
+**影响范围：** `src/assets/menu-courtyard.webp`（新增、旧 PNG 删除）、`docs/images/readme-banner.webp`（新增、旧 PNG 删除）、`src/css/menu.css`、`src/css/styles.css`、`src/css/upgrade.css`、`src/css/action-levels.css`、`README.md`、`AGENTS.md`、`tests/asset-budget.test.js`（新增）。
+
+**验证：** `node --test tests/asset-budget.test.js` 3 项通过；全量 266 项测试通过。无头 Chrome 实测四个页面：`menu-courtyard.webp` 以 `200 image/webp` 加载（首次 150,232 字节），首页 `.menu-bg`、塔防主页 `.home-screen`、选关页与强化页 `body` 计算样式背景均命中 WebP，不再请求旧 PNG；截图确认背景画面、清晰度与排版正常，无失败请求、无控制台错误与页面异常；README 宣传图已指向 `readme-banner.webp`。
+
+---
+
+
 ## 2026-12-16 塔防纯逻辑抽取为 tower-logic.js（H-4）
 
 **更新类型：** 工程重构（无玩法变化）

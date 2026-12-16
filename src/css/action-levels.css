@@ -18,7 +18,7 @@ body {
   min-height: 100svh;
   color: var(--ink);
   font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-  background: linear-gradient(180deg, rgba(217, 245, 249, .86), rgba(227, 241, 199, .88) 60%, rgba(204, 228, 161, .82)), url("../assets/menu-courtyard.png") center / cover fixed no-repeat;
+  background: linear-gradient(180deg, rgba(217, 245, 249, .86), rgba(227, 241, 199, .88) 60%, rgba(204, 228, 161, .82)), url("../assets/menu-courtyard.webp") center / cover fixed no-repeat;
 }
 button { font: inherit; -webkit-tap-highlight-color: transparent; }
 button:focus-visible { outline: 3px solid #3c793b; outline-offset: 5px; }
@@ -152,7 +152,7 @@ header {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #fffff3 25%, rgba(255, 255, 243, .58) 63%, rgba(255, 255, 243, .8)), url("../assets/menu-courtyard.png") center 64% / cover;
+  background: linear-gradient(90deg, #fffff3 25%, rgba(255, 255, 243, .58) 63%, rgba(255, 255, 243, .8)), url("../assets/menu-courtyard.webp") center 64% / cover;
   opacity: .45;
   pointer-events: none;
 }
