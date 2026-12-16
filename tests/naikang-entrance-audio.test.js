@@ -26,7 +26,7 @@ function audioSpy() {
 
 function bootTower(spy) {
   const env = boot({
-    files: ['progress.js', 'economy.js', 'dialog.js', 'game.js'],
+    files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'],
     save: createStorage(),
     globals: { Audio: spy.FakeAudio }
   });

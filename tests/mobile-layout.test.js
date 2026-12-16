@@ -17,7 +17,7 @@ const styles = () => fs.readFileSync(path.join(SRC, 'css', 'styles.css'), 'utf8'
 const gameHtml = () => fs.readFileSync(path.join(SRC, 'game.html'), 'utf8');
 
 function towerBoot(save = createStorage()) {
-  return boot({ files: ['progress.js', 'economy.js', 'dialog.js', 'game.js'], save });
+  return boot({ files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'], save });
 }
 
 test('G-1 塔防样式含窄屏与横屏断点，且窄屏解除 1024 最小宽度', () => {

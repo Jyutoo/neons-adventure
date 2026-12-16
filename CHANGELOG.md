@@ -1,5 +1,18 @@
 # 优化记录
 
+## 2026-12-16 塔防纯逻辑抽取为 tower-logic.js（H-4）
+
+**更新类型：** 工程重构（无玩法变化）
+
+**改动内容：** 新增无 DOM 纯逻辑模块 `src/js/tower-logic.js`（`TowerLogic`，与 `economy.js` 相同的 UMD 导出），集中模式A 的以下逻辑：棋盘常量与坐标换算（`BOARD`、`xForCol/yForRow/pctX/pctY`）、Boss 双行占位 helper（`zombieOccupiesRow/zombieLaneRows`）、关卡波数/波次配置/固定种子出兵生成与兵种池（`levelWaveCount/levelWaveConfig/levelWaves/enemyTypesForLevel`）、难度缩放与标签（`levelScaling/difficultyLabel`）、强化倍率（`getUpgradeMultiplier/modeAUpgrades`）以及出兵队列展开（`buildQueue`）。`game.html` 在 `economy.js` 后、`game.js` 前加载 `tower-logic.js`；`game.js` 改为解构引用 `TowerLogic`，仅保留 `applyModeAUpgrades()` 读取最新存档的一行包装、角色/敌人配置与战斗、渲染、存档编排。同步更新 README、AGENTS 模块职责与 `game.js` 加载顺序约束。
+
+**影响范围：** `src/js/tower-logic.js`（新增）、`src/js/game.js`、`src/game.html`、各塔防测试脚本加载清单、`tests/tower-logic.test.js`（新增）、`README.md`、`AGENTS.md`。
+
+**验证：** 新增 `tests/tower-logic.test.js` 8 项：直接 `require` 纯模块（无 DOM 桩）校验波次分段、固定种子可复现、Boss 仅第 12 关末波、缩放封顶、13 角色强化倍率与 70% 冷却封顶、`buildQueue` 排序、棋盘几何与 Boss 占行；并断言 `game.html` 加载顺序及 `game.js` 不再重复定义被抽出的函数。全量 `node --test tests/*.test.js` 263 项通过，全部 `src/js/*.js` `node --check` 通过。无头 Chrome 实测塔防页：`TowerLogic` 已加载，页面 `game.waves` 与纯模块 `levelWaves(1)` 完全一致，第 12 关含 Boss、难度标签与强化倍率正常，开局、种植、暂停帮助弹窗与焦点语义正常；无失败请求、无控制台错误与页面异常。
+
+---
+
+
 ## 2026-12-16 关键字号下限与卡牌/图鉴可读性（H-3）
 
 **更新类型：** 可访问性（字号与文字可读性）

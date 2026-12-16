@@ -14,6 +14,7 @@
 | 共用存档 | `src/js/progress.js` |
 | 奶币规则 / 强化定价 | `src/js/economy.js` |
 | 横版数值 / 纯逻辑 | `src/js/action-data.js` / `src/js/action-logic.js` |
+| 塔防纯逻辑 | `src/js/tower-logic.js` |
 | 测试 / 真实脚本加载器 | `tests/*.test.js` / `tests/helpers/browser-env.js` |
 
 素材在 `src/assets/`，开发期加工工具在 `tools/`。页面引用使用相对路径 `css/…`、`js/…`、`assets/…`；CSS 中素材路径为 `../assets/…`，保持兼容 GitHub Pages 的仓库子路径。
@@ -56,7 +57,7 @@ node --check src/js/game.js
 
 ## 战斗与素材约束
 
-- 可独立计算的规则放无 DOM 纯逻辑模块，页面负责渲染与编排。模式B 数值集中在 `action-data.js`，模式A 在 `game.js` 的配置与关卡常量。
+- 可独立计算的规则放无 DOM 纯逻辑模块，页面负责渲染与编排。模式B 数值集中在 `action-data.js`，纯逻辑在 `action-logic.js`；模式A 无 DOM 纯逻辑（关卡波次、缩放、强化倍率、出兵队列、棋盘几何）集中在 `tower-logic.js`，`game.html` 必须在 `game.js` 前加载，`game.js` 只保留角色/敌人配置与 DOM 战斗编排，不要在页面里重新复制这些函数。
 - 几何统一用脚底坐标：身体区间 `[y - height, y]`。命中检查水平与纵向重叠；横版震荡波检查 `onGround`。跳跃闪避是玩法，不要改成只比水平距离。
 - `Logic.levelConfig(level)` 生成横版战斗段并追加 Boss 段，段数预览复用该配置；Boss 下标取实际 `levelFlow.screens.length - 1`。`updateLevelFlow()` 仅在 `combat` 清场推进，不能跳过 Boss 结算。
 - 肉鸽乘法升级键须进入 `MULTIPLIER_KEYS` 并有消费点。`DATA.player.fire.halfAngleDeg` 当前未使用，音波按矩形命中框实现，不是锥形。

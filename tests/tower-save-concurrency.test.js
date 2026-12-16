@@ -12,7 +12,7 @@ const { boot, createStorage } = require('./helpers/browser-env');
 const ProgressStore = require('../src/js/progress');
 const GameEconomy = require('../src/js/economy');
 
-const TOWER_FILES = ['progress.js', 'economy.js', 'dialog.js', 'game.js'];
+const TOWER_FILES = ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'];
 const SHOP_FILES = ['progress.js', 'economy.js', 'upgrade.js'];
 const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'];
 

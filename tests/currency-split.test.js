@@ -17,7 +17,7 @@ const { boot, createStorage } = require('./helpers/browser-env');
 const V1 = ProgressStore.V1_SAVE_KEY;
 const V2 = ProgressStore.V2_SAVE_KEY;
 const V3 = ProgressStore.SAVE_KEY;
-const TOWER_FILES = ['progress.js', 'economy.js', 'dialog.js', 'game.js'];
+const TOWER_FILES = ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'];
 const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'];
 const SHOP_FILES = ['progress.js', 'economy.js', 'upgrade.js'];
 

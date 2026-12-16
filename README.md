@@ -60,6 +60,7 @@ python -m http.server 4173 --bind 127.0.0.1 --directory src
 | `src/js/game.js` | 塔防与选关 |
 | `src/js/action.js` | 横版战斗 |
 | `src/js/action-data.js`、`src/js/action-logic.js` | 横版数值与纯逻辑 |
+| `src/js/tower-logic.js` | 塔防关卡波次/缩放/强化倍率/出兵队列/棋盘几何（无 DOM 纯逻辑） |
 | `src/js/progress.js` | 共用存档、v1/v2→v3 迁移与归一化 |
 | `src/js/economy.js` | 奶币奖励表、关卡结算与强化定价（无 DOM 纯逻辑） |
 | `src/js/menu.js`、`src/js/action-levels.js`、`src/js/upgrade.js` | 菜单、横版选关与强化 |

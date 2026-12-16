@@ -24,7 +24,7 @@ const ProgressStore = require('../src/js/progress.js');
 const { boot, createStorage } = require('./helpers/browser-env');
 
 const MAX = ProgressStore.MAX_UPGRADE_LEVEL;
-const TOWER_FILES = ['progress.js', 'economy.js', 'dialog.js', 'game.js'];
+const TOWER_FILES = ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'];
 const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'];
 
 function assertClose(actual, expected, tolerance, message) {

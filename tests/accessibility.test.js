@@ -199,7 +199,7 @@ test('H-1 页面接入：三页加载 dialog.js、静态弹窗带 dialog 语义'
 });
 
 test('H-1 塔防真实弹窗接入 DialogA11y：打开写入语义、关闭还原 aria-hidden', () => {
-  const env = boot({ files: ['progress.js', 'economy.js', 'dialog.js', 'game.js'] });
+  const env = boot({ files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'] });
   const api = env.global.__nailongTower;
   api.game.sound = false;
   api.startLevel(1);

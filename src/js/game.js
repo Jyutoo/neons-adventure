@@ -1,10 +1,10 @@
-const BOARD_W = 1080;
-const BOARD_H = 550;
-const GRID_LEFT = 120;
-const COL_W = 100;
-const ROW_H = 110;
-const ROWS = 5;
-const COLS = 9;
+const TowerLogic = window.TowerLogic;
+const {
+  BOARD_W, BOARD_H, GRID_LEFT, COL_W, ROW_H, ROWS, COLS,
+  levelWaveCount, levelWaveConfig, levelWaves, levelScaling, enemyTypesForLevel,
+  difficultyLabel, getUpgradeMultiplier, buildQueue, xForCol, yForRow, pctX, pctY,
+  zombieOccupiesRow, zombieLaneRows
+} = TowerLogic;
 
 const TYPES = {
   egg: { name: '奶蛋', role: '奶黄生产', cost: 60, hp: 160, cooldown: 5, rate: 12, produce: 20, description: '每隔 12 秒生成 20 奶黄，需要更谨慎地规划阵容。' },
@@ -42,25 +42,6 @@ const STARTING_UNITS = ProgressStore.STARTING_UNITS;
 const UNIT_ORDER = ['egg', 'snake', 'ox', 'monkey', 'rat', 'rabbit', 'dog', 'tiger', 'goat', 'rooster', 'pig', 'horse', 'dragon'];
 const CHARACTER_UNLOCK_LEVELS = ProgressStore.CHARACTER_UNLOCK_LEVELS;
 const MAX_LEVEL = ProgressStore.MAX_LEVEL;
-function levelWaveCount(level) {
-  if (level <= 3) return 5;
-  if (level <= 6) return 6;
-  if (level <= 9) return 7;
-  if (level <= 11) return 8;
-  return 10; // level 12
-}
-
-function levelWaveConfig(level) {
-  const count = levelWaveCount(level);
-  const starts = [];
-  const intervals = [];
-  for (let i = 0; i < count; i++) {
-    starts.push(12 + i * 36);
-    intervals.push(Math.max(4, 8 - i * 0.4));
-  }
-  return { starts, intervals };
-}
-
 function saveProgress(mutator) {
   progress = ProgressStore.update(mutator);
 }
@@ -87,67 +68,6 @@ function checkCharacterUnlocks(knownUnlocked = progress.unlocked) {
   if (newUnlocks.length > 0) toast(`解锁新角色：${newUnlocks.join('、')}`);
 }
 
-function seededRandom(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6D2B79F5) >>> 0;
-    let value = state;
-    value = Math.imul(value ^ (value >>> 15), value | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function levelScaling(level) {
-  return {
-    hp: Math.pow(1.15, level - 1),
-    speed: Math.min(1.35, 1 + (level - 1) * .025),
-    bite: Math.min(1.8, 1 + Math.max(0, level - 3) * .035)
-  };
-}
-
-function enemyPoolForLevel(level, waveIndex) {
-  if (waveIndex === 0) return ['basic', 'basic', 'cone'];
-  const pool = ['basic', 'basic', 'cone'];
-  if (level >= 2) pool.push('runner');
-  if (level >= 3) pool.push('bucket');
-  if (level >= 4) pool.push('jumper');
-  if (level >= 5) pool.push('spitter');
-  if (level >= 6) pool.push('brute');
-  return waveIndex < 2 ? pool.filter(type => type !== 'brute') : pool;
-}
-
-function levelWaves(level) {
-  const random = seededRandom(level * 7919 + 13);
-  const waveCount = levelWaveCount(level);
-  const config = levelWaveConfig(level);
-  const waves = [];
-
-  for (let waveIndex = 0; waveIndex < waveCount; waveIndex++) {
-    const pool = enemyPoolForLevel(level, waveIndex);
-    const baseCount = 3 + Math.floor(waveIndex * 1.2);
-    const types = [];
-    for (let i = 0; i < baseCount; i++) {
-      types.push(pool[Math.floor(random() * pool.length)]);
-    }
-    // Boss only on level 12, last wave
-    if (level === 12 && waveIndex === waveCount - 1) types.push('boss');
-    waves.push({ start: config.starts[waveIndex], interval: config.intervals[waveIndex], types });
-  }
-  return waves;
-}
-
-function enemyTypesForLevel(level) {
-  const types = ['basic', 'cone'];
-  if (level >= 2) types.push('runner');
-  if (level >= 3) types.push('bucket');
-  if (level >= 4) types.push('jumper');
-  if (level >= 5) types.push('spitter');
-  if (level >= 6) types.push('brute');
-  if (level === 12) types.push('boss');
-  return types;
-}
-
 function firstClearReward(level) {
   return GameEconomy.firstClearReward(level);
 }
@@ -156,36 +76,7 @@ function repeatReward(level) {
   return GameEconomy.repeatReward(level);
 }
 
-function difficultyLabel(level) {
-  if (level === 12) return 'BOSS 关';
-  if (level <= 3) return '入门';
-  if (level <= 6) return '进阶';
-  if (level <= 9) return '中级';
-  if (level <= 11) return '高级';
-  return '最终BOSS';
-}
-
-function getUpgradeMultiplier(totalLevels, percentPerLevel) {
-  return 1 + (totalLevels * percentPerLevel / 100);
-}
-
-function applyModeAUpgrades() {
-  const upgrades = progress.upgrades || {};
-  return {
-    babyUses: 1 + (upgrades.egg || 0),
-    babyDamageMul: getUpgradeMultiplier(
-      (upgrades.ox || 0) + (upgrades.tiger || 0) + (upgrades.monkey || 0), 15
-    ),
-    babyDotMul: getUpgradeMultiplier(
-      (upgrades.snake || 0) + (upgrades.dragon || 0), 20
-    ),
-    babyHealPerPulse: ((upgrades.horse || 0) + (upgrades.goat || 0)) * 10,
-    babyShieldPerUse: ((upgrades.dog || 0) + (upgrades.pig || 0)) * 20,
-    babyCooldownMul: 1 - Math.min(0.7,
-      ((upgrades.rat || 0) + (upgrades.rabbit || 0) + (upgrades.rooster || 0)) * 0.1
-    )
-  };
-}
+const applyModeAUpgrades = () => TowerLogic.modeAUpgrades(progress.upgrades || {});
 
 const $ = id => document.getElementById(id);
 const layers = {
@@ -241,25 +132,7 @@ const game = {
   healTimer: HEAL_PULSE_INTERVAL
 };
 
-function buildQueue(waves) {
-  return waves.flatMap((wave, waveIndex) => wave.types.map((type, index) => ({
-    time: wave.start + index * wave.interval,
-    type,
-    wave: waveIndex
-  }))).sort((a, b) => a.time - b.time);
-}
-
-function xForCol(col) { return GRID_LEFT + col * COL_W + COL_W / 2; }
-function yForRow(row) { return row * ROW_H + ROW_H / 2; }
-function pctX(x) { return `${x / BOARD_W * 100}%`; }
-function pctY(y) { return `${y / BOARD_H * 100}%`; }
 function randomBetween(min, max) { return min + Math.random() * (max - min); }
-function zombieOccupiesRow(zombie, row) {
-  return zombie.row === row || (zombie.type === 'boss' && zombie.row + 1 === row);
-}
-function zombieLaneRows(zombie) {
-  return zombie.type === 'boss' ? [zombie.row, zombie.row + 1] : [zombie.row];
-}
 
 function initGrid() {
   for (let row = 0; row < ROWS; row++) {
