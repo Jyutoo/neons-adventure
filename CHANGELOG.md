@@ -1,5 +1,18 @@
 # 优化记录
 
+## 2026-12-16 横版手机虚拟触控按键（G-3）
+
+**更新类型：** 移动端适配（横版触控输入）
+
+**改动内容：** `action.html` 新增 `#touchControls` 触控层：左下移动（◀/▶）、跳跃、冲刺，右下普攻、重击、音波七枚按钮（`data-touch` 对应内部动作码，带 `aria-label`）。`action.css` 新增固定定位、不随 1280×720 舞台缩放的圆形按键样式（方向/跳跃/冲刺 58px、普攻 74px、技能 58px，带按压态；预留安全区 padding；`touch-action:none`）；仅在 `body.touch-ui` 显示，竖屏提示、暂停/帮助/升级/结算遮罩时隐藏。`action.js` 新增多指触控状态 `touchPointers/touchHeld` 与 `pressTouch/releaseTouch`：左右方向键共用 `keys` 集合、跳跃复用 `jumpBuffer`、重击/音波/冲刺复用原函数，按住普攻在 `update()` 内持续调用 `tryAttack()` 自动连招；`openOverlay()` 自动释放所有触控按压并加 `overlay-open`，切换触控/键鼠提示文案并隐藏键位提示行，导出 `pressTouch/releaseTouch/syncTouchUi` 供测试。
+
+**影响范围：** `src/action.html`、`src/css/action.css`、`src/js/action.js`、`tests/mobile-layout.test.js`。
+
+**验证：** 新增 G-3 两道测试（七键与样式护栏、触控提示切换；移动/多指抵消/松开停止/跳跃/重击/音波/冲刺/按住普攻自动连招/竖屏释放/暂停弹窗释放），`node --test tests/mobile-layout.test.js` 5 项通过，全量 245 项通过。无头 Chrome 844×390 + 真实触摸事件实测：触控层 `display:flex`、按压态高亮、按住右键 0.45 秒玩家 x 由 240→445 松手停稳、点跳跃起跳（`onGround=false`、vy<0）、点普攻进入攻击动作；竖屏时触控层被旋转提示覆盖；无失败请求与控制台错误。
+
+---
+
+
 ## 2026-12-16 横版竖屏旋转提示与舞台居中缩放（G-2）
 
 **更新类型：** 移动端适配（横版屏幕方向）

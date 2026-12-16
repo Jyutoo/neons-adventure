@@ -23,6 +23,27 @@ body.rotate-blocked .rotate-hint { display: grid; }
 .rotate-hint span { font-size: 13px; color: #5d7656; font-weight: 700; }
 @keyframes rotatePhone { 0%, 18% { transform: rotate(0deg); } 55%, 100% { transform: rotate(90deg); } }
 @media (prefers-reduced-motion: reduce) { .rotate-phone svg { animation: none; transform: rotate(90deg); } }
+
+/* ---------- 横版手机触控按键（G-3） ---------- */
+.touch-controls { position: fixed; inset: 0; z-index: 25; display: none; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 0 max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); pointer-events: none; }
+body.touch-ui .touch-controls { display: flex; }
+body.touch-ui.rotate-blocked .touch-controls,
+body.touch-ui.overlay-open .touch-controls { display: none; }
+.touch-cluster { display: grid; gap: 8px; pointer-events: none; }
+.touch-move { grid-template-columns: repeat(2, 58px); grid-template-rows: repeat(2, 58px); grid-template-areas: "dash jump" "left right"; }
+.touch-actions { grid-template-columns: 58px 74px; grid-template-rows: repeat(2, 58px); grid-template-areas: "heavy attack" "wave attack"; align-items: center; }
+.touch-btn { width: 100%; height: 100%; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; border: 1px solid rgba(255,255,255,.78); border-radius: 50%; padding: 0; display: grid; place-items: center; background: rgba(255,255,243,.78); color: #2f5a35; font-size: 14px; font-weight: 900; line-height: 1; box-shadow: 0 4px 12px rgba(35,65,30,.18); transition: transform .08s ease, background .08s ease, border-color .08s ease; }
+.touch-btn:active, .touch-btn.pressed { transform: scale(.94); background: #ffe16b; border-color: #e8c14b; color: #4a3a12; }
+.touch-dir { font-size: 19px; }
+.touch-btn[data-touch="ArrowLeft"] { grid-area: left; }
+.touch-btn[data-touch="ArrowRight"] { grid-area: right; }
+.touch-btn[data-touch="Jump"] { grid-area: jump; }
+.touch-btn[data-touch="Dash"] { grid-area: dash; font-size: 12px; background: rgba(236,247,229,.82); }
+.touch-btn[data-touch="KeyJ"] { grid-area: attack; width: 74px; height: 74px; align-self: end; justify-self: end; font-size: 17px; background: rgba(255,225,107,.9); border-color: #f0cf61; color: #4a3a12; }
+.touch-btn[data-touch="KeyK"] { grid-area: heavy; font-size: 12px; }
+.touch-btn[data-touch="KeyL"] { grid-area: wave; font-size: 12px; background: rgba(226,248,242,.86); }
+body.touch-ui .skill-row { display: none; }
+
 .stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; overflow: hidden; transform-origin: center center; background: #bfe8ff; }
 .scene { position: absolute; inset: 0; overflow: hidden; }
 .parallax { position: absolute; left: 0; top: 0; height: 100%; width: calc(100% + 3400px); will-change: transform; }

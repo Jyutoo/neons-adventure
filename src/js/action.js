@@ -197,7 +197,43 @@
   state.stats.dashCooldownMul *= p.persistentSkillCooldownMul;
 
   const keys = new Set();
-  let releaseTouchInputs = () => {};   // G-3 触控按键接入后替换
+  const touchPointers = new Map();   // pointerId -> 触控动作码
+  const touchHeld = new Map();       // 动作码 -> 按住该键的手指数
+  const KEYBOARD_TIP = 'A/D 移动 · 空格跳跃 · J 普攻 · K 重击 · L 音波 · Shift 冲刺';
+  const TOUCH_TIP = '左下移动/跳跃/冲刺 · 右下普攻/重击/音波';
+
+  function pressTouch(code, pointerId) {
+    if (portraitBlocked) return;
+    if (!touchPointers.has(pointerId)) touchPointers.set(pointerId, code);
+    touchHeld.set(code, (touchHeld.get(code) || 0) + 1);
+    if (code === 'ArrowLeft' || code === 'ArrowRight') keys.add(code);
+    else if (code === 'KeyJ') tryAttack();
+    else if (code === 'KeyK') tryHeavy();
+    else if (code === 'KeyL') tryFire();
+    else if (code === 'Jump') state.player.jumpBuffer = DATA.player.jumpBuffer;
+    else if (code === 'Dash') tryDash();
+  }
+
+  function releaseTouch(pointerId) {
+    const code = touchPointers.get(pointerId);
+    if (!code) return;
+    touchPointers.delete(pointerId);
+    const left = (touchHeld.get(code) || 1) - 1;
+    if (left > 0) {
+      touchHeld.set(code, left);
+      return;
+    }
+    touchHeld.delete(code);
+    if (code === 'ArrowLeft' || code === 'ArrowRight') keys.delete(code);
+  }
+
+  let releaseTouchInputs = () => {
+    touchPointers.clear();
+    touchHeld.clear();
+    keys.delete('ArrowLeft');
+    keys.delete('ArrowRight');
+    document.querySelectorAll('[data-touch]').forEach(button => button.classList.remove('pressed'));
+  };
   const playerEl = document.createElement('div');
   playerEl.className = 'player';
   playerEl.innerHTML = '<img src="assets/baby-glance.png" alt="奶娃">';
@@ -217,10 +253,19 @@
     }
   }
 
+  function syncTouchUi() {
+    const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    const enabled = coarse || window.innerWidth <= 900;
+    document.body.classList.toggle('touch-ui', enabled);
+    const tip = document.getElementById('tipBar');
+    if (tip) tip.textContent = enabled ? TOUCH_TIP : KEYBOARD_TIP;
+  }
+
   function resize() {
     const scale = Math.min(window.innerWidth / DATA.arena.width, window.innerHeight / DATA.arena.height);
     stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
     syncOrientationLock();
+    syncTouchUi();
   }
 
   function clampPlayerX() {
@@ -1099,15 +1144,18 @@
   }
 
   function openOverlay(html) {
+    releaseTouchInputs();
     overlay.innerHTML = html;
     overlay.classList.add('visible');
     overlay.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('overlay-open');
   }
 
   function closeOverlay() {
     overlay.innerHTML = '';
     overlay.classList.remove('visible');
     overlay.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('overlay-open');
   }
 
   function winLevel() {
@@ -1457,6 +1505,7 @@
       renderHud();
       return;
     }
+    if (state.status === 'playing' && !portraitBlocked && touchHeld.get('KeyJ')) tryAttack();
     updatePlayer(dt);
     // Auto heal from egg upgrade
     if (state.player.autoHealPerSec > 0 && state.status === 'playing') {
@@ -1618,6 +1667,28 @@
   window.addEventListener('keyup', event => {
     keys.delete(event.code);
   });
+  document.querySelectorAll('[data-touch]').forEach(button => {
+    const code = button.dataset.touch;
+    button.addEventListener('pointerdown', event => {
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      initAudio();
+      if (typeof button.setPointerCapture === 'function') {
+        try { button.setPointerCapture(event.pointerId); } catch {}
+      }
+      button.classList.add('pressed');
+      pressTouch(code, event.pointerId);
+    });
+    const end = event => {
+      if (touchPointers.get(event.pointerId) !== code) return;
+      button.classList.remove('pressed');
+      releaseTouch(event.pointerId);
+    };
+    button.addEventListener('pointerup', end);
+    button.addEventListener('pointercancel', end);
+    button.addEventListener('lostpointercapture', end);
+    button.addEventListener('contextmenu', event => event.preventDefault());
+  });
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => {
     resize();
@@ -1651,7 +1722,7 @@
   window.__nailong = {
     state, spawnEnemy, spawnBoss, damageEnemy, update, updateLevelFlow,
     startScreen, hurtPlayer, gainXp, winLevel, finishEndless, resetActionGame,
-    resize, isPortraitBlocked: () => portraitBlocked,
+    resize, isPortraitBlocked: () => portraitBlocked, pressTouch, releaseTouch, syncTouchUi,
     applyModeBUpgrades, getUpgradeMultiplier, tryHeavy, tryFire, tryDash, showHelp
   };
 })();

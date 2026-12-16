@@ -75,3 +75,126 @@ test('G-2 横版页去掉最小宽度并在竖屏冻结/横屏恢复', () => {
   assert.ok(!env.document.body.classList.contains('rotate-blocked'));
   assert.equal(api.state.status, 'playing', '竖屏冻结不应改成暂停状态');
 });
+
+function actionBoot(innerWidth, innerHeight) {
+  return boot({
+    files: ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    search: '?mode=endless',
+    globals: { innerWidth, innerHeight }
+  });
+}
+
+test('G-3 横版页含七枚触控键、固定覆盖样式与触控提示切换', () => {
+  const html = fs.readFileSync(path.join(SRC, 'action.html'), 'utf8');
+  assert.ok(html.includes('id="touchControls"'));
+  for (const code of ['ArrowLeft', 'ArrowRight', 'Jump', 'Dash', 'KeyJ', 'KeyK', 'KeyL']) {
+    assert.ok(html.includes(`data-touch="${code}"`), `缺触控键 ${code}`);
+  }
+  const css = fs.readFileSync(path.join(SRC, 'css', 'action.css'), 'utf8');
+  assert.match(css, /\.touch-controls \{[^}]*position: fixed;/);
+  assert.match(css, /body\.touch-ui \.touch-controls \{ display: flex; \}/);
+  assert.match(css, /body\.touch-ui\.overlay-open \.touch-controls \{[^}]*display: none;/);
+  assert.match(css, /\.touch-btn \{[^}]*touch-action: none;/);
+
+  const env = actionBoot(1280, 720);
+  const api = env.global.window.__nailong;
+  api.syncTouchUi();
+  assert.ok(!env.document.body.classList.contains('touch-ui'));
+  assert.match(env.nodes.get('tipBar').textContent, /A\/D 移动/);
+  env.global.innerWidth = 844;
+  env.global.innerHeight = 390;
+  api.syncTouchUi();
+  assert.ok(env.document.body.classList.contains('touch-ui'));
+  assert.match(env.nodes.get('tipBar').textContent, /左下移动/);
+});
+
+test('G-3 触控键支持移动/跳跃/技能/按住普攻连招，弹窗与竖屏释放按键', () => {
+  const env = actionBoot(844, 390);
+  const api = env.global.window.__nailong;
+  api.state.sound = false;
+  api.syncTouchUi();
+  api.resetActionGame();
+  api.state.sound = false;
+
+  const x0 = api.state.player.x;
+  api.pressTouch('ArrowRight', 1);
+  api.update(0.1);
+  assert.ok(api.state.player.x > x0, '按右键应向右移动');
+  api.pressTouch('ArrowLeft', 2);
+  const xBoth = api.state.player.x;
+  api.update(0.1);
+  assert.ok(Math.abs(api.state.player.x - xBoth) < 1e-9, '左右同按应相互抵消');
+  api.releaseTouch(2);
+  api.update(0.1);
+  assert.ok(api.state.player.x > xBoth, '松开左键应恢复右移');
+  api.releaseTouch(1);
+  const xStop = api.state.player.x;
+  api.update(0.1);
+  assert.equal(api.state.player.x, xStop, '松开方向键应停止');
+
+  api.resetActionGame();
+  api.state.sound = false;
+  api.pressTouch('Jump', 3);
+  assert.ok(api.state.player.jumpBuffer > 0);
+  api.update(0.016);
+  assert.equal(api.state.player.onGround, false, '跳跃键应起跳');
+  api.releaseTouch(3);
+
+  api.resetActionGame();
+  api.state.sound = false;
+  api.pressTouch('KeyK', 4);
+  assert.equal(api.state.player.action, 'heavy');
+  api.releaseTouch(4);
+  api.resetActionGame();
+  api.state.sound = false;
+  api.pressTouch('KeyL', 5);
+  assert.equal(api.state.player.action, 'fire');
+  api.releaseTouch(5);
+  api.resetActionGame();
+  api.state.sound = false;
+  api.pressTouch('Dash', 6);
+  assert.equal(api.state.player.action, 'dash');
+  api.releaseTouch(6);
+
+  api.resetActionGame();
+  api.state.sound = false;
+  api.pressTouch('KeyJ', 7);
+  assert.equal(api.state.player.action, 'attack');
+  let chained = false;
+  for (let i = 0; i < 60; i += 1) {
+    api.update(0.016);
+    if (api.state.player.comboIndex >= 1 || api.state.player.queuedCombo) chained = true;
+  }
+  assert.ok(chained, '按住普攻应自动接续连招');
+  api.releaseTouch(7);
+  for (let i = 0; i < 150; i += 1) api.update(0.016);
+  assert.equal(api.state.player.action, null, '松开普攻后连招应收尾');
+
+  api.resetActionGame();
+  api.state.sound = false;
+  api.pressTouch('ArrowRight', 8);
+  env.global.innerWidth = 390;
+  env.global.innerHeight = 844;
+  api.resize();
+  assert.equal(api.isPortraitBlocked(), true);
+  assert.ok(env.document.body.classList.contains('rotate-blocked'));
+  const xBlocked = api.state.player.x;
+  api.update(0.1);
+  assert.equal(api.state.player.x, xBlocked, '竖屏冻结期间不应响应触控移动');
+  api.releaseTouch(8);
+  env.global.innerWidth = 844;
+  env.global.innerHeight = 390;
+  api.resize();
+  assert.equal(api.isPortraitBlocked(), false);
+
+  api.resetActionGame();
+  api.state.sound = false;
+  api.pressTouch('ArrowRight', 9);
+  env.nodes.get('pauseButton').click();
+  assert.equal(api.state.status, 'paused');
+  assert.ok(env.document.body.classList.contains('overlay-open'), '暂停弹窗应隐藏触控按键');
+  api.update(0.1);
+  const xPaused = api.state.player.x;
+  assert.equal(api.state.player.x, xPaused);
+  api.releaseTouch(9);
+});
