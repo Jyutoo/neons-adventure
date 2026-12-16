@@ -29,7 +29,7 @@ function towerWithProgress(overrides = {}) {
     ...overrides
   };
   const save = createStorage({ [V2]: JSON.stringify(stored) });
-  const env = boot({ files: ['progress.js', 'economy.js', 'game.js'], save });
+  const env = boot({ files: ['progress.js', 'economy.js', 'dialog.js', 'game.js'], save });
   const api = env.global.__nailongTower;
   api.game.sound = false;
   return { env, api, save };

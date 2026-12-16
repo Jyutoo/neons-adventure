@@ -17,7 +17,7 @@ const styles = () => fs.readFileSync(path.join(SRC, 'css', 'styles.css'), 'utf8'
 const gameHtml = () => fs.readFileSync(path.join(SRC, 'game.html'), 'utf8');
 
 function towerBoot(save = createStorage()) {
-  return boot({ files: ['progress.js', 'economy.js', 'game.js'], save });
+  return boot({ files: ['progress.js', 'economy.js', 'dialog.js', 'game.js'], save });
 }
 
 test('G-1 塔防样式含窄屏与横屏断点，且窄屏解除 1024 最小宽度', () => {
@@ -60,7 +60,7 @@ test('G-2 横版页去掉最小宽度并在竖屏冻结/横屏恢复', () => {
   assert.match(css, /body\.rotate-blocked \.rotate-hint \{[^}]*display: grid;/);
 
   const env = boot({
-    files: ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'],
     search: '?mode=endless',
     globals: { innerWidth: 390, innerHeight: 844 }
   });
@@ -78,7 +78,7 @@ test('G-2 横版页去掉最小宽度并在竖屏冻结/横屏恢复', () => {
 
 function actionBoot(innerWidth, innerHeight) {
   return boot({
-    files: ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'],
     search: '?mode=endless',
     globals: { innerWidth, innerHeight }
   });

@@ -699,6 +699,10 @@ function renderHome() {
   applyCardLocks();
 }
 
+function prefersReducedMotion() {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 function renderLevelTrack() {
   const maxLevel = maxDisplayLevel();
   const maxStart = Math.max(1, maxLevel - 9);
@@ -735,7 +739,7 @@ function renderLevelTrack() {
   $('levelTrack').innerHTML = nodes.join('');
   requestAnimationFrame(() => {
     const selectedNode = $('levelTrack').querySelector(`[data-level="${progress.selectedLevel}"]`);
-    if (selectedNode) selectedNode.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    if (selectedNode) selectedNode.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
   });
 }
 
@@ -819,7 +823,7 @@ function showResetConfirm() {
     <div class="result-actions">
       <button class="secondary-button" id="resetCancel">取消</button>
       <button class="danger-button" id="resetConfirm">确认重置</button>
-    </div>`, 'compact');
+    </div>`, 'compact', { onEscape: hideModal });
   $('resetCancel').addEventListener('click', hideModal);
   $('resetConfirm').addEventListener('click', () => {
     progress = ProgressStore.defaultProgress();
@@ -1808,18 +1812,18 @@ function shakeCard(key) {
   card.classList.add('shake');
 }
 
-function showModal(content, className = '') {
+function showModal(content, className = '', options = {}) {
   $('modal').innerHTML = `<div class="modal-card ${className}">${content}</div>`;
-  $('modal').classList.add('visible');
+  DialogA11y.open($('modal'), options);
 }
 
-function hideModal() { $('modal').classList.remove('visible'); }
+function hideModal() { DialogA11y.close($('modal')); }
 
 function showPauseModal() {
   showModal(`
     <span class="modal-kicker">休息一下</span><h2>游戏已暂停</h2><p>奶家人和敌人都在原地等你。</p>
     <div class="result-actions"><button class="primary-button" id="resumeButton">继续游戏<svg><use href="#i-play"></use></svg></button><button class="secondary-button" id="pauseRestart">重新开局</button><button class="ghost-button" id="pauseHome">返回主页</button></div>
-    <small>按空格也可以继续</small>`, 'compact');
+    <small>按空格或 Esc 也可以继续</small>`, 'compact', { onEscape: resumeGame });
   $('resumeButton').addEventListener('click', resumeGame);
   $('pauseRestart').addEventListener('click', restartLevel);
   $('pauseHome').addEventListener('click', leaveToHome);
@@ -1848,7 +1852,7 @@ function requestHome() {
   updatePauseButton();
   showModal(`
     <span class="modal-kicker">返回主页</span><h2>离开当前关卡？</h2><p>离开后本局剩余奶黄会清空，且不发放通关奶币奖励。</p>
-    <div class="result-actions"><button class="secondary-button" id="leaveCancel">继续守护</button><button class="danger-button" id="leaveConfirm">返回主页</button></div>`, 'compact');
+    <div class="result-actions"><button class="secondary-button" id="leaveCancel">继续守护</button><button class="danger-button" id="leaveConfirm">返回主页</button></div>`, 'compact', { onEscape: resumeGame });
   $('leaveCancel').addEventListener('click', resumeGame);
   $('leaveConfirm').addEventListener('click', leaveToHome);
 }
@@ -1874,6 +1878,19 @@ function showHelp() {
     pauseBabyPerformances();
     updatePauseButton();
   }
+  const closeHelp = () => {
+    if (previous === 'running') {
+      resumeGame();
+    } else if (previous === 'paused') {
+      showPauseModal();
+    } else if (previous === 'won' || previous === 'lost') {
+      showResult(lastResult);
+    } else {
+      showHome();
+    }
+    updatePauseButton();
+    lastFrame = performance.now();
+  };
   showModal(`
     <span class="modal-kicker">玩法说明</span><h2>守护奶家小院</h2>
     <div class="help-list">
@@ -1887,20 +1904,8 @@ function showHelp() {
       <div><strong>敌方技能</strong><br>豆脚：被击倒时让同行敌人加速 4 秒。奶豆：每秒治疗附近敌人 10 点。肥嘟嘟：附近敌人攻击 +25%。牛来：每 4 秒为附近敌人补满 60 护盾。噜噜：投掷橘子远程攻击。唐包：降智光环每 0.5 秒扣除附近植物生命。咕咕嘎嘎：一阶段远程射击，半血后狂暴近战。奶康：降维打击双发远程子弹并召唤援军。</div>
       <div><strong>快捷键</strong><br>空格暂停或继续，数字 1 / 2 切换速度，Esc 或鼠标右键取消选择。</div>
     </div>
-    <button class="primary-button" id="helpClose">知道了</button>`, 'compact');
-  $('helpClose').addEventListener('click', () => {
-    if (previous === 'running') {
-      resumeGame();
-    } else if (previous === 'paused') {
-      showPauseModal();
-    } else if (previous === 'won' || previous === 'lost') {
-      showResult(lastResult);
-    } else {
-      showHome();
-    }
-    updatePauseButton();
-    lastFrame = performance.now();
-  });
+    <button class="primary-button" id="helpClose">知道了</button>`, 'compact', { onEscape: closeHelp });
+  $('helpClose').addEventListener('click', closeHelp);
 }
 
 function initAudio() {
@@ -2045,6 +2050,17 @@ $('board').addEventListener('contextmenu', event => {
   updateCards();
 });
 document.addEventListener('keydown', event => {
+  const modalOpen = $('modal').classList.contains('visible');
+  const interactive = event.target && typeof event.target.closest === 'function'
+    && event.target.closest('button, a, input, select, textarea');
+  if (modalOpen) {
+    // 焦点在弹窗按钮/链接上时，空格应激活按钮而不是切换暂停。
+    if (event.code === 'Space' && !event.repeat && !interactive) {
+      event.preventDefault();
+      togglePause();
+    }
+    return;
+  }
   if (event.code === 'Space' && !event.repeat) {
     event.preventDefault();
     togglePause();

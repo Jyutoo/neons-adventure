@@ -1,0 +1,228 @@
+'use strict';
+/**
+ * H 批次可访问性护栏：
+ *  - H-1 弹窗语义、焦点圈定、焦点归还与焦点圈
+ *  - H-2 prefers-reduced-motion
+ *  - H-3 关键字号下限
+ *
+ * Run:  node --test tests/accessibility.test.js
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { boot, createStorage } = require('./helpers/browser-env');
+
+const SRC = path.resolve(__dirname, '..', 'src');
+const read = (...parts) => fs.readFileSync(path.join(SRC, ...parts), 'utf8');
+const readJs = name => require('../src/js/' + name);
+
+// ── 极简焦点 DOM：只实现 DialogA11y 用到的接口 ─────────────────────────────
+
+function createFocusDom() {
+  const doc = { activeElement: null, body: null };
+  function el(tag, { id = '', attrs = {}, visible = true } = {}) {
+    const classes = new Set();
+    const attributes = new Map(Object.entries(attrs));
+    const node = {
+      tagName: tag.toUpperCase(),
+      id,
+      ownerDocument: doc,
+      hidden: false,
+      visible,
+      focusedCount: 0,
+      listeners: new Map(),
+      classList: {
+        add(...names) { names.forEach(name => classes.add(name)); },
+        remove(...names) { names.forEach(name => classes.delete(name)); },
+        contains(name) { return classes.has(name); }
+      },
+      setAttribute(name, value) { attributes.set(name, String(value)); },
+      getAttribute(name) { return attributes.has(name) ? attributes.get(name) : null; },
+      hasAttribute(name) { return attributes.has(name); },
+      removeAttribute(name) { attributes.delete(name); },
+      addEventListener(type, listener) {
+        if (!node.listeners.has(type)) node.listeners.set(type, []);
+        node.listeners.get(type).push(listener);
+      },
+      removeEventListener(type, listener) {
+        const list = node.listeners.get(type) || [];
+        const index = list.indexOf(listener);
+        if (index >= 0) list.splice(index, 1);
+      },
+      focus() { node.focusedCount += 1; doc.activeElement = node; },
+      getClientRects() { return node.visible ? [{}] : []; },
+      dispatchKey(key, extra = {}) {
+        const event = {
+          key,
+          code: extra.code || key,
+          shiftKey: Boolean(extra.shiftKey),
+          defaultPrevented: false,
+          stopped: false,
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() { this.stopped = true; },
+          target: doc.activeElement
+        };
+        for (const listener of [...(node.listeners.get('keydown') || [])]) listener(event);
+        return event;
+      }
+    };
+    return node;
+  }
+
+  doc.body = el('body');
+  doc.activeElement = doc.body;
+  const opener = el('button', { id: 'opener' });
+  const container = el('div', { id: 'modal' });
+  container.setAttribute('tabindex', '-1');
+  const card = el('div', { id: 'card' });
+  const heading = el('h2', { id: '' });
+  const first = el('button', { id: 'first' });
+  const last = el('a', { id: 'last', attrs: { href: '#' } });
+  const hiddenButton = el('button', { id: 'hidden', visible: false });
+  const focusables = [first, last, hiddenButton];
+
+  card.querySelector = selector => (selector === 'h2, h3' ? heading : null);
+  card.focus = () => { card.focusedCount += 1; doc.activeElement = card; };
+  card.focusedCount = 0;
+  container.querySelector = selector => {
+    if (selector === '.modal-card, .result-card, .upgrade-card') return card;
+    if (selector === 'h2, h3') return heading;
+    return null;
+  };
+  container.querySelectorAll = selector => (/tabindex|button|a\[href\]/.test(selector) ? focusables : []);
+  container.contains = target => target === card || focusables.includes(target);
+  container.appendChild = () => {};
+
+  return { doc, opener, container, card, heading, first, last, hiddenButton };
+}
+
+test('H-1 弹窗打开：写入语义、聚焦面板，Tab/Shift+Tab 圈定在可见可聚焦元素内', () => {
+  const { doc, container, card, heading, first, last, hiddenButton } = createFocusDom();
+  const api = readJs('dialog.js');
+  doc.activeElement = doc.body;
+  api.open(container);
+
+  assert.equal(container.getAttribute('role'), 'dialog');
+  assert.equal(container.getAttribute('aria-modal'), 'true');
+  assert.equal(container.getAttribute('aria-hidden'), 'false');
+  assert.ok(container.classList.contains('visible'));
+  assert.ok(heading.id, '标题应生成 id');
+  assert.equal(container.getAttribute('aria-labelledby'), heading.id);
+  assert.equal(card.getAttribute('tabindex'), '-1');
+  assert.equal(doc.activeElement, card, '打开后焦点应移入弹窗面板');
+
+  // 从面板出发按 Tab 落到首个按钮；从最后一个 Tab 回到第一个
+  let event = container.dispatchKey('Tab');
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(doc.activeElement, first);
+
+  doc.activeElement = last;
+  event = container.dispatchKey('Tab');
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(doc.activeElement, first, '末尾 Tab 应回到开头');
+
+  event = container.dispatchKey('Tab', { shiftKey: true });
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(doc.activeElement, last, '开头 Shift+Tab 应回到末尾');
+
+  // 中间元素不拦截，让浏览器按正常顺序移动；隐藏按钮不参与
+  doc.activeElement = first;
+  event = container.dispatchKey('Tab');
+  assert.equal(event.defaultPrevented, false);
+  assert.equal(hiddenButton.focusedCount, 0);
+});
+
+test('H-1 弹窗关闭：还原 aria-hidden、解除焦点圈并把焦点还给触发元素', () => {
+  const { doc, opener, container, card, last } = createFocusDom();
+  const api = readJs('dialog.js');
+  doc.activeElement = opener;
+  api.open(container);
+  assert.equal(doc.activeElement, card);
+
+  // 弹窗内换内容再次打开时，不应覆盖最初的触发元素
+  api.open(container);
+  doc.activeElement = last;
+  api.close(container);
+
+  assert.ok(!container.classList.contains('visible'));
+  assert.equal(container.getAttribute('aria-hidden'), 'true');
+  assert.equal(container.getAttribute('aria-modal'), null);
+  assert.equal(doc.activeElement, opener, '关闭后应把焦点还给触发按钮');
+  assert.equal((container.listeners.get('keydown') || []).length, 0, '关闭后应解除 keydown 焦点圈');
+
+  // 关闭后按键不再被弹窗拦截
+  doc.activeElement = opener;
+  const event = container.dispatchKey('Tab');
+  assert.equal(event.defaultPrevented, false);
+});
+
+test('H-1 Esc 仅在弹窗提供 onEscape 时回调，且阻止继续冒泡', () => {
+  const { container, card } = createFocusDom();
+  const api = readJs('dialog.js');
+  let calls = 0;
+  api.open(container, { onEscape: () => { calls += 1; } });
+  let event = container.dispatchKey('Escape');
+  assert.equal(calls, 1);
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(event.stopped, true);
+
+  api.close(container);
+  api.open(container);
+  event = container.dispatchKey('Escape');
+  assert.equal(calls, 1, '未提供 onEscape 时不回调');
+  assert.equal(event.defaultPrevented, false);
+  assert.equal(card.focusedCount >= 2, true);
+});
+
+test('H-1 页面接入：三页加载 dialog.js、静态弹窗带 dialog 语义', () => {
+  const index = read('index.html');
+  const game = read('game.html');
+  const action = read('action.html');
+  for (const [name, html, script] of [
+    ['index.html', index, 'js/menu.js'],
+    ['game.html', game, 'js/game.js'],
+    ['action.html', action, 'js/action.js']
+  ]) {
+    const dialogAt = html.indexOf('js/dialog.js');
+    const pageAt = html.indexOf(script);
+    assert.ok(dialogAt > 0, `${name} 未加载 dialog.js`);
+    assert.ok(dialogAt < pageAt, `${name} 的 dialog.js 必须在 ${script} 之前`);
+  }
+  assert.match(index, /id="modeModal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="modeModalTitle"/);
+  assert.match(index, /id="helpModal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="helpModalTitle"/);
+  assert.ok(index.includes('<h2 id="modeModalTitle">选择玩法</h2>'));
+  assert.ok(index.includes('<h2 id="helpModalTitle">两种玩法</h2>'));
+  assert.match(game, /id="modal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-hidden="true"/);
+  assert.match(action, /id="overlay"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-hidden="true"/);
+});
+
+test('H-1 塔防真实弹窗接入 DialogA11y：打开写入语义、关闭还原 aria-hidden', () => {
+  const env = boot({ files: ['progress.js', 'economy.js', 'dialog.js', 'game.js'] });
+  const api = env.global.__nailongTower;
+  api.game.sound = false;
+  api.startLevel(1);
+  api.game.state = 'paused';
+  const modal = env.document.getElementById('modal');
+  env.global.showHelp();
+  assert.ok(modal.classList.contains('visible'));
+  assert.equal(modal.getAttribute('role'), 'dialog');
+  assert.equal(modal.getAttribute('aria-modal'), 'true');
+  assert.equal(modal.getAttribute('aria-hidden'), 'false');
+  assert.equal(modal.getAttribute('aria-labelledby'), 'dialog-title');
+
+  env.global.hideModal();
+  assert.ok(!modal.classList.contains('visible'));
+  assert.equal(modal.getAttribute('aria-hidden'), 'true');
+  assert.equal(modal.getAttribute('aria-modal'), null);
+});
+
+test('H-1 焦点圈样式：卡片、格子与弹窗面板有明确的 focus-visible 规则', () => {
+  const styles = read('css', 'styles.css');
+  assert.match(styles, /\.unit-card:focus-visible,\s*\.cell:focus-visible/);
+  assert.match(styles, /outline-offset:\s*-4px/);
+  assert.match(styles, /\.modal-card:focus,\s*\.result-card:focus,\s*\.upgrade-card:focus\s*\{\s*outline:\s*none;/);
+  const action = read('css', 'action.css');
+  assert.match(action, /\.upgrade-option:focus-visible/);
+});

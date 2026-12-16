@@ -1,5 +1,18 @@
 # 优化记录
 
+## 2026-12-16 弹窗语义、焦点圈定与键盘可达性（H-1）
+
+**更新类型：** 可访问性（全站弹窗与键盘操作）
+
+**改动内容：** 新增共享 `src/js/dialog.js`（`DialogA11y`），由 `index.html`、`game.html`、`action.html` 在业务脚本前加载：打开弹窗时写入 `role="dialog"`、`aria-modal="true"`、`aria-labelledby`（指向标题 `h2`），面板补 `tabindex="-1"` 并接收焦点；`Tab` / `Shift+Tab` 在弹窗内可见可聚焦元素间循环（含 document 级兜底），关闭时还原 `aria-hidden="true"`、解除监听并把焦点归还触发元素；再次打开（如帮助→暂停）保留最初触发元素。`index.html` 两个静态弹窗补齐语义与标题 id；`menu.js` 改走 `DialogA11y`；`game.js` 的 `showModal/hideModal` 接入并支持 `onEscape`（重置取消、暂停/离开确认恢复游戏、帮助返回上一层），弹窗打开时全局数字键不再切换倍速、空格仅在不聚焦按钮/链接时继续暂停；`action.js` 的 `openOverlay/closeOverlay` 接入，遮罩内按钮/链接聚焦时空格与回车不再被全局按键拦截，保证可用键盘确认强化/结算；修正 `menu.css` 与 `styles.css` 的 `visibility` 过渡时机，使弹窗打开当帧可聚焦，同时保留关闭淡出。卡片、格子与升级选项增加不被裁切的 `:focus-visible` 焦点圈，面板本身不画外圈。
+
+**影响范围：** `src/js/dialog.js`（新增）、`src/js/menu.js`、`src/js/game.js`、`src/js/action.js`、`src/css/menu.css`、`src/css/styles.css`、`src/css/action.css`、`src/index.html`、`src/game.html`、`src/action.html`、各测试脚本加载清单、`tests/accessibility.test.js`（新增）、`tests/helpers/browser-env.js`。
+
+**验证：** `node --test tests/accessibility.test.js` 新增 6 项通过（语义写入、焦点移入、Tab/Shift+Tab 圈定、关闭归还、Esc 回调、静态接入与焦点圈样式），全量 252 项测试通过，相关 JS `node --check` 通过。无头 Chrome（1280×900）实测：首页帮助弹窗聚焦面板、连续 12 次 Tab 始终在弹窗内、Esc 关闭后焦点回到「玩法说明」且显示焦点圈；塔防帮助/暂停弹窗 Tab 圈定，空格可激活「知道了」「继续游戏」，暂停与 Esc 恢复通过，焦点归还触发按钮；横版升级弹窗 Tab 到强化选项后空格成功选择并关闭，暂停弹窗 Tab + Esc 恢复并归还焦点；三页无失败请求、无控制台错误与页面异常。
+
+---
+
+
 ## 2026-12-16 移动端 HUD/弹窗可读性与触控说明收尾（G-4）
 
 **更新类型：** 移动端适配打磨与文案同步

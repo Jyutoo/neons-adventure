@@ -16,6 +16,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 function createNode() {
   const classes = new Set();
   const listeners = new Map();
+  const attributes = new Map();
   const self = {
     style: { setProperty() {} },
     dataset: {},
@@ -45,8 +46,15 @@ function createNode() {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(listener);
     },
-    setAttribute() {},
-    getAttribute() { return null; },
+    removeEventListener(type, listener) {
+      const list = listeners.get(type) || [];
+      const index = list.indexOf(listener);
+      if (index >= 0) list.splice(index, 1);
+    },
+    setAttribute(name, value) { attributes.set(name, String(value)); },
+    getAttribute(name) { return attributes.has(name) ? attributes.get(name) : null; },
+    hasAttribute(name) { return attributes.has(name); },
+    removeAttribute(name) { attributes.delete(name); },
     querySelector() { return createNode(); },
     querySelectorAll() { return []; },
     scrollIntoView() {},

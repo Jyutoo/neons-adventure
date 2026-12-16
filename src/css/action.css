@@ -13,6 +13,8 @@ body { margin: 0; min-height: 100vh; min-height: 100dvh; overflow: hidden; backg
 button { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible { outline: 3px solid #527b37; outline-offset: 4px; }
+.upgrade-option:focus-visible { outline: 3px solid #527b37; outline-offset: -4px; }
+.result-card:focus, .upgrade-card:focus { outline: none; }
 
 .stage-wrap { position: fixed; inset: 0; overflow: hidden; }
 .rotate-hint { position: fixed; inset: 0; z-index: 60; display: none; place-items: center; align-content: center; gap: 12px; padding: 28px; text-align: center; color: var(--ink); background: linear-gradient(160deg, #dff2c7, #bfe0a0); }

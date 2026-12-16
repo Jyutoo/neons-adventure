@@ -1146,16 +1146,14 @@
   function openOverlay(html) {
     releaseTouchInputs();
     overlay.innerHTML = html;
-    overlay.classList.add('visible');
-    overlay.setAttribute('aria-hidden', 'false');
     document.body.classList.add('overlay-open');
+    DialogA11y.open(overlay);
   }
 
   function closeOverlay() {
     overlay.innerHTML = '';
-    overlay.classList.remove('visible');
-    overlay.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('overlay-open');
+    DialogA11y.close(overlay);
   }
 
   function winLevel() {
@@ -1642,6 +1640,11 @@
 
   const GAME_KEYS = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'ShiftLeft', 'ShiftRight', 'KeyP', 'Escape']);
   window.addEventListener('keydown', event => {
+    const overlayOpen = overlay.classList.contains('visible');
+    const interactive = event.target && typeof event.target.closest === 'function'
+      && event.target.closest('button, a, input, select, textarea');
+    // 弹窗内焦点在按钮/链接上时，不拦截空格/回车，保证可以键盘确认。
+    if (overlayOpen && interactive && (event.code === 'Space' || event.code === 'Enter')) return;
     if (GAME_KEYS.has(event.code)) event.preventDefault();
     if (event.repeat) return;
     initAudio();

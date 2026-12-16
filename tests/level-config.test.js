@@ -21,7 +21,7 @@ const LEVELS = Array.from({ length: MAX_LEVEL }, (_, i) => i + 1);
 
 // 关卡配置函数是纯函数，但只在浏览器脚本里定义，所以先加载真实页面再取句柄。
 function tower(save = createStorage()) {
-  const env = boot({ files: ['progress.js', 'economy.js', 'game.js'], save });
+  const env = boot({ files: ['progress.js', 'economy.js', 'dialog.js', 'game.js'], save });
   const api = env.global.__nailongTower;
   api.game.sound = false;
   return { env, api };

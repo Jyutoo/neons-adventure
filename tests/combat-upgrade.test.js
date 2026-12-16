@@ -11,8 +11,8 @@ const path = require('node:path');
 const ProgressStore = require('../src/js/progress.js');
 const { boot, createStorage } = require('./helpers/browser-env');
 
-const ACTION_FILES = ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action.js'];
-const TOWER_FILES = ['progress.js', 'economy.js', 'game.js'];
+const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'];
+const TOWER_FILES = ['progress.js', 'economy.js', 'dialog.js', 'game.js'];
 
 function closeTo(actual, expected, tolerance, message) {
   assert.ok(Math.abs(actual - expected) <= tolerance,

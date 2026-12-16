@@ -39,8 +39,8 @@ const V2 = ProgressStore.V2_SAVE_KEY;
 const V3 = ProgressStore.SAVE_KEY;
 
 // Load order taken from each HTML page's own <script> tags.
-const TOWER_FILES = ['progress.js', 'economy.js', 'game.js'];                                   // game.html
-const ACTION_FILES = ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action.js']; // action.html
+const TOWER_FILES = ['progress.js', 'economy.js', 'dialog.js', 'game.js'];                                   // game.html
+const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js']; // action.html
 const SHOP_FILES = ['progress.js', 'economy.js', 'upgrade.js'];                                 // upgrade.html
 const LEVELS_FILES = ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action-levels.js']; // action-levels.html
 

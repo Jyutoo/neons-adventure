@@ -54,11 +54,11 @@
     </footer>
   </main>
 
-  <div class="modal" id="modeModal" aria-hidden="true">
+  <div class="modal" id="modeModal" role="dialog" aria-modal="true" aria-labelledby="modeModalTitle" aria-hidden="true">
     <div class="modal-card">
       <button class="modal-close" type="button" data-close aria-label="关闭">×</button>
       <span class="eyebrow">亲自上阵</span>
-      <h2>选择玩法</h2>
+      <h2 id="modeModalTitle">选择玩法</h2>
       <div class="mode-options">
         <a class="mode-option" href="action-levels.html">
           <strong>闯关模式</strong>
@@ -75,11 +75,11 @@
       </div>
     </div>
   </div>
-  <div class="modal" id="helpModal" aria-hidden="true">
+  <div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle" aria-hidden="true">
     <div class="modal-card help-card">
       <button class="modal-close" type="button" data-close aria-label="关闭">×</button>
       <span class="eyebrow">玩法说明</span>
-      <h2>两种玩法</h2>
+      <h2 id="helpModalTitle">两种玩法</h2>
       <div class="help-grid">
         <section>
           <h3>庭院守护</h3>
@@ -102,6 +102,7 @@
   </div>
 
   <script src="js/progress.js"></script>
+  <script src="js/dialog.js"></script>
   <script src="js/menu.js"></script>
 </body>
 </html>

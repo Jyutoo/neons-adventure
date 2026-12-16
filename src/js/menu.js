@@ -25,13 +25,12 @@
   function open(id) {
     const modal = document.getElementById(id);
     if (!modal) return;
-    modal.classList.add('visible');
-    modal.setAttribute('aria-hidden', 'false');
+    DialogA11y.open(modal);
   }
 
   function close(modal) {
-    modal.classList.remove('visible');
-    modal.setAttribute('aria-hidden', 'true');
+    if (!modal) return;
+    DialogA11y.close(modal);
   }
 
   document.querySelectorAll('[data-open]').forEach(button => {
