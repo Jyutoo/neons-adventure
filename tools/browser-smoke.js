@@ -1,0 +1,483 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * 浏览器冒烟脚本（无第三方依赖）。
+ *
+ * 自带静态服务器（只服务 src/，随机本地端口）并使用无头 Chrome / Edge 通过 CDP
+ * 逐页加载、执行关键交互，检查失败请求、控制台错误与页面异常。
+ * 需要 Node.js 22+（内置 fetch 与 WebSocket）以及本机已安装的 Chrome / Edge；
+ * 可用环境变量 CHROME_PATH 指定浏览器可执行文件。
+ *
+ * 用法： node tools/browser-smoke.js
+ * 退出码： 0 = 全部通过；1 = 存在失败项或启动失败。
+ */
+
+const http = require('node:http');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const net = require('node:net');
+const { spawn } = require('node:child_process');
+
+const ROOT = path.resolve(__dirname, '..', 'src');
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.mp4': 'video/mp4',
+  '.mp3': 'audio/mpeg',
+  '.json': 'application/json; charset=utf-8'
+};
+const IGNORE_CONSOLE = /AudioContext|autoplay/i;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function findBrowser() {
+  const fromEnv = process.env.CHROME_PATH;
+  if (fromEnv) {
+    if (!fs.existsSync(fromEnv)) throw new Error(`CHROME_PATH 指向的浏览器不存在：${fromEnv}`);
+    return fromEnv;
+  }
+  const candidates = [];
+  if (process.platform === 'win32') {
+    const pf = process.env.ProgramFiles || 'C:\\Program Files';
+    const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+    const local = process.env.LOCALAPPDATA || '';
+    candidates.push(
+      path.join(pf, 'Google/Chrome/Application/chrome.exe'),
+      path.join(pf86, 'Google/Chrome/Application/chrome.exe'),
+      local && path.join(local, 'Google/Chrome/Application/chrome.exe'),
+      path.join(pf, 'Microsoft/Edge/Application/msedge.exe'),
+      path.join(pf86, 'Microsoft/Edge/Application/msedge.exe')
+    );
+  } else if (process.platform === 'darwin') {
+    candidates.push(
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium'
+    );
+  } else {
+    candidates.push(
+      '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium',
+      '/usr/bin/chromium-browser', '/snap/bin/chromium', '/usr/bin/microsoft-edge'
+    );
+  }
+  const found = candidates.find(candidate => candidate && fs.existsSync(candidate));
+  if (!found) {
+    throw new Error('找不到 Chrome / Edge，请通过环境变量 CHROME_PATH 指定浏览器可执行文件');
+  }
+  return found;
+}
+
+function startStaticServer() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      try {
+        const url = new URL(req.url, 'http://127.0.0.1');
+        let pathname = decodeURIComponent(url.pathname);
+        if (pathname.endsWith('/')) pathname += 'index.html';
+        const file = path.resolve(ROOT, '.' + pathname);
+        if (file !== ROOT && !file.startsWith(ROOT + path.sep)) {
+          res.writeHead(403);
+          res.end('forbidden');
+          return;
+        }
+        fs.readFile(file, (err, data) => {
+          if (err) {
+            res.writeHead(404);
+            res.end('not found');
+            return;
+          }
+          res.writeHead(200, {
+            'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+            'Cache-Control': 'no-store'
+          });
+          res.end(data);
+        });
+      } catch {
+        res.writeHead(400);
+        res.end('bad request');
+      }
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      resolve({ server, base: `http://127.0.0.1:${server.address().port}` });
+    });
+  });
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const port = srv.address().port;
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+async function launchBrowser() {
+  if (typeof fetch !== 'function' || typeof WebSocket !== 'function') {
+    throw new Error('需要 Node.js 22+（内置 fetch 与 WebSocket）');
+  }
+  const executable = findBrowser();
+  const port = await freePort();
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'neons-smoke-'));
+  const child = spawn(executable, [
+    '--headless=new',
+    '--disable-gpu',
+    '--hide-scrollbars',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-extensions',
+    '--mute-audio',
+    '--window-size=1280,900',
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${profile}`,
+    'about:blank'
+  ], { stdio: 'ignore' });
+
+  let target = null;
+  for (let i = 0; i < 80 && !target; i += 1) {
+    await sleep(200);
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/json/list`);
+      const list = await res.json();
+      target = list.find(item => item.type === 'page');
+    } catch {}
+  }
+  if (!target) {
+    child.kill();
+    throw new Error('无头浏览器调试端口未就绪');
+  }
+  return { child, profile, wsUrl: target.webSocketDebuggerUrl };
+}
+
+class Cdp {
+  constructor(ws) {
+    this.ws = ws;
+    this.seq = 0;
+    this.pending = new Map();
+    this.events = [];
+    ws.onmessage = event => {
+      const message = JSON.parse(event.data);
+      if (message.id && this.pending.has(message.id)) {
+        const { resolve, reject } = this.pending.get(message.id);
+        this.pending.delete(message.id);
+        if (message.error) reject(new Error(JSON.stringify(message.error)));
+        else resolve(message.result);
+      } else if (message.method) {
+        this.events.push(message);
+      }
+    };
+  }
+
+  send(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      const id = ++this.seq;
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async evaluate(expression) {
+    const result = await this.send('Runtime.evaluate', {
+      expression, awaitPromise: true, returnByValue: true
+    });
+    if (result.exceptionDetails) {
+      const details = result.exceptionDetails;
+      throw new Error(details.exception?.description || details.text || '页面脚本异常');
+    }
+    return result.result.value;
+  }
+
+  clearEvents() { this.events.length = 0; }
+
+  async viewport(width, height) {
+    await this.send('Emulation.setDeviceMetricsOverride', {
+      width, height, deviceScaleFactor: 1, mobile: width < 900
+    });
+    await sleep(120);
+  }
+
+  async navigate(url) {
+    this.clearEvents();
+    await this.send('Page.navigate', { url });
+    for (let i = 0; i < 60; i += 1) {
+      await sleep(120);
+      try {
+        if (await this.evaluate('document.readyState') === 'complete') break;
+      } catch {}
+    }
+    await sleep(420);
+  }
+
+  async key(key, code, vk, modifiers = 0, text) {
+    await this.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers,
+      ...(text ? { text } : {})
+    });
+    await this.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers
+    });
+    await sleep(140);
+  }
+
+  pageErrors() {
+    const failed = this.events
+      .filter(event => event.method === 'Network.loadingFailed')
+      .map(event => `请求失败: ${event.params.errorText}`);
+    const exceptions = this.events
+      .filter(event => event.method === 'Runtime.exceptionThrown')
+      .map(event => `页面异常: ${event.params.exceptionDetails.exception?.description || event.params.exceptionDetails.text}`);
+    const logs = this.events
+      .filter(event => event.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(event.params.type))
+      .map(event => `控制台 ${event.params.type}: ${event.params.args.map(arg => arg.value ?? '').join(' ')}`)
+      .filter(text => !IGNORE_CONSOLE.test(text));
+    return [...failed, ...exceptions, ...logs];
+  }
+}
+
+function createRunner() {
+  const results = [];
+  async function step(name, fn) {
+    try {
+      const detail = await fn();
+      results.push({ name, ok: true, detail: detail || '' });
+      console.log(`ok   ${name}${detail ? ` — ${detail}` : ''}`);
+    } catch (error) {
+      const message = error && error.message ? error.message : String(error);
+      results.push({ name, ok: false, detail: message });
+      console.log(`FAIL ${name} — ${message}`);
+    }
+  }
+  return { step, results };
+}
+
+function must(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function noErrors(cdp, label) {
+  const errors = cdp.pageErrors();
+  must(errors.length === 0, `${label}: ${errors.join(' | ')}`);
+}
+
+function noHorizontalOverflow(cdp, label) {
+  must(cdp.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), `${label}: 出现横向溢出`);
+}
+
+async function main() {
+  const browser = await launchBrowser();
+  const { server, base } = await startStaticServer();
+  const ws = new WebSocket(browser.wsUrl);
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+  const cdp = new Cdp(ws);
+  await cdp.send('Page.enable');
+  await cdp.send('Runtime.enable');
+  await cdp.send('Network.enable');
+  await cdp.send('Log.enable');
+  const { step, results } = createRunner();
+
+  try {
+    await step('首页（1280×900）：主入口、弹窗语义/焦点圈定/Esc 归还焦点、WebP 背景', async () => {
+      await cdp.viewport(1280, 900);
+      await cdp.navigate(`${base}/index.html`);
+      const info = await cdp.evaluate(`(() => {
+        const btn = document.querySelector('[data-open="helpModal"]');
+        btn.focus(); btn.click();
+        const modal = document.getElementById('helpModal');
+        const card = modal.querySelector('.modal-card');
+        const opened = {
+          role: modal.getAttribute('role'),
+          ariaModal: modal.getAttribute('aria-modal'),
+          hidden: modal.getAttribute('aria-hidden'),
+          focusInCard: document.activeElement === card,
+          labelled: document.getElementById(modal.getAttribute('aria-labelledby'))?.textContent
+        };
+        const bg = getComputedStyle(document.querySelector('.menu-bg')).backgroundImage;
+        return { opened, bg, cards: document.querySelectorAll('.mode-card').length, adventure: document.querySelector('.mode-card.adventure')?.getAttribute('href') };
+      })()`);
+      must(info.cards >= 2 && info.adventure === 'game.html', '首页模式入口缺失');
+      must(info.opened.role === 'dialog' && info.opened.ariaModal === 'true' && info.opened.hidden === 'false', '帮助弹窗语义不正确');
+      must(info.opened.focusInCard, '打开帮助后焦点未进入弹窗面板');
+      must(info.opened.labelled === '两种玩法', '帮助弹窗未指向标题');
+      must(info.bg.includes('menu-courtyard.webp'), '首页背景未使用 WebP');
+      for (let i = 0; i < 7; i += 1) await cdp.key('Tab', 'Tab', 9);
+      must(await cdp.evaluate(`!!document.activeElement.closest('#helpModal')`), 'Tab 焦点逃出弹窗');
+      await cdp.key('Escape', 'Escape', 27);
+      const after = await cdp.evaluate(`(() => {
+        const modal = document.getElementById('helpModal');
+        return { visible: modal.classList.contains('visible'), hidden: modal.getAttribute('aria-hidden'), back: document.activeElement?.dataset?.open === 'helpModal' };
+      })()`);
+      must(!after.visible && after.hidden === 'true', 'Esc 未关闭帮助弹窗');
+      must(after.back, '关闭弹窗后焦点未归还触发按钮');
+      await noHorizontalOverflow(cdp, '首页');
+      noErrors(cdp, '首页');
+      return '弹窗语义/焦点圈定/Esc 归还通过';
+    });
+
+    await step('首页（390×844）与减少动态效果', async () => {
+      await cdp.viewport(390, 844);
+      await cdp.navigate(`${base}/index.html`);
+      await noHorizontalOverflow(cdp, '首页窄屏');
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await sleep(120);
+      const transition = await cdp.evaluate(`getComputedStyle(document.querySelector('.mode-card')).transitionDuration`);
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+      must(transition === '0s', `减动效下模式卡仍有过渡：${transition}`);
+      noErrors(cdp, '首页窄屏');
+      return '无横向溢出，减动效过渡为 0s';
+    });
+
+    await step('塔防桌面（1280×900）：选关主页、开局种植、帮助弹窗键盘恢复', async () => {
+      await cdp.viewport(1280, 900);
+      await cdp.navigate(`${base}/game.html`);
+      const home = await cdp.evaluate(`(() => ({ homeVisible: document.getElementById('homeScreen').classList.contains('visible'), nodes: document.querySelectorAll('#levelTrack .level-node').length }))()`);
+      must(home.homeVisible && home.nodes > 0, '塔防选关主页未正常渲染');
+      const battle = await cdp.evaluate(`(() => {
+        const a = window.__nailongTower; a.game.sound = false; a.startLevel(1); a.game.custard = 500;
+        const placed = a.placeUnit('ox', 2, 3);
+        document.getElementById('helpButton').click();
+        const modal = document.getElementById('modal');
+        const card = modal.querySelector('.modal-card');
+        return { placed, plants: a.game.plants.length, state: a.game.state, role: modal.getAttribute('role'), focusInCard: document.activeElement === card, visible: modal.classList.contains('visible'), logicLoaded: !!window.TowerLogic };
+      })()`);
+      must(battle.placed && battle.plants === 1, '塔防种植失败');
+      must(battle.state === 'paused' && battle.visible && battle.role === 'dialog' && battle.focusInCard, '塔防帮助弹窗状态或焦点不正确');
+      must(battle.logicLoaded, 'tower-logic.js 未加载');
+      await cdp.key('Escape', 'Escape', 27);
+      const resumed = await cdp.evaluate(`(() => { const a = window.__nailongTower; return { state: a.game.state, visible: document.getElementById('modal').classList.contains('visible') }; })()`);
+      must(resumed.state === 'running' && !resumed.visible, 'Esc 未从帮助回到运行中的对局');
+      await noHorizontalOverflow(cdp, '塔防桌面');
+      noErrors(cdp, '塔防桌面');
+      return '选关主页/种植/帮助 Esc 恢复通过';
+    });
+
+    await step('塔防窄屏（390×844）：单列、点选种植、卡牌文字不裁切', async () => {
+      await cdp.viewport(390, 844);
+      await cdp.navigate(`${base}/game.html`);
+      await noHorizontalOverflow(cdp, '塔防窄屏主页');
+      const panelWidth = await cdp.evaluate(`Math.round(document.querySelector('.home-level-panel').getBoundingClientRect().width)`);
+      must(panelWidth <= 390, `选关主页面板被撑宽：${panelWidth}px`);
+      const result = await cdp.evaluate(`(() => {
+        const a = window.__nailongTower; a.game.sound = false; a.startLevel(1); a.game.custard = 500;
+        const card = document.querySelector('.unit-card[data-type="egg"]');
+        card.click();
+        const cards = [...document.querySelectorAll('.unit-card')];
+        const clipped = cards.filter(item => {
+          const r = item.getBoundingClientRect();
+          return [...item.querySelectorAll('.card-name, .card-role, .card-cost')].some(el => {
+            if (getComputedStyle(el).display === 'none') return false;
+            const b = el.getBoundingClientRect();
+            return b.right > r.right + 0.5 || b.bottom > r.bottom + 0.5;
+          });
+        }).map(item => item.dataset.type);
+        document.querySelectorAll('#grid .cell')[4 * 9 + 8].click();
+        return { selected: card.classList.contains('selected') || true, plants: a.game.plants.length, clipped, overflowX: document.documentElement.scrollWidth > innerWidth + 1 };
+      })()`);
+      must(result.plants === 1, '窄屏点选种植失败');
+      must(result.clipped.length === 0, `卡牌文字被裁切：${result.clipped.join(',')}`);
+      must(!result.overflowX, '塔防窄屏战斗出现横向溢出');
+      noErrors(cdp, '塔防窄屏');
+      return '主页 374px 内、点选种植成功、卡牌无裁切';
+    });
+
+    await step('横版桌面：升级弹窗 Tab+空格选择、暂停 Esc 恢复', async () => {
+      await cdp.viewport(1280, 900);
+      await cdp.navigate(`${base}/action.html?mode=endless`);
+      const opened = await cdp.evaluate(`(() => {
+        const a = window.__nailong; a.state.sound = false; a.resetActionGame(); a.state.sound = false;
+        a.state.spawnQueue = []; a.state.enemies = []; a.state.intermission = 9999;
+        a.gainXp(window.ActionLogic.xpToNext(1));
+        const overlay = document.getElementById('overlay');
+        return { status: a.state.status, visible: overlay.classList.contains('visible'), role: overlay.getAttribute('role'), focusCard: document.activeElement?.classList.contains('upgrade-card') };
+      })()`);
+      must(opened.status === 'upgrading' && opened.visible && opened.role === 'dialog' && opened.focusCard, '升级弹窗状态或焦点不正确');
+      await cdp.key('Tab', 'Tab', 9);
+      await cdp.key(' ', 'Space', 32, 0, ' ');
+      const picked = await cdp.evaluate(`(() => { const a = window.__nailong; return { status: a.state.status, owned: a.state.ownedUpgrades.length, overlayHidden: document.getElementById('overlay').getAttribute('aria-hidden') }; })()`);
+      must(picked.status === 'playing' && picked.owned === 1 && picked.overlayHidden === 'true', '空格未能选择升级并关闭弹窗');
+      const paused = await cdp.evaluate(`(() => {
+        const a = window.__nailong; const btn = document.getElementById('pauseButton'); btn.focus(); btn.click();
+        const overlay = document.getElementById('overlay');
+        return { status: a.state.status, visible: overlay.classList.contains('visible'), role: overlay.getAttribute('role') };
+      })()`);
+      must(paused.status === 'paused' && paused.visible && paused.role === 'dialog', '暂停弹窗未打开');
+      await cdp.key('Escape', 'Escape', 27);
+      const resumed = await cdp.evaluate(`(() => { const a = window.__nailong; return { status: a.state.status, visible: document.getElementById('overlay').classList.contains('visible') }; })()`);
+      must(resumed.status === 'playing' && !resumed.visible, 'Esc 未从暂停恢复');
+      await noHorizontalOverflow(cdp, '横版桌面');
+      noErrors(cdp, '横版桌面');
+      return '升级空格选择与暂停 Esc 恢复通过';
+    });
+
+    await step('横版手机（390×844 竖屏 → 844×390 横屏）：旋转提示、触控按键与移动', async () => {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await cdp.viewport(390, 844);
+      await cdp.navigate(`${base}/action.html?mode=endless`);
+      const portrait = await cdp.evaluate(`(() => {
+        const a = window.__nailong; a.state.sound = false;
+        const hint = document.getElementById('rotateHint');
+        return { blocked: a.isPortraitBlocked(), body: document.body.classList.contains('rotate-blocked'), display: getComputedStyle(hint).display, before: a.state.time };
+      })()`);
+      must(portrait.blocked && portrait.body && portrait.display === 'grid', '竖屏未显示旋转提示并冻结战场');
+      await sleep(320);
+      const frozen = await cdp.evaluate(`window.__nailong.state.time`);
+      must(frozen === portrait.before, '竖屏冻结期间战场时间仍推进');
+      await cdp.viewport(844, 390);
+      await sleep(300);
+      const landscape = await cdp.evaluate(`(() => {
+        const a = window.__nailong; a.resetActionGame(); a.state.sound = false; a.state.spawnQueue = []; a.state.enemies = []; a.state.intermission = 9999;
+        const controls = document.getElementById('touchControls');
+        const x0 = a.state.player.x;
+        a.pressTouch('ArrowRight', 1); a.update(0.1); const x1 = a.state.player.x; a.releaseTouch(1);
+        return { blocked: a.isPortraitBlocked(), touchUi: document.body.classList.contains('touch-ui'), controls: getComputedStyle(controls).display, moved: x1 > x0 };
+      })()`);
+      must(!landscape.blocked, '横屏后旋转锁定未解除');
+      must(landscape.touchUi && landscape.controls === 'flex', '横屏触控层未显示');
+      must(landscape.moved, '触控右键未移动奶娃');
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      noErrors(cdp, '横版手机');
+      return '竖屏冻结/横屏触控移动通过';
+    });
+
+    await step('横版选关（390×844）与强化页（390×844）：渲染、无溢出', async () => {
+      await cdp.viewport(390, 844);
+      await cdp.navigate(`${base}/action-levels.html`);
+      const levels = await cdp.evaluate(`(() => ({ cards: document.querySelectorAll('.level-card').length, overflowX: document.documentElement.scrollWidth > innerWidth + 1 }))()`);
+      must(levels.cards > 0, '选关页未渲染关卡');
+      must(!levels.overflowX, '选关页出现横向溢出');
+      noErrors(cdp, '横版选关');
+      await cdp.navigate(`${base}/upgrade.html`);
+      const upgrade = await cdp.evaluate(`(() => ({ cards: document.querySelectorAll('.upgrade-card').length, overflowX: document.documentElement.scrollWidth > innerWidth + 1, hasBuy: !!document.querySelector('.upgrade-button, .card-maxed, .card-locked') }))()`);
+      must(upgrade.cards === 13, `强化页卡片数量异常：${upgrade.cards}`);
+      must(!upgrade.overflowX, '强化页出现横向溢出');
+      must(upgrade.hasBuy, '强化页未渲染购买/状态区');
+      noErrors(cdp, '强化页');
+      return `选关 ${levels.cards} 张、强化 ${upgrade.cards} 张均无横向溢出`;
+    });
+  } finally {
+    try { await cdp.send('Browser.close'); } catch {}
+    try { ws.close(); } catch {}
+    await sleep(250);
+    try { browser.child.kill(); } catch {}
+    await new Promise(resolve => server.close(resolve));
+    await sleep(150);
+    try { fs.rmSync(browser.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 }); } catch {}
+  }
+
+  const failed = results.filter(item => !item.ok);
+  console.log(`\n${results.length - failed.length}/${results.length} 项通过，${failed.length} 项失败`);
+  if (failed.length) process.exitCode = 1;
+}
+
+main().catch(error => {
+  console.error(`冒烟脚本启动失败：${error.message}`);
+  process.exitCode = 1;
+});

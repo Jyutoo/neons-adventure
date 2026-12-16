@@ -66,14 +66,17 @@ python -m http.server 4173 --bind 127.0.0.1 --directory src
 | `src/js/menu.js`、`src/js/action-levels.js`、`src/js/upgrade.js` | 菜单、横版选关与强化 |
 | `src/assets/` | 角色、敌人、音视频与原始素材 |
 | `tests/` | Node 内置测试；DOM helper 加载真实生产脚本 |
-| `tools/`、`docs/` | 开发期素材工具与设计文档 |
+| `tools/`、`docs/` | 开发期素材工具、浏览器冒烟脚本与设计文档 |
 
-需要 Node.js 运行测试；游戏本身不依赖 Node.js：
+需要 Node.js 运行测试与浏览器冒烟；游戏本身不依赖 Node.js：
 
 ```bash
 node --test tests/*.test.js
 node --check src/js/game.js
+node tools/browser-smoke.js
 ```
+
+`tools/browser-smoke.js` 会自行启动随机本地端口的静态服务器与无头 Chrome / Edge（需要 Node.js 22+，不依赖第三方包），依次执行首页、塔防、横版、选关与强化页在桌面 1280×900、手机 390×844 与横屏 844×390 下的关键交互（弹窗焦点、种植、升级、旋转提示与触控），并检查失败请求、控制台错误与页面异常；结束自动关闭服务并清理临时浏览器配置。找不到浏览器时可用环境变量 `CHROME_PATH` 指向 Chrome / Edge 可执行文件。
 
 修改逻辑先写失败测试，每次更新记录到 `CHANGELOG.md`。文件职责、视觉约定与关键约束见 [AGENTS.md](AGENTS.md)。
 

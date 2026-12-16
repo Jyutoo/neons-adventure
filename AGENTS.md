@@ -27,11 +27,13 @@
 python -m http.server 4173 --bind 127.0.0.1 --directory src
 node --test tests/*.test.js
 node --check src/js/game.js
+node tools/browser-smoke.js
 ```
 
 - 本地入口为 `http://127.0.0.1:4173/`。端口占用时换空闲端口，不终止其他进程；验证结束关闭自己启动的服务，用户明确要求保留预览时除外。
 - 逻辑改动先写失败用例，再实现并验证。测试不得复制被测函数；纯逻辑直接加载生产模块，跨页面 / 存档测试用 `boot({ files, search, save })` 加载真实脚本。脚本依赖顺序应与对应 HTML 一致。
 - 修改 JS 后逐个做语法检查；UI 改动必须在浏览器实际检查目标操作、窄屏布局和控制台。按改动范围选择验证，不能用 DOM 桩测试代替视觉检查，也不能将受控结算称为人工通关。
+- `tools/browser-smoke.js` 是零依赖浏览器冒烟脚本：Node 22+ 内置模块起随机本地端口静态服务（只服务 `src/`）并启动无头 Chrome / Edge（`CHROME_PATH` 可覆盖），覆盖五个页面与 1280×900 / 390×844 / 844×390 视口的关键交互（弹窗焦点、种植、升级、旋转提示、触控）。脚本须自行清理浏览器、临时配置与服务器，不要求先手动起 4173 服务、不写个人本地路径；页面路由、调试接口或关键交互变化时同步更新脚本与 `tests/smoke-tool.test.js`。
 - 每次更新在 `CHANGELOG.md` 倒序置顶记录更新类型、内容、影响范围与实际验证方式；不要写死测试数量或声称未执行的验证。
 - 日常开发用 `dev`，默认发布分支为 `main`；仓库为 <https://github.com/Jyutoo/neons-adventure>。提交用中文 conventional 前缀，如 `fix:`、`feat:`、`docs:`。是否提交、推送或使用 PR 按用户要求，不默认创建 PR。
 - 保留无关的用户改动和未跟踪素材；公共文档、issue 与提交说明不写个人本地路径。

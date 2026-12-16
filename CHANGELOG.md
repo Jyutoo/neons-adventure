@@ -1,5 +1,18 @@
 # 优化记录
 
+## 2026-12-16 零依赖浏览器冒烟脚本（H-6）
+
+**更新类型：** 工程 / 验证工具
+
+**改动内容：** 新增 `tools/browser-smoke.js`：只用 Node 内置模块（Node 22+ 的 `http`/`fetch`/`WebSocket`）在随机本地端口起只服务 `src/` 的静态服务器，自动探测并启动无头 Chrome / Edge（支持 `CHROME_PATH` 覆盖），通过 CDP 跑完整冒烟并在 `finally` 中关闭浏览器、服务器与临时配置目录。覆盖 7 组场景：① 首页桌面（模式入口、帮助弹窗语义/焦点移入/Tab 圈定/Esc 关闭并归还焦点、WebP 背景、无横向溢出）；② 首页窄屏与 `prefers-reduced-motion` 过渡归零；③ 塔防桌面（选关主页渲染、开局种植、帮助弹窗语义与 Esc 回到运行态、`TowerLogic` 加载）；④ 塔防窄屏（选关面板不撑宽、点选卡牌再点格子种植、卡牌文字不裁切）；⑤ 横版桌面（升级弹窗 Tab+空格选择、暂停弹窗语义与 Esc 恢复）；⑥ 横版手机（390×844 竖屏冻结并显示旋转提示 → 844×390 横屏触控层显示、触控右移生效）；⑦ 选关与强化页窄屏渲染、卡片数量与无横向溢出。全程汇总失败请求、控制台错误与页面异常（仅过滤已知的音频自动播放提示），失败时退出码为 1。新增 `tests/smoke-tool.test.js` 守卫脚本语法、零第三方依赖、页面/视口/交互覆盖与文档命令；`README.md` 与 `AGENTS.md` 记录运行方式、`CHROME_PATH` 及自清理约定。
+
+**影响范围：** `tools/browser-smoke.js`（新增）、`tests/smoke-tool.test.js`（新增）、`README.md`、`AGENTS.md`。
+
+**验证：** `node --check tools/browser-smoke.js` 通过；在本机无头 Chrome 实际运行 `node tools/browser-smoke.js`，7/7 项通过、退出码 0，结束后无遗留调试端口与临时配置；`CHROME_PATH` 指向不存在路径时返回中文报错与退出码 1；`node --test tests/smoke-tool.test.js` 3 项通过；全量 `node --test tests/*.test.js` 与全部 `src/js/*.js` 的 `node --check` 通过。
+
+---
+
+
 ## 2026-12-16 重素材转 WebP 压缩（H-5）
 
 **更新类型：** 性能 / 素材体积
