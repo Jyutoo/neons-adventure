@@ -383,3 +383,84 @@ test('Mode B lulu is wired into levels/endless and its orange hits a standing pl
   assert.match(css, /\.enemy-shot\.orange/);
   assert.match(css, /\.enemy\.spitter::after/);
 });
+
+test('Mode A gugugaga shoots from range in phase 1 and switches to faster melee at half health', () => {
+  const { api, game } = bootTower();
+  assert.equal(api.placeUnit('ox', 0, 2), true);
+  const plant = game.plants.at(-1);
+  const hpStart = plant.hp;
+  const gg = addZombie(api, 'jumper', 0, plant.x + 230);
+  gg.attackTimer = 0;
+
+  api.updateZombies(0.05);
+  assert.equal(game.enemyProjectiles.length, 1, '一阶段应发射远程弹体');
+  const shot = game.enemyProjectiles[0];
+  assert.equal(shot.kind, 'elite-shot');
+  assert.equal(shot.damage, 22);
+  api.updateEnemyProjectiles(2);
+  assert.equal(plant.hp, hpStart - 22, '远程弹体应命中植物');
+
+  const baseSpeed = gg.speed;
+  gg.hp = gg.maxHp * 0.5;
+  api.updateZombies(0.01);
+  assert.equal(gg.phase2, true, '半血应转入二阶段');
+  assert.ok(Math.abs(gg.speed - baseSpeed * 1.55) < 1e-9, '二阶段应提速 1.55 倍');
+
+  gg.x = plant.x + 40;
+  gg.attackTimer = 0;
+  gg.biteTimer = 0;
+  const beforeShots = game.enemyProjectiles.length;
+  const beforeBite = plant.hp;
+  api.updateZombies(0.05);
+  assert.equal(game.enemyProjectiles.length, beforeShots, '二阶段不再发射远程弹体');
+  assert.equal(beforeBite - plant.hp, 26, '二阶段改为近战啃咬 26');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/styles.css'), 'utf8');
+  assert.match(css, /\.zombie\.jumper\.phase2 > img/);
+  assert.match(css, /\.enemy-projectile\.elite-shot/);
+});
+
+test('Mode B elite fires a ranged shot in phase 1 then accelerates into melee at half health', () => {
+  const phase1 = bootAction();
+  phase1.state.player.x = 400;
+  phase1.state.player.hp = 100;
+  phase1.state.player.invulnUntil = 0;
+  const gg1 = phase1.api.spawnEnemy('elite', 650);
+  gg1.cooldown = 0;
+  phase1.api.update(0.05);
+  assert.equal(gg1.state, 'windup');
+  phase1.api.update(0.47);
+  const shot = phase1.state.enemyShots.at(-1);
+  assert.ok(shot, '一阶段应发射弹体');
+  assert.equal(shot.kind, 'elite-shot');
+  assert.equal(shot.damage, 12, '一阶段伤害 18×0.65≈12');
+  for (let i = 0; i < 40 && phase1.state.player.hp === 100; i++) phase1.api.update(0.05);
+  assert.equal(phase1.state.player.hp, 88, '弹体命中扣 12');
+
+  const phase2 = bootAction();
+  phase2.state.player.x = 100;
+  phase2.state.player.hp = 100;
+  const gg2 = phase2.api.spawnEnemy('elite', 500);
+  gg2.hp = gg2.maxHp * 0.49;
+  phase2.api.update(0.1);
+  assert.equal(gg2.phase2, true, '半血应切换到二阶段');
+  assert.ok(Math.abs((500 - gg2.x) - gg2.cfg.speed * 1.55 * 0.1) < 1e-6,
+    '二阶段应加速追击');
+  assert.equal(phase2.state.enemyShots.length, 0, '转阶段帧不应再发射弹体');
+
+  phase2.state.player.x = gg2.x - 60;
+  phase2.state.player.invulnUntil = 0;
+  phase2.state.player.hp = 100;
+  gg2.state = 'windup';
+  gg2.windup = 0.01;
+  gg2.cooldown = 0;
+  const shotsBefore = phase2.state.enemyShots.length;
+  phase2.api.update(0.02);
+  assert.equal(phase2.state.player.hp, 82, '二阶段近战伤害 18');
+  assert.equal(phase2.state.enemyShots.length, shotsBefore, '二阶段不再发射弹体');
+  assert.ok(Math.abs(gg2.cooldown - gg2.cfg.interval * 0.75) < 1e-9, '二阶段近战间隔缩短为 0.75');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/action.css'), 'utf8');
+  assert.match(css, /\.enemy\.elite\.phase2 img/);
+  assert.match(css, /\.enemy-shot\.elite-shot/);
+});

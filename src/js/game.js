@@ -29,7 +29,7 @@ const ZOMBIES = {
   runner: { name: '豆脚', image: 'assets/enemies/doujiao.png', hp: 155, speed: 16, bite: 22, deathHaste: { mul: 1.6, seconds: 4 } },
   brute: { name: '唐包', image: 'assets/enemies/tangbao.png', hp: 1100, speed: 5.5, bite: 60 },
   spitter: { name: '噜噜', image: 'assets/enemies/lulu.png', hp: 260, speed: 8, bite: 24, range: 340, rate: 2.8, damage: 35 },
-  jumper: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 190, speed: 20, bite: 26 },
+  jumper: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 190, speed: 20, bite: 26, range: 300, rate: 2.2, damage: 22, phase2At: .5, phase2SpeedMul: 1.55 },
   boss: { name: '奶康', image: 'assets/enemies/naikang.png', hp: 4200, speed: 3.8, bite: 70 }
 };
 
@@ -844,6 +844,7 @@ function spawnZombie(type, row = Math.floor(Math.random() * ROWS), summoned = fa
     jumped: false, skillCount: 0, nextSkill: game.time + 5, enraged: false,
     healTimer: 0.5, healedUntil: 0,
     shield: 0, maxShield: 0, shieldTimer: 1.5, shieldFlashUntil: 0, throwingUntil: 0,
+    phase2: false,
     hasteUntil: 0, hasteMul: 1,
     knockbackGraceUntil: 0,
     dying: false, deathAt: 0, fallTilt: 0
@@ -1063,14 +1064,15 @@ function updateProjectiles(dt) {
 
 function spawnEnemyProjectile(zombie, target, kind = 'orange') {
   const bossShot = kind === 'boss-rock';
-  const baseDamage = bossShot ? 80 : ZOMBIES.spitter.damage;
+  const eliteShot = kind === 'elite-shot';
+  const baseDamage = bossShot ? 80 : eliteShot ? ZOMBIES.jumper.damage : ZOMBIES.spitter.damage;
   game.enemyProjectiles.push({
     id: nextId++, kind, targetId: target.id,
     x: zombie.x - 25, y: zombie.y - 30,
-    speed: bossShot ? 230 : 300,
+    speed: bossShot ? 230 : eliteShot ? 330 : 300,
     damage: Math.round(zombieDamage(zombie, baseDamage) * game.scaling.bite)
   });
-  spawnEffect(bossShot ? '巨石！' : '橘子！', zombie.x, zombie.y - 65, 'combat-text damage');
+  spawnEffect(bossShot ? '巨石！' : eliteShot ? '远程射击！' : '橘子！', zombie.x, zombie.y - 65, 'combat-text damage');
   sound(bossShot ? 'fire' : 'throw');
 }
 
@@ -1213,22 +1215,30 @@ function updateZombies(dt) {
       .filter(plant => zombieOccupiesRow(zombie, plant.row) && zombie.x - plant.x < 48 && zombie.x - plant.x > -22)
       .sort((a, b) => b.x - a.x);
     const blocker = blockers[0];
-    const jumped = zombie.type === 'jumper' && blocker && !zombie.jumped;
-    const rangedTarget = zombie.type === 'spitter' && !blocker ? game.plants
-      .filter(plant => zombieOccupiesRow(zombie, plant.row) && plant.x < zombie.x && zombie.x - plant.x <= ZOMBIES.spitter.range)
-      .sort((a, b) => b.x - a.x)[0] : null;
-    zombie.eating = Boolean(blocker) && !jumped;
-    if (jumped) {
-      zombie.jumped = true;
-      zombie.x = Math.max(35, blocker.x - 65);
-      spawnEffect('跳过！', zombie.x, zombie.y - 45, 'combat-text damage');
+    if (zombie.type === 'jumper' && !zombie.phase2 && zombie.hp <= zombie.maxHp * ZOMBIES.jumper.phase2At) {
+      zombie.phase2 = true;
+      zombie.speed *= ZOMBIES.jumper.phase2SpeedMul;
+      spawnEffect('狂暴近战！', zombie.x, zombie.y - 55, 'combat-text haste');
       sound('throw');
-    } else if (rangedTarget) {
+    }
+    let rangedTarget = null;
+    if (zombie.type === 'spitter' && !blocker) {
+      rangedTarget = game.plants
+        .filter(plant => zombieOccupiesRow(zombie, plant.row) && plant.x < zombie.x && zombie.x - plant.x <= ZOMBIES.spitter.range)
+        .sort((a, b) => b.x - a.x)[0] || null;
+    } else if (zombie.type === 'jumper' && !zombie.phase2) {
+      rangedTarget = game.plants
+        .filter(plant => zombieOccupiesRow(zombie, plant.row) && plant.x < zombie.x && zombie.x - plant.x <= ZOMBIES.jumper.range)
+        .sort((a, b) => b.x - a.x)[0] || null;
+    }
+    zombie.eating = Boolean(blocker) && !rangedTarget;
+    if (rangedTarget) {
       zombie.attackTimer -= dt;
       if (zombie.attackTimer <= 0) {
-        spawnEnemyProjectile(zombie, rangedTarget, 'orange');
-        zombie.attackTimer += ZOMBIES.spitter.rate;
-        zombie.throwingUntil = game.time + .55;
+        const kind = zombie.type === 'jumper' ? 'elite-shot' : 'orange';
+        spawnEnemyProjectile(zombie, rangedTarget, kind);
+        zombie.attackTimer += zombie.type === 'jumper' ? ZOMBIES.jumper.rate : ZOMBIES.spitter.rate;
+        if (zombie.type === 'spitter') zombie.throwingUntil = game.time + .55;
       }
     } else if (blocker) {
       zombie.biteTimer -= dt;
@@ -1671,6 +1681,7 @@ function render() {
     element.classList.toggle('buffed', !zombie.dying && zombie.hp > 0 && isZombieBuffed(zombie));
     element.classList.toggle('shielded', zombie.shield > 0 && !zombie.dying);
     element.classList.toggle('throwing', zombie.throwingUntil > game.time);
+    element.classList.toggle('phase2', Boolean(zombie.phase2));
     const shieldBar = element.querySelector('.zombie-shield');
     if (shieldBar) {
       const hasShield = zombie.shield > 0 && !zombie.dying;

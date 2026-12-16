@@ -602,6 +602,7 @@
       healTimer: 0.5,
       healedUntil: 0,
       throwUntil: 0,
+      phase2: false,
       shield: 0,
       maxShield: 0,
       shieldTimer: 1.5,
@@ -963,6 +964,16 @@
     const p = state.player;
     const dx = p.x - enemy.x;
     if (enemy.type === 'spitter') { updateRangedEnemy(enemy, dt, dx); return; }
+    if (enemy.type === 'elite') {
+      if (!enemy.phase2 && enemy.hp <= enemy.maxHp * (enemy.cfg.phase2At || 0.5)) {
+        enemy.phase2 = true;
+        enemy.state = 'idle';
+        enemy.cooldown = Math.max(enemy.cooldown || 0, 0.25);
+        spawnEffect('近战狂暴！', enemy.x, enemy.y - enemyBodyHeight(enemy) - 20, 'combat-text enemy-shot');
+        sound('boss');
+      }
+      if (!enemy.phase2) { updateRangedEnemy(enemy, dt, dx); return; }
+    }
     if (enemy.state === 'windup') {
       enemy.windup -= dt;
       if (enemy.windup <= 0) {
@@ -970,7 +981,7 @@
           && Logic.verticalOverlap(p.y, PLAYER_BODY_HEIGHT, enemy.y, enemyBodyHeight(enemy));
         if (inReach) hurtPlayer(enemyDamage(enemy, enemy.cfg.damage));
         enemy.windup = enemy.cfg.windup;
-        enemy.cooldown = enemy.cfg.interval;
+        enemy.cooldown = enemy.cfg.interval * (enemy.type === 'elite' && enemy.phase2 ? (enemy.cfg.phase2IntervalMul || 1) : 1);
         enemy.state = 'idle';
       }
       return;
@@ -986,7 +997,8 @@
       return;
     }
     enemy.state = 'walk';
-    enemy.x += Math.sign(dx) * enemy.cfg.speed * dt;
+    const speedMul = enemy.type === 'elite' && enemy.phase2 ? (enemy.cfg.phase2SpeedMul || 1) : 1;
+    enemy.x += Math.sign(dx) * enemy.cfg.speed * speedMul * dt;
   }
 
   function hurtPlayer(amount) {
@@ -1183,6 +1195,7 @@
       enemy.el.classList.toggle('healed', enemy.healedUntil > state.time);
       enemy.el.classList.toggle('buffed', !enemy.dying && enemy.hp > 0 && isEnemyBuffed(enemy));
       enemy.el.classList.toggle('throwing', enemy.throwUntil > state.time);
+      enemy.el.classList.toggle('phase2', Boolean(enemy.phase2));
       enemy.el.classList.toggle('dying', enemy.dying > 0);
       enemy.el.style.opacity = enemy.dying > 0 ? String(Math.max(0, enemy.dying / 0.4)) : '1';
       enemy.el.querySelector('.enemy-hp > div').style.width = `${Math.max(0, enemy.hp / enemy.maxHp) * 100}%`;

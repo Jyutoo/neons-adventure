@@ -76,7 +76,7 @@
       bucket: { name: '牛来', image: 'assets/enemies/niulai.png', hp: 180, speed: 48, damage: 14, range: 66, interval: 1.5, windup: 0.5, xp: 18, knockbackResist: 0.55, scale: 1, shieldAura: { radius: 220, amount: 60, interval: 4 } },
       runner: { name: '豆脚', image: 'assets/enemies/doujiao.png', hp: 45, speed: 105, damage: 6, range: 54, interval: 0.9, windup: 0.25, xp: 6, knockbackResist: 1.2, scale: 0.92 },
       spitter: { name: '噜噜', image: 'assets/enemies/lulu.png', hp: 72, speed: 52, damage: 10, range: 280, interval: 2.2, windup: 0.45, xp: 14, knockbackResist: 1, scale: 1, ranged: { range: 280, interval: 2.2, windup: 0.45, shotSpeed: 330 } },
-      elite: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 340, speed: 52, damage: 18, range: 70, interval: 1.4, windup: 0.5, xp: 35, knockbackResist: 0.35, scale: 1.3 }
+      elite: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 340, speed: 52, damage: 18, range: 70, interval: 1.4, windup: 0.5, xp: 35, knockbackResist: 0.35, scale: 1.3, ranged: { range: 300, interval: 1.8, windup: 0.45, shotSpeed: 350, damageMul: 0.65 }, phase2At: 0.5, phase2SpeedMul: 1.55, phase2IntervalMul: 0.75 }
     },
     boss: {
       name: '奶康',

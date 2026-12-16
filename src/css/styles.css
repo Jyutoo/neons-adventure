@@ -169,6 +169,7 @@ body.is-card-dragging .cell.drop-invalid { cursor: not-allowed; }
 .zombie.runner > img { animation-duration: .34s; }
 .zombie.brute { width: 14%; height: 30%; }
 .zombie.jumper > img { animation-duration: .28s; }
+.zombie.jumper.phase2 > img { animation-duration: .16s; filter: drop-shadow(0 0 9px rgba(255, 92, 70, .95)) saturate(1.25) brightness(1.05); }
 .zombie.boss { width: 18%; height: 38%; }
 .zombie.boss::before { content: ""; position: absolute; inset: 6% -5% 0; border-radius: 50%; background: radial-gradient(circle, rgba(190,55,40,.28), transparent 68%); animation: bossAura 1s ease-in-out infinite alternate; }
 .zombie.boss.enraged > img { filter: saturate(1.25) brightness(.82) drop-shadow(0 0 12px #e33f28); }
@@ -205,6 +206,7 @@ body.is-card-dragging .cell.drop-invalid { cursor: not-allowed; }
 .projectile.seed { width: 2.2%; border-radius: 58% 42% 52% 48%; background: radial-gradient(circle at 32% 28%, #d9b47a, #8a5a2b 58%, #5a3518 90%); box-shadow: 1px 2px 2px #3b2a1a66; }
 .enemy-projectile { position: absolute; width: 3.2%; aspect-ratio: 1; transform: translate(-50%,-50%); border-radius: 50%; }
 .enemy-projectile.orange { background: radial-gradient(circle at 35% 28%, #ffe09a, #ff9f2f 55%, #b85a12 88%); border: 1.5px solid #7c3c0d; box-shadow: 0 0 10px rgba(255, 160, 52, .75); }
+.enemy-projectile.elite-shot { background: radial-gradient(circle at 34% 28%, #d8fbff, #58c7d8 52%, #1f5b78 88%); border: 1.5px solid #173f56; box-shadow: 0 0 11px rgba(104, 220, 236, .85); }
 .enemy-projectile.orange::after { content: ""; position: absolute; left: 58%; top: -18%; width: 26%; height: 26%; border-radius: 0 70% 0 70%; background: #5f9e3a; transform: rotate(18deg); }
 .enemy-projectile.boss-rock { width: 5%; background: radial-gradient(circle at 30% 25%,#b36a45,#4d3029 72%); border: 2px solid #e69b58; box-shadow: 0 0 13px #ce4f2d; }
 .custard-drop { position: absolute; width: 6.2%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; border: 0; padding: 0; background: radial-gradient(circle, rgba(255,250,183,.65), transparent 67%); border-radius: 50%; animation: custardPulse 1.4s ease-in-out infinite; }
