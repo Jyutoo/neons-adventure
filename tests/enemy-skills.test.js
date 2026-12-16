@@ -633,3 +633,30 @@ test('Mode B naikang announces the line and fires periodic dodgeable boss bullet
   const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/action.css'), 'utf8');
   assert.match(css, /\.enemy-shot\.boss-shot/);
 });
+
+test('tower legend, help modal and home help document all enemy skills', () => {
+  const { env } = bootTower();
+  env.global.showHelp();
+  const modal = env.nodes.get('modal').innerHTML;
+  for (const keyword of ['敌方技能', '奶豆', '肥嘟嘟', '牛来', '豆脚', '噜噜', '橘子', '唐包', '咕咕嘎嘎', '奶康', '降维打击']) {
+    assert.ok(modal.includes(keyword), `塔防帮助缺少「${keyword}」`);
+  }
+  const html = fs.readFileSync(path.resolve(__dirname, '..', 'src/game.html'), 'utf8');
+  for (const keyword of ['每秒治疗附近友军', '附近敌人攻击 +25%', '每 4 秒为附近友军', '同行敌人加速', '投掷橘子', '降智光环', '半血后狂暴近战', '降维打击']) {
+    assert.ok(html.includes(keyword), `塔防图例提示缺少「${keyword}」`);
+  }
+  const index = fs.readFileSync(path.resolve(__dirname, '..', 'src/index.html'), 'utf8');
+  for (const keyword of ['敌方技能', '降智光环', '降维子弹', '咕咕嘎嘎']) {
+    assert.ok(index.includes(keyword), `首页帮助缺少「${keyword}」`);
+  }
+});
+
+test('action help documents enemy skills and updated stage rules', () => {
+  const { env, api } = bootAction();
+  api.showHelp();
+  const overlay = env.nodes.get('overlay').innerHTML;
+  for (const keyword of ['敌方机制', '豆脚', '奶豆', '肥嘟嘟', '牛来', '噜噜', '唐包', '咕咕嘎嘎', '奶康', '降维子弹', '起跳躲避']) {
+    assert.ok(overlay.includes(keyword), `横版帮助缺少「${keyword}」`);
+  }
+  assert.ok(!overlay.includes('三段清怪'), '横版帮助不应再写死旧的三段清怪');
+});

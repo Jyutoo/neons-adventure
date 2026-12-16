@@ -110,6 +110,7 @@ a.icon-button { text-decoration: none; color: #52705a; }
 .legend-dot.basic { background: #f2e3b6; }
 .legend-dot.cone { background: #f0a83c; }
 .legend-dot.bucket { background: #c9a27a; }
+.legend-dot.runner { background: #8fbf6a; }
 .legend-dot.brute { background: #e0b8a0; }
 .legend-dot.spitter { background: #ffd95e; }
 .legend-dot.jumper { background: #b98a5a; }

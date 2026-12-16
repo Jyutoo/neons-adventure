@@ -1563,7 +1563,8 @@
         <span class="eyebrow">玩法说明</span>
         <h2>奶家人的奇妙冒险</h2>
         <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 普攻三连，空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
-        <p>击杀敌人获得经验，升级时三选一强化。闯关模式三段清怪后挑战奶康；无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
+        <p>击杀敌人获得经验，升级时三选一强化。闯关模式逐段清怪后挑战奶康；无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
+        <p>敌方机制：豆脚被近战击倒会减速奶娃（远程击杀不触发）；奶豆治疗、肥嘟嘟加攻、牛来套盾附近敌人；噜噜投掷橘子；唐包降智光环持续扣血且无视受击无敌帧；咕咕嘎嘎半血后转近战狂暴；奶康发射降维子弹（可起跳躲避）并召唤援军。</p>
         <p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p>
         <div class="result-actions"><button id="helpClose" class="primary-button">知道了</button></div>
       </div>`);
@@ -1630,6 +1631,6 @@
   window.__nailong = {
     state, spawnEnemy, spawnBoss, damageEnemy, update, updateLevelFlow,
     startScreen, hurtPlayer, gainXp, winLevel, finishEndless, resetActionGame,
-    applyModeBUpgrades, getUpgradeMultiplier, tryHeavy, tryFire, tryDash
+    applyModeBUpgrades, getUpgradeMultiplier, tryHeavy, tryFire, tryDash, showHelp
   };
 })();
