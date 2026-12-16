@@ -183,3 +183,76 @@ test('Mode B naidou heals nearby damaged enemies but not itself or dead allies',
   assert.match(css, /\.enemy\.healed img/);
   assert.match(css, /\.enemy\.basic::before/);
 });
+
+test('Mode A feidudu aura boosts nearby enemy bites and expires when feidudu falls', () => {
+  const base = bootTower();
+  const plantA = base.api.placeUnit('ox', 0, 2);
+  assert.equal(plantA, true);
+  const oxA = base.game.plants.at(-1);
+  const biteA = addZombie(base.api, 'basic', 0, oxA.x + 40);
+  biteA.biteTimer = 0;
+  const hpA = oxA.hp;
+  base.api.updateZombies(0.05);
+  const plainBite = hpA - oxA.hp;
+  assert.equal(plainBite, 24, '无肥嘟嘟时奶豆咬 24');
+
+  const boosted = bootTower();
+  assert.equal(boosted.api.placeUnit('ox', 0, 2), true);
+  const oxB = boosted.game.plants.at(-1);
+  const biteB = addZombie(boosted.api, 'basic', 0, oxB.x + 40);
+  const cone = addZombie(boosted.api, 'cone', 0, oxB.x + 180);
+  biteB.biteTimer = 0;
+  const hpB = oxB.hp;
+  boosted.api.updateZombies(0.05);
+  assert.equal(hpB - oxB.hp, 30, '肥嘟嘟光环内奶豆咬 24×1.25=30');
+
+  biteB.biteTimer = 0;
+  boosted.api.damageZombie(cone, 99999);
+  const hpAfterKill = oxB.hp;
+  biteB.biteTimer = 0;
+  boosted.api.updateZombies(0.05);
+  assert.equal(hpAfterKill - oxB.hp, 24, '肥嘟嘟被击倒后加成应立即失效');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/styles.css'), 'utf8');
+  assert.match(css, /\.zombie\.buffed > img/);
+  assert.match(css, /\.zombie\.cone::before/);
+});
+
+test('Mode B feidudu aura boosts nearby enemy melee and expires when feidudu falls', () => {
+  const plain = bootAction();
+  plain.state.player.x = 700;
+  const basicA = plain.api.spawnEnemy('basic', 760);
+  plain.state.player.invulnUntil = 0;
+  plain.state.player.hp = 100;
+  basicA.state = 'windup';
+  basicA.windup = 0.01;
+  basicA.cooldown = 0;
+  plain.api.update(0.02);
+  assert.equal(plain.state.player.hp, 92, '无肥嘟嘟时受到 8 点');
+
+  const buffed = bootAction();
+  buffed.state.player.x = 700;
+  const basicB = buffed.api.spawnEnemy('basic', 760);
+  const cone = buffed.api.spawnEnemy('cone', 900);
+  buffed.state.player.invulnUntil = 0;
+  buffed.state.player.hp = 100;
+  basicB.state = 'windup';
+  basicB.windup = 0.01;
+  basicB.cooldown = 0;
+  buffed.api.update(0.02);
+  assert.equal(buffed.state.player.hp, 90, '光环内受到 round(8×1.25)=10 点');
+
+  cone.hp = 0;
+  cone.dying = 0.4;
+  buffed.state.player.invulnUntil = 0;
+  buffed.state.player.hp = 100;
+  basicB.state = 'windup';
+  basicB.windup = 0.01;
+  basicB.cooldown = 0;
+  buffed.api.update(0.02);
+  assert.equal(buffed.state.player.hp, 92, '肥嘟嘟倒下后加成立即失效');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/action.css'), 'utf8');
+  assert.match(css, /\.enemy\.buffed img/);
+  assert.match(css, /\.enemy\.cone::before/);
+});

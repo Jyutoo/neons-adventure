@@ -24,7 +24,7 @@ const TYPES = {
 
 const ZOMBIES = {
   basic: { name: '奶豆', image: 'assets/enemies/naidou.png', hp: 190, speed: 11, bite: 24, heal: { radius: 220, amount: 10, interval: 1 } },
-  cone: { name: '肥嘟嘟', image: 'assets/enemies/feidudu.png', hp: 325, speed: 11, bite: 27 },
+  cone: { name: '肥嘟嘟', image: 'assets/enemies/feidudu.png', hp: 325, speed: 11, bite: 27, aura: { radius: 220, attackMul: 1.25 } },
   bucket: { name: '牛来', image: 'assets/enemies/niulai.png', hp: 525, speed: 9, bite: 31 },
   runner: { name: '豆脚', image: 'assets/enemies/doujiao.png', hp: 155, speed: 16, bite: 22, deathHaste: { mul: 1.6, seconds: 4 } },
   brute: { name: '唐包', image: 'assets/enemies/tangbao.png', hp: 1100, speed: 5.5, bite: 60 },
@@ -1062,11 +1062,12 @@ function updateProjectiles(dt) {
 
 function spawnEnemyProjectile(zombie, target, kind = 'acid') {
   const bossShot = kind === 'boss-rock';
+  const baseDamage = bossShot ? 80 : ZOMBIES.spitter.damage;
   game.enemyProjectiles.push({
     id: nextId++, kind, targetId: target.id,
     x: zombie.x - 25, y: zombie.y - 30,
     speed: bossShot ? 230 : 280,
-    damage: Math.round((bossShot ? 80 : ZOMBIES.spitter.damage) * game.scaling.bite)
+    damage: Math.round(zombieDamage(zombie, baseDamage) * game.scaling.bite)
   });
   spawnEffect(bossShot ? '巨石！' : '腐蚀液！', zombie.x, zombie.y - 65, 'combat-text damage');
   sound(bossShot ? 'fire' : 'throw');
@@ -1144,6 +1145,15 @@ function nearbyZombies(source, radius) {
     && Math.hypot(other.x - source.x, other.y - source.y) <= radius);
 }
 
+function isZombieBuffed(zombie) {
+  return nearbyZombies(zombie, ZOMBIES.cone.aura.radius).some(other => other.type === 'cone');
+}
+
+function zombieDamage(zombie, baseDamage) {
+  const mul = isZombieBuffed(zombie) ? ZOMBIES.cone.aura.attackMul : 1;
+  return Math.round(baseDamage * mul);
+}
+
 function updateZombieSupport(dt) {
   const living = game.zombies.filter(zombie => !zombie.dying && zombie.hp > 0);
   for (const zombie of living) {
@@ -1203,11 +1213,11 @@ function updateZombies(dt) {
     } else if (blocker) {
       zombie.biteTimer -= dt;
       if (zombie.biteTimer <= 0) {
-        damagePlant(blocker, zombie.bite);
+        damagePlant(blocker, zombieDamage(zombie, zombie.bite));
         zombie.biteTimer += .85;
         if (zombie.type === 'brute') {
           game.plants.filter(plant => plant.id !== blocker.id && plant.row === blocker.row && Math.abs(plant.x - blocker.x) <= 100)
-            .forEach(plant => damagePlant(plant, 25));
+            .forEach(plant => damagePlant(plant, zombieDamage(zombie, 25)));
           spawnEffect('重击！', blocker.x, blocker.y - 40, 'combat-text damage');
         }
         sound('bite');
@@ -1625,6 +1635,7 @@ function render() {
     element.classList.toggle('poisoned', zombie.poisonUntil > game.time);
     element.classList.toggle('hasted', zombie.hasteUntil > game.time);
     element.classList.toggle('healed', zombie.healedUntil > game.time);
+    element.classList.toggle('buffed', !zombie.dying && zombie.hp > 0 && isZombieBuffed(zombie));
     element.classList.toggle('enraged', zombie.enraged);
     element.classList.toggle('dying', zombie.dying);
     element.style.setProperty('--death-duration', `${DEATH_DURATION[zombie.type] || 850}ms`);

@@ -806,6 +806,18 @@
     });
   }
 
+  function isEnemyBuffed(enemy) {
+    const aura = DATA.enemies.cone.aura;
+    return state.enemies.some(other => other !== enemy && other.type === 'cone'
+      && !other.dying && other.hp > 0
+      && Math.hypot(other.x - enemy.x, other.y - enemy.y) <= aura.radius);
+  }
+
+  function enemyDamage(enemy, baseDamage) {
+    const aura = DATA.enemies.cone.aura;
+    return Math.round(baseDamage * (isEnemyBuffed(enemy) ? aura.attackMul : 1));
+  }
+
   function updateEnemySupport(dt) {
     const living = state.enemies.filter(enemy => !enemy.dying && enemy.hp > 0);
     for (const enemy of living) {
@@ -849,7 +861,7 @@
       if (enemy.windup <= 0) {
         const inReach = Math.abs(p.x - enemy.x) <= enemy.cfg.range + 12
           && Logic.verticalOverlap(p.y, PLAYER_BODY_HEIGHT, enemy.y, enemyBodyHeight(enemy));
-        if (inReach) hurtPlayer(enemy.cfg.damage);
+        if (inReach) hurtPlayer(enemyDamage(enemy, enemy.cfg.damage));
         enemy.windup = enemy.cfg.windup;
         enemy.cooldown = enemy.cfg.interval;
         enemy.state = 'idle';
@@ -1061,6 +1073,7 @@
       enemy.el.classList.toggle('hurt', enemy.hurt > 0);
       enemy.el.classList.toggle('resonating', enemy.resonanceUntil > state.time);
       enemy.el.classList.toggle('healed', enemy.healedUntil > state.time);
+      enemy.el.classList.toggle('buffed', !enemy.dying && enemy.hp > 0 && isEnemyBuffed(enemy));
       enemy.el.classList.toggle('dying', enemy.dying > 0);
       enemy.el.style.opacity = enemy.dying > 0 ? String(Math.max(0, enemy.dying / 0.4)) : '1';
       enemy.el.querySelector('.enemy-hp > div').style.width = `${Math.max(0, enemy.hp / enemy.maxHp) * 100}%`;

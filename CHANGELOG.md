@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 肥嘟嘟攻击光环
+
+**更新类型：** 敌方技能实现（E-3）
+
+**改动内容：** 两模式肥嘟嘟新增半径 220px、攻击 +25% 的光环：模式A 通过 `isZombieBuffed()` / `zombieDamage()` 动态作用于附近敌人的啃咬、重击与远程弹体；模式B 通过 `isEnemyBuffed()` / `enemyDamage()` 动态作用于近战与后续远程弹体。光环实时判定、多个不叠加，肥嘟嘟被击倒后立即失效；友军带 `buffed` 橙色光效，肥嘟嘟带虚线范围光环提示。
+
+**影响范围：** `src/js/game.js`、`src/js/action.js`、`src/js/action-data.js`、`src/css/styles.css`、`src/css/action.css`、`tests/enemy-skills.test.js`。
+
+**验证：** 先新增两模式失败用例（无光环 24/8 伤害、有光环 30/10、击倒肥嘟嘟后恢复 24/8；光效与光环样式存在），再实现；全量 `node --test tests/*.test.js` 227 项通过，语法检查通过。
+
+---
+
 ## 2026-12-16 奶豆持续治疗附近友军
 
 **更新类型：** 敌方技能实现（E-2）

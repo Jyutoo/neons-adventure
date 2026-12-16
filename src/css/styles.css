@@ -175,6 +175,8 @@ body.is-card-dragging .cell.drop-invalid { cursor: not-allowed; }
 .zombie.poisoned > img { filter: drop-shadow(0 0 9px rgba(171, 86, 226, .88)) brightness(1.06); }
 .zombie.hasted > img { filter: drop-shadow(0 0 8px rgba(255, 214, 94, .95)) brightness(1.07); animation-duration: .3s; }
 .zombie.healed > img { filter: drop-shadow(0 0 8px rgba(142, 227, 107, .95)) brightness(1.07); }
+.zombie.buffed > img { filter: drop-shadow(0 0 8px rgba(255, 170, 70, .95)) brightness(1.08); }
+.zombie.cone::before { content: ""; position: absolute; left: 50%; top: 54%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(255, 176, 84, .5); background: radial-gradient(ellipse, rgba(255, 168, 76, .12), transparent 68%); pointer-events: none; }
 .zombie.basic::before { content: ""; position: absolute; left: 50%; top: 54%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(143, 225, 118, .42); background: radial-gradient(ellipse, rgba(126, 216, 106, .10), transparent 68%); pointer-events: none; }
 .zombie.dying { z-index: 0; }
 .zombie.dying > img { animation: zombieFall var(--death-duration, 850ms) cubic-bezier(.34,.02,.66,1) forwards; transform-origin: 50% 92%; }

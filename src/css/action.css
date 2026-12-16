@@ -69,6 +69,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #527b37; outline-offs
 .sound-wave { position: absolute; height: 92px; border-radius: 50%; background: radial-gradient(ellipse at left, rgba(197, 255, 238, .92), rgba(92, 198, 178, .45) 55%, transparent 78%); box-shadow: 0 0 16px rgba(110, 220, 200, .35); transform: translate(-50%, -50%); animation: soundFade .35s ease-out forwards; }
 .enemy.resonating img { filter: drop-shadow(0 0 12px rgba(96, 210, 190, .85)) brightness(1.06); }
 .enemy.healed img { filter: drop-shadow(0 0 10px rgba(142, 227, 107, .95)) brightness(1.07); }
+.enemy.buffed img { filter: drop-shadow(0 0 10px rgba(255, 170, 70, .95)) brightness(1.08); }
+.enemy.cone::before { content: ""; position: absolute; left: 50%; top: 52%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(255, 176, 84, .55); background: radial-gradient(ellipse, rgba(255, 168, 76, .12), transparent 68%); pointer-events: none; }
 .enemy.basic::before { content: ""; position: absolute; left: 50%; top: 52%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(143, 225, 118, .5); background: radial-gradient(ellipse, rgba(126, 216, 106, .12), transparent 68%); pointer-events: none; }
 .player.slowed img { filter: drop-shadow(0 0 10px rgba(120, 168, 226, .9)) saturate(.7) brightness(1.04); }
 .combat-text.slow { color: #cfe3ff; text-shadow: 0 2px 4px #23456e; }
