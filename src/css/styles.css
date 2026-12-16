@@ -172,6 +172,7 @@ body.is-card-dragging .cell.drop-invalid { cursor: not-allowed; }
 .zombie.boss { width: 18%; height: 38%; }
 .zombie.boss::before { content: ""; position: absolute; inset: 6% -5% 0; border-radius: 50%; background: radial-gradient(circle, rgba(190,55,40,.28), transparent 68%); animation: bossAura 1s ease-in-out infinite alternate; }
 .zombie.boss.enraged > img { filter: saturate(1.25) brightness(.82) drop-shadow(0 0 12px #e33f28); }
+.zombie.poisoned > img { filter: drop-shadow(0 0 9px rgba(171, 86, 226, .88)) brightness(1.06); }
 .zombie.dying { z-index: 0; }
 .zombie.dying > img { animation: zombieFall var(--death-duration, 850ms) cubic-bezier(.34,.02,.66,1) forwards; transform-origin: 50% 92%; }
 .zombie.dying::before { animation: deathFade calc(var(--death-duration, 850ms) * .55) ease forwards; }
@@ -192,7 +193,9 @@ body.is-card-dragging .cell.drop-invalid { cursor: not-allowed; }
 .projectile { position: absolute; width: 2.5%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; }
 .projectile.rock { background: radial-gradient(circle at 30% 25%, #c4b69c, #796b58 70%); box-shadow: 1px 3px 3px #37412d45; }
 .projectile.rock::after { content: ""; position: absolute; width: 35%; height: 25%; left: 20%; top: 20%; background: #e0d6c1; border-radius: 50%; opacity: .55; }
-.projectile.glob { background: radial-gradient(circle at 35% 25%, #c4ee72, #609d3e 75%); box-shadow: 0 0 8px #9de260; }
+.projectile.glob { background: radial-gradient(circle at 35% 25%, #e3b8ff, #8a3fc0 55%, #4c1d6e 88%); box-shadow: 0 0 9px #a45de0; border-radius: 52% 48% 56% 44%; }
+.projectile.glob::after { content: ""; position: absolute; width: 30%; height: 26%; left: 24%; top: 20%; border-radius: 50%; background: #f3ddff; opacity: .75; }
+.poison-burst { position: absolute; width: 62px; height: 56px; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; background: radial-gradient(circle, rgba(205,134,255,.78), rgba(110,44,166,.4) 55%, transparent 76%); animation: dustFade .45s ease-out forwards; }
 .projectile.fire { width: 3.8%; background: radial-gradient(circle at 65% 50%, #fff5a0 0 18%, #f6b632 35%, #e66b29 65%, transparent 70%); filter: drop-shadow(0 0 5px #ffaf2f); }
 .projectile.seed { background: radial-gradient(circle at 35% 25%, #f2dc93, #a47b38 75%); box-shadow: 0 0 5px #fff0a5; }
 .enemy-projectile { position: absolute; width: 3.2%; aspect-ratio: 1; transform: translate(-50%,-50%); border-radius: 50%; }

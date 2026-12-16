@@ -1040,6 +1040,7 @@ function updateProjectiles(dt) {
       if (projectile.poison) {
         target.poisonUntil = game.time + 4;
         target.poisonTick = game.time + .5;
+        spawnEffect('', target.x, target.y - 15, 'poison-burst');
       }
       if (projectile.splash) {
         if (!target.dying) {
@@ -1579,6 +1580,7 @@ function render() {
     setEntityPosition(element, zombie);
     if (zombie.type === 'brute') element.style.top = pctY(Math.max(85, Math.min(BOARD_H - 85, zombie.y)));
     element.classList.toggle('eating', zombie.eating);
+    element.classList.toggle('poisoned', zombie.poisonUntil > game.time);
     element.classList.toggle('enraged', zombie.enraged);
     element.classList.toggle('dying', zombie.dying);
     element.style.setProperty('--death-duration', `${DEATH_DURATION[zombie.type] || 850}ms`);
