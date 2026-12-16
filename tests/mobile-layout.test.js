@@ -198,3 +198,35 @@ test('G-3 触控键支持移动/跳跃/技能/按住普攻连招，弹窗与竖�
   assert.equal(api.state.player.x, xPaused);
   api.releaseTouch(9);
 });
+
+test('G-4 横屏 HUD/弹窗放大、塔防窄屏弹窗与触控帮助文案', () => {
+  const actionCss = fs.readFileSync(path.join(SRC, 'css', 'action.css'), 'utf8');
+  const landscape = actionCss.slice(actionCss.indexOf('@media (max-width: 900px) and (orientation: landscape)'));
+  assert.ok(actionCss.includes('@media (max-width: 900px) and (orientation: landscape)'));
+  assert.match(landscape, /\.hud-button \{[^}]*height: 64px/);
+  assert.match(landscape, /\.result-card p \{[^}]*font-size: 22px/);
+  assert.match(landscape, /\.upgrade-option span \{[^}]*font-size: 19px/);
+  assert.match(landscape, /\.result-card \{[^}]*max-height: calc\(100% - 12px\); overflow-y: auto;/);
+  assert.match(landscape, /\.result-card \{[^}]*max-height: calc\(100% - 12px\); overflow-y: auto;/);
+  const towerCss = fs.readFileSync(path.join(SRC, 'css', 'styles.css'), 'utf8');
+  assert.match(towerCss, /\.modal-card \{[^}]*width: min\(480px, 96vw\)/);
+  assert.match(towerCss, /\.start-rules \{ grid-template-columns: 1fr;/);
+
+  const tower = towerBoot();
+  tower.global.showHelp();
+  assert.ok(tower.nodes.get('modal').innerHTML.includes('横向滑动条'));
+  assert.ok(tower.nodes.get('modal').innerHTML.includes('不需要拖拽'));
+
+  const env = actionBoot(844, 390);
+  const api = env.global.window.__nailong;
+  api.state.sound = false;
+  api.showHelp();
+  const overlay = env.nodes.get('overlay').innerHTML;
+  assert.ok(overlay.includes('手机请横屏游玩'));
+  assert.ok(overlay.includes('按住普攻可自动连招'));
+  assert.ok(env.document.body.classList.contains('overlay-open'));
+
+  const index = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
+  assert.ok(index.includes('手机横屏可用触控按键'));
+  assert.ok(index.includes('点选卡牌再点空草地即可种植'));
+});

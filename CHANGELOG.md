@@ -1,5 +1,18 @@
 # 优化记录
 
+## 2026-12-16 移动端 HUD/弹窗可读性与触控说明收尾（G-4）
+
+**更新类型：** 移动端适配打磨与文案同步
+
+**改动内容：** `action.css` 在 `@media (max-width: 900px) and (orientation: landscape)` 放大横屏 HUD 与弹窗以补偿舞台缩放：头像 68px、血条/护盾 26px、条内文字 18px、Lv 20px、音效/暂停/主菜单按钮高 64px 字号 20px、提示条 18px、Boss 条宽 520px；升级卡标题 36px、选项标题 26px/说明 19px；结算与帮助卡宽至 800px、标题 42px、正文 22px、按钮高 72px，`result-card` 限高 `calc(100% - 12px)` 并可内部纵向滚动（帮助由溢出裁切改为卡内滚动，实测 10–381px 完整落在 390px 视口内）。`styles.css` 增加 `@media (max-width: 560px)` 弹窗适配：`.modal` 边距 10px、`.modal-card` 宽 96vw 高限 `100svh - 20px`、`.start-rules` 改单列、`.help-list`/统计/奖励区收缩可滚动。`action.js` 帮助补充手机横屏虚拟键与按住普攻连招说明；`game.js` 帮助、`index.html` 首页帮助与操作提示补充塔防窄屏点选种植与横版横屏触控说明；`README.md` 操作表与限制、`AGENTS.md` 移动端适配契约同步（明确仅无头 Chrome 设备模拟 + 合成触摸事件验证，真机未验收）。
+
+**影响范围：** `src/css/action.css`、`src/css/styles.css`、`src/js/action.js`、`src/js/game.js`、`src/index.html`、`README.md`、`AGENTS.md`、`tests/mobile-layout.test.js`。
+
+**验证：** 新增 G-4 文案与样式断言，`node --test tests/*.test.js` 246 项通过，全部 JS `node --check` 通过。无头 Chrome 844×390 实测：HUD 按钮 49×35、头像 37×37、升级卡 590×167 居中且弹窗打开时触控层隐藏、帮助卡 433×371 可视且内容 794/682 可滚动；390×844 塔防帮助弹窗 374×824 位于视口内可滚动（内容 1122/822）；1280×900 桌面横版舞台 `[0,90,1280,720]`、HUD 原尺寸、无 `touch-ui`、无触控层；全程无失败请求、无控制台错误与页面异常。
+
+---
+
+
 ## 2026-12-16 横版手机虚拟触控按键（G-3）
 
 **更新类型：** 移动端适配（横版触控输入）

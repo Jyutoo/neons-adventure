@@ -184,3 +184,40 @@ body.touch-ui .skill-row { display: none; }
   .hp-fill, .xp-fill, .combo, .hud-button, .tip-bar, .primary-button, .boss-fill, .upgrade-option { transition: none; }
   .upgrade-option:hover { transform: none; }
 }
+
+
+/* ---------- 手机横屏：HUD 与弹窗放大补偿舞台缩小（G-4） ---------- */
+@media (max-width: 900px) and (orientation: landscape) {
+  .hud { padding: 9px 11px; gap: 6px; }
+  .hud-left { padding: 7px 9px; gap: 8px; border-radius: 15px; }
+  .hud-avatar { width: 68px; height: 68px; }
+  .bars { width: 300px; gap: 5px; }
+  .hp-track, .shield-track { height: 26px; border-radius: 9px; }
+  .xp-track { height: 20px; }
+  .hp-track span, .xp-track span, .shield-track span { font-size: 18px; line-height: 1; }
+  .upgrade-chips { gap: 3px; }
+  .upgrade-chip { font-size: 14px; padding: 2px 8px; }
+  .hud-center { top: 11px; font-size: 21px; letter-spacing: 1px; }
+  .combo { font-size: 34px; margin-top: 2px; }
+  .hud-right { gap: 6px; }
+  .hud-button { height: 64px; min-width: 64px; padding: 0 14px; font-size: 20px; border-radius: 15px; justify-content: center; }
+  .boss-bar { width: 520px; margin-top: 8px; padding: 9px 14px; font-size: 18px; border-radius: 16px; }
+  .boss-track { height: 15px; margin-top: 5px; }
+  .tip-bar { bottom: 9px; padding: 7px 15px; font-size: 18px; white-space: nowrap; max-width: 78vw; overflow: hidden; text-overflow: ellipsis; }
+  .overlay { padding: 12px; }
+  .eyebrow { font-size: 18px; letter-spacing: 3px; }
+  .result-card { width: min(800px, 86%); max-height: calc(100% - 12px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 32px 34px; border-radius: 26px; }
+  .result-card h2 { font-size: 42px; margin: 8px 0 14px; }
+  .result-card p { font-size: 22px; line-height: 1.6; margin-bottom: 20px; }
+  .result-card p.result-reward { margin-top: -6px; }
+  .result-card p.result-reward.muted { font-size: 19px; }
+  .result-actions { gap: 14px; }
+  .primary-button { min-height: 72px; padding: 12px 26px; font-size: 23px; border-radius: 18px; }
+  .upgrade-card { width: min(1090px, 92%); padding: 28px; border-radius: 26px; }
+  .upgrade-card h2 { font-size: 36px; margin: 4px 0 20px; }
+  .upgrade-grid { gap: 14px; }
+  .upgrade-option { padding: 18px 16px; border-radius: 18px; gap: 8px; }
+  .upgrade-option b { width: 36px; height: 36px; font-size: 21px; }
+  .upgrade-option strong { font-size: 26px; }
+  .upgrade-option span { font-size: 19px; line-height: 1.55; }
+}

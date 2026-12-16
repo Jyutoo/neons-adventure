@@ -623,3 +623,31 @@ body.home-open #app > .home-footer { visibility: hidden; pointer-events: none; }
   .card-cost { font-size: 9px; margin-top: 1px; }
   .shovel-button { height: 30px; margin-top: 4px; padding: 0 7px; flex: 0 0 auto; }
 }
+
+
+/* 窄屏弹窗（G-4）：帮助/结算/重置弹窗适配手机宽度 */
+@media (max-width: 560px) {
+  .modal { padding: 10px; }
+  .modal-card { width: min(480px, 96vw); padding: 20px 16px; border-radius: 18px; max-height: calc(100svh - 20px); }
+  .modal-art { height: 108px; }
+  .hero-egg { width: 86px; height: 98px; }
+  .hero-rat { width: 96px; height: 103px; }
+  .hero-dragon { width: 98px; height: 106px; }
+  .modal-card h2 { font-size: 24px; margin: 8px 0 6px; }
+  .modal-card > p { font-size: 12px; line-height: 1.7; }
+  .start-rules { grid-template-columns: 1fr; gap: 6px; margin: 14px 0; }
+  .start-rules span { padding: 8px 10px; text-align: left; }
+  .start-rules b { display: inline; margin: 0 6px 0 0; font-size: 14px; }
+  .help-list { gap: 7px; margin: 12px 0; }
+  .help-list div { padding: 8px 10px; font-size: 11px; line-height: 1.65; }
+  .result-stats { flex-wrap: wrap; gap: 7px; margin: 14px 0; }
+  .result-stats div { flex: 1 1 74px; min-width: 0; padding: 9px 5px; border-radius: 11px; }
+  .result-stats strong { font-size: 20px; }
+  .result-reward { gap: 8px; padding: 9px 11px; border-radius: 14px; }
+  .result-reward > svg { width: 29px; height: 29px; flex-basis: 29px; }
+  .result-reward strong { font-size: 19px; }
+  .result-reward small { display: none; }
+  .result-actions { gap: 7px; margin-top: 14px; }
+  .primary-button { min-width: 0; height: 46px; font-size: 14px; padding: 0 16px; flex: 1 1 auto; }
+  .secondary-button, .danger-button, .result-actions .ghost-button { height: 42px; padding: 0 14px; font-size: 13px; }
+}
