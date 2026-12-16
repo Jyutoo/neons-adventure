@@ -34,6 +34,7 @@ const ZOMBIES = {
 };
 
 const LAUGH_DAMAGE = { brute: 650, boss: 1400 };
+const DRAGON_BURN = { dps: 4, interval: .5, seconds: 3 };
 const DEATH_DURATION = { basic: 850, cone: 850, bucket: 850, runner: 850, spitter: 850, jumper: 850, brute: 1050, boss: 1400 };
 
 const STARTING_UNITS = ProgressStore.STARTING_UNITS;
@@ -837,7 +838,7 @@ function spawnZombie(type, row = Math.floor(Math.random() * ROWS), summoned = fa
     speed: config.speed * game.scaling.speed,
     bite: Math.round(config.bite * game.scaling.bite),
     biteTimer: .4, attackTimer: .8, eating: false,
-    poisonUntil: 0, poisonTick: 0, slowUntil: 0,
+    poisonUntil: 0, poisonTick: 0, burnUntil: 0, burnTick: 0, slowUntil: 0,
     jumped: false, skillCount: 0, nextSkill: game.time + 5, enraged: false,
     knockbackGraceUntil: 0,
     dying: false, deathAt: 0, fallTilt: 0
@@ -921,6 +922,7 @@ function attackRate(plant, base) {
 
 function updatePlants(dt) {
   const plantsSnapshot = [...game.plants];
+  const damageMul = applyModeAUpgrades().babyDamageMul;
   for (const plant of plantsSnapshot) {
     const type = TYPES[plant.type];
     plant.timer = Math.max(0, plant.timer - dt);
@@ -955,7 +957,7 @@ function updatePlants(dt) {
     if (plant.type === 'dog') {
       if (plant.timer <= 0 && (targets.length || game.zombies.some(z => !z.dying && zombieOccupiesRow(z, plant.row)))) {
         if (targets.length && targets[0].x - plant.x <= type.range) {
-          damageZombie(targets[0], type.damage);
+          damageZombie(targets[0], type.damage * damageMul);
           spawnEffect('嗷呜', plant.x + 45, plant.y - 30, 'combat-text');
         } else {
           game.zombies.filter(z => !z.dying && zombieOccupiesRow(z, plant.row)).forEach(z => z.slowUntil = game.time + 4);
@@ -976,18 +978,19 @@ function updatePlants(dt) {
           id: nextId++, kind: type.projectile, row: plant.row,
           x: plant.x + 28, y: plant.y - 18 + i * 12,
           speed: type.projectile === 'fire' ? 280 : 350,
-          damage: type.damage, targetId: targets[i].id,
+          damage: type.damage * damageMul, targetId: targets[i].id,
+          splashDamage: plant.type === 'dragon' ? type.damage * .5 * damageMul : 0,
           poison: plant.type === 'snake', splash: plant.type === 'dragon'
         });
       }
       sound(plant.type === 'snake' ? 'snake' : plant.type === 'monkey' ? 'monkey' : type.projectile === 'fire' ? 'fire' : 'throw');
     } else if (plant.type === 'tiger') {
-      damageZombie(target, type.damage);
+      damageZombie(target, type.damage * damageMul);
       spawnEffect('', target.x, target.y, 'slash-effect');
       sound('tiger');
       sound('hit');
     } else if (plant.type === 'ox' || plant.type === 'goat' || plant.type === 'horse') {
-      damageZombie(target, type.damage);
+      damageZombie(target, type.damage * damageMul);
       const canKnock = plant.type !== 'ox' && !target.eating && game.time >= target.knockbackGraceUntil;
       if (canKnock) {
         target.x += plant.type === 'goat' ? 65 : 48;
@@ -1022,8 +1025,12 @@ function updateProjectiles(dt) {
         target.poisonTick = game.time + .5;
       }
       if (projectile.splash) {
+        if (!target.dying) {
+          target.burnUntil = game.time + DRAGON_BURN.seconds;
+          target.burnTick = game.time + DRAGON_BURN.interval;
+        }
         game.zombies.filter(zombie => !zombie.dying && zombie.id !== target.id && Math.abs(zombie.x - target.x) < 115 && zombieLaneRows(target).some(row => zombieOccupiesRow(zombie, row)))
-          .forEach(zombie => damageZombie(zombie, 24));
+          .forEach(zombie => damageZombie(zombie, projectile.splashDamage || 24));
       }
       sound('impact');
     } else if (projectile.x < BOARD_W + 40) {
@@ -1113,12 +1120,17 @@ function moveZombie(zombie, distance) {
 }
 
 function updateZombies(dt) {
+  const dotMul = applyModeAUpgrades().babyDotMul;
   for (const zombie of [...game.zombies]) {
     if (zombie.dying) continue;
     if (zombie.poisonUntil > game.time && game.time >= zombie.poisonTick) {
       zombie.poisonTick += .5;
-      const dotMul = applyModeAUpgrades().babyDotMul;
       damageZombie(zombie, Math.floor(4 * dotMul));
+      if (zombie.dying) continue;
+    }
+    if (zombie.burnUntil > game.time && game.time >= zombie.burnTick) {
+      zombie.burnTick += DRAGON_BURN.interval;
+      damageZombie(zombie, Math.floor(DRAGON_BURN.dps * DRAGON_BURN.interval * dotMul));
       if (zombie.dying) continue;
     }
     if (zombie.type === 'boss') updateBossSkill(zombie);
@@ -1922,6 +1934,8 @@ window.__nailongTower = {
   placeUnit,
   spawnZombie,
   updatePlants,
+  updateProjectiles,
+  updateZombies,
   spawnCustard,
   collectCustard,
   checkCharacterUnlocks,

@@ -121,3 +121,75 @@ test('Mode B cooldown upgrades shorten heavy cooldown too', () => {
   closeTo(fast.state.player.heavyReadyAt - fast.state.time, 0.9 * 0.3, 1e-9,
     '技能冷却应缩短重击与音波、冲刺一样吃到 0.3 倍');
 });
+
+
+function bootTower(upgrades = {}, extra = {}) {
+  const env = boot({
+    files: TOWER_FILES,
+    save: seedSave({ highestCleared: 10, selectedLevel: 1, upgrades, ...extra })
+  });
+  const api = env.global.__nailongTower;
+  api.game.sound = false;
+  api.startLevel(1);
+  api.spawnCustard(300, 150, false, 500);
+  api.collectCustard(api.game.custards.at(-1).id);
+  return { env, api, game: api.game };
+}
+
+function addEnemy(api, row, x, hp = 10000) {
+  api.spawnZombie('basic', row);
+  const zombie = api.game.zombies.at(-1);
+  zombie.x = x;
+  zombie.hp = hp;
+  zombie.maxHp = hp;
+  return zombie;
+}
+
+test('Mode A attack upgrades multiply plant direct damage (tiger)', () => {
+  const base = bootTower();
+  assert.equal(base.api.placeUnit('tiger', 0, 2), true);
+  const basePlant = base.game.plants.at(-1);
+  const baseZombie = addEnemy(base.api, 0, basePlant.x + 50);
+  base.api.updatePlants(0.5);
+  const baseDamage = 10000 - baseZombie.hp;
+  assert.equal(baseDamage, 75, '基准奶虎伤害');
+
+  const strong = bootTower({ ox: 7, tiger: 7, monkey: 7 });
+  assert.equal(strong.api.applyModeAUpgrades().babyDamageMul.toFixed(2), '4.15');
+  assert.equal(strong.api.placeUnit('tiger', 0, 2), true);
+  const strongPlant = strong.game.plants.at(-1);
+  const strongZombie = addEnemy(strong.api, 0, strongPlant.x + 50);
+  strong.api.updatePlants(0.5);
+  closeTo(10000 - strongZombie.hp, 75 * 4.15, 0.05, '模式A 植物直接攻击应吃攻击力倍率');
+});
+
+test('Mode A dragon fire applies burn that scales with DoT upgrades', () => {
+  const weak = bootTower();
+  assert.equal(weak.api.placeUnit('dragon', 0, 1), true);
+  const weakPlant = weak.game.plants.at(-1);
+  const weakZombie = addEnemy(weak.api, 0, weakPlant.x + 160);
+  weak.api.updatePlants(0.5);
+  assert.equal(weak.game.projectiles.length, 1, '奶龙应发射火球');
+  weak.api.updateProjectiles(0.5);
+  const weakDirect = 10000 - weakZombie.hp;
+  assert.equal(weakDirect, 48, '基准火球直伤');
+  assert.ok(weakZombie.burnUntil > weak.game.time, '火球命中应附加灼烧');
+  weak.game.time += 0.5;
+  weak.api.updateZombies(0.01);
+  assert.equal(10000 - weakZombie.hp - weakDirect, 2, '基础灼烧每 0.5 秒 2 点');
+
+  const strong = bootTower({ snake: 7, dragon: 7 });
+  assert.equal(strong.api.applyModeAUpgrades().babyDotMul.toFixed(2), '3.80');
+  assert.equal(strong.api.placeUnit('dragon', 0, 1), true);
+  const strongPlant = strong.game.plants.at(-1);
+  const strongZombie = addEnemy(strong.api, 0, strongPlant.x + 160);
+  strong.api.updatePlants(0.5);
+  strong.api.updateProjectiles(0.5);
+  const strongDirect = 10000 - strongZombie.hp;
+  assert.equal(strongDirect, 48, '毒伤升级不应改动火球直伤');
+  assert.ok(strongZombie.burnUntil > strong.game.time, '奶龙仍需附加灼烧');
+  strong.game.time += 0.5;
+  strong.api.updateZombies(0.01);
+  closeTo(10000 - strongZombie.hp - strongDirect, 7, 0.01,
+    '奶龙灼烧应吃 +持续伤害 倍率（floor(2 * 3.8) = 7）');
+});
