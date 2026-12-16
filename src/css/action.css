@@ -68,6 +68,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #527b37; outline-offs
 .dirt-burst { position: absolute; width: 120px; height: 36px; border-radius: 50%; background: radial-gradient(ellipse, rgba(180,140,90,.55), transparent 70%); transform: translate(-50%, -50%); animation: dustFade .5s ease-out forwards; }
 .sound-wave { position: absolute; height: 92px; border-radius: 50%; background: radial-gradient(ellipse at left, rgba(197, 255, 238, .92), rgba(92, 198, 178, .45) 55%, transparent 78%); box-shadow: 0 0 16px rgba(110, 220, 200, .35); transform: translate(-50%, -50%); animation: soundFade .35s ease-out forwards; }
 .enemy.resonating img { filter: drop-shadow(0 0 12px rgba(96, 210, 190, .85)) brightness(1.06); }
+.enemy.healed img { filter: drop-shadow(0 0 10px rgba(142, 227, 107, .95)) brightness(1.07); }
+.enemy.basic::before { content: ""; position: absolute; left: 50%; top: 52%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(143, 225, 118, .5); background: radial-gradient(ellipse, rgba(126, 216, 106, .12), transparent 68%); pointer-events: none; }
 .player.slowed img { filter: drop-shadow(0 0 10px rgba(120, 168, 226, .9)) saturate(.7) brightness(1.04); }
 .combat-text.slow { color: #cfe3ff; text-shadow: 0 2px 4px #23456e; }
 .combat-text.sonic { color: #c7fff2; text-shadow: 0 2px 4px #0e5a50; }

@@ -585,6 +585,8 @@
       dying: 0,
       resonanceUntil: 0,
       resonanceTick: 0,
+      healTimer: 0.5,
+      healedUntil: 0,
       el: null
     };
     state.enemies.push(enemy);
@@ -802,6 +804,27 @@
       }
       return true;
     });
+  }
+
+  function updateEnemySupport(dt) {
+    const living = state.enemies.filter(enemy => !enemy.dying && enemy.hp > 0);
+    for (const enemy of living) {
+      if (enemy.type !== 'basic') continue;
+      enemy.healTimer -= dt;
+      if (enemy.healTimer > 0) continue;
+      const heal = DATA.enemies.basic.heal;
+      while (enemy.healTimer <= 0) {
+        enemy.healTimer += heal.interval;
+        living.forEach(ally => {
+          if (ally === enemy || ally.hp >= ally.maxHp) return;
+          if (Math.hypot(ally.x - enemy.x, ally.y - enemy.y) > heal.radius) return;
+          const amount = Math.min(ally.maxHp - ally.hp, heal.amount);
+          ally.hp += amount;
+          ally.healedUntil = state.time + 0.6;
+          spawnEffect(`+${amount}`, ally.x, ally.y - 150, 'combat-text heal');
+        });
+      }
+    }
   }
 
   function updateEnemy(enemy, dt) {
@@ -1037,6 +1060,7 @@
       enemy.el.classList.toggle('windup', enemy.state === 'windup' && windupRemaining < 0.3);
       enemy.el.classList.toggle('hurt', enemy.hurt > 0);
       enemy.el.classList.toggle('resonating', enemy.resonanceUntil > state.time);
+      enemy.el.classList.toggle('healed', enemy.healedUntil > state.time);
       enemy.el.classList.toggle('dying', enemy.dying > 0);
       enemy.el.style.opacity = enemy.dying > 0 ? String(Math.max(0, enemy.dying / 0.4)) : '1';
       enemy.el.querySelector('.enemy-hp > div').style.width = `${Math.max(0, enemy.hp / enemy.maxHp) * 100}%`;
@@ -1225,6 +1249,7 @@
     updatePlayerAction(dt);
     if (state.mode === 'level') updateLevelFlow();
     else updateEndless(dt);
+    updateEnemySupport(dt);
     for (const enemy of [...state.enemies]) {
       if (enemy.type === 'boss') updateBoss(enemy, dt);
       else updateEnemy(enemy, dt);

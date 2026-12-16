@@ -23,7 +23,7 @@ const TYPES = {
 };
 
 const ZOMBIES = {
-  basic: { name: '奶豆', image: 'assets/enemies/naidou.png', hp: 190, speed: 11, bite: 24 },
+  basic: { name: '奶豆', image: 'assets/enemies/naidou.png', hp: 190, speed: 11, bite: 24, heal: { radius: 220, amount: 10, interval: 1 } },
   cone: { name: '肥嘟嘟', image: 'assets/enemies/feidudu.png', hp: 325, speed: 11, bite: 27 },
   bucket: { name: '牛来', image: 'assets/enemies/niulai.png', hp: 525, speed: 9, bite: 31 },
   runner: { name: '豆脚', image: 'assets/enemies/doujiao.png', hp: 155, speed: 16, bite: 22, deathHaste: { mul: 1.6, seconds: 4 } },
@@ -842,6 +842,7 @@ function spawnZombie(type, row = Math.floor(Math.random() * ROWS), summoned = fa
     biteTimer: .4, attackTimer: .8, eating: false,
     poisonUntil: 0, poisonTick: 0, burnUntil: 0, burnTick: 0, slowUntil: 0,
     jumped: false, skillCount: 0, nextSkill: game.time + 5, enraged: false,
+    healTimer: 0.5, healedUntil: 0,
     hasteUntil: 0, hasteMul: 1,
     knockbackGraceUntil: 0,
     dying: false, deathAt: 0, fallTilt: 0
@@ -1138,8 +1139,34 @@ function moveZombie(zombie, distance) {
   zombie.x = blocker ? blocker.x + 23 : nextX;
 }
 
+function nearbyZombies(source, radius) {
+  return game.zombies.filter(other => other !== source && !other.dying && other.hp > 0
+    && Math.hypot(other.x - source.x, other.y - source.y) <= radius);
+}
+
+function updateZombieSupport(dt) {
+  const living = game.zombies.filter(zombie => !zombie.dying && zombie.hp > 0);
+  for (const zombie of living) {
+    if (zombie.type !== 'basic') continue;
+    zombie.healTimer -= dt;
+    if (zombie.healTimer > 0) continue;
+    const heal = ZOMBIES.basic.heal;
+    while (zombie.healTimer <= 0) {
+      zombie.healTimer += heal.interval;
+      nearbyZombies(zombie, heal.radius).forEach(ally => {
+        if (ally.hp >= ally.maxHp) return;
+        const amount = Math.min(ally.maxHp - ally.hp, heal.amount);
+        ally.hp += amount;
+        ally.healedUntil = game.time + .5;
+        spawnEffect(`+${amount}`, ally.x, ally.y - 45, 'combat-text heal');
+      });
+    }
+  }
+}
+
 function updateZombies(dt) {
   const dotMul = applyModeAUpgrades().babyDotMul;
+  updateZombieSupport(dt);
   for (const zombie of [...game.zombies]) {
     if (zombie.dying) continue;
     if (zombie.poisonUntil > game.time && game.time >= zombie.poisonTick) {
@@ -1597,6 +1624,7 @@ function render() {
     element.classList.toggle('eating', zombie.eating);
     element.classList.toggle('poisoned', zombie.poisonUntil > game.time);
     element.classList.toggle('hasted', zombie.hasteUntil > game.time);
+    element.classList.toggle('healed', zombie.healedUntil > game.time);
     element.classList.toggle('enraged', zombie.enraged);
     element.classList.toggle('dying', zombie.dying);
     element.style.setProperty('--death-duration', `${DEATH_DURATION[zombie.type] || 850}ms`);

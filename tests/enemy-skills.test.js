@@ -120,3 +120,66 @@ test('Mode B sound wave defeating a runner is ranged, not melee', () => {
   assert.ok(runner.hp <= 0, '音波应击杀面前的豆脚');
   assert.equal(state.player.slowUntil || 0, 0, '音波击杀不应触发近战亡语减速');
 });
+
+test('Mode A naidou heals damaged nearby allies once per second without overheal', () => {
+  const { api, game } = bootTower();
+  const healer = addZombie(api, 'basic', 0, 500);
+  const ally = addZombie(api, 'cone', 0, 620);
+  const far = addZombie(api, 'cone', 0, 980);
+  ally.hp = ally.maxHp - 35;
+  far.hp = far.maxHp - 35;
+  const allyStart = ally.hp;
+
+  api.updateZombies(0.4);
+  assert.equal(ally.hp, allyStart, '首次治疗前不应提前回血');
+  api.updateZombies(0.2);
+  assert.equal(ally.hp, allyStart + 10, '到点应为附近友军回复 10 点');
+  assert.ok(ally.healedUntil > game.time, '被治疗者应有可见状态');
+  assert.equal(far.hp, far.maxHp - 35, '治疗光环范围外的敌人不受影响');
+  assert.equal(healer.hp, healer.maxHp, '奶豆自身不因光环回血');
+
+  api.updateZombies(1);
+  assert.equal(ally.hp, allyStart + 20);
+  api.updateZombies(3);
+  assert.equal(ally.hp, ally.maxHp, '治疗不能超过生命上限');
+
+  ally.hp = ally.maxHp - 5;
+  healer.hp = 0;
+  healer.dying = 0.4;
+  api.updateZombies(1.1);
+  assert.equal(ally.hp, ally.maxHp - 5, '已倒地的奶豆不能继续治疗');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/styles.css'), 'utf8');
+  assert.match(css, /\.zombie\.healed > img/, '需有被治疗光效样式');
+  assert.match(css, /\.zombie\.basic::before/, '需有奶豆治疗光环范围提示');
+});
+
+test('Mode B naidou heals nearby damaged enemies but not itself or dead allies', () => {
+  const { api, state } = bootAction();
+  const healer = api.spawnEnemy('basic', 900);
+  const ally = api.spawnEnemy('cone', 1020);
+  ally.hp = ally.maxHp - 25;
+  const start = ally.hp;
+
+  api.update(0.4);
+  assert.equal(ally.hp, start, '首次治疗前不应回血');
+  api.update(0.2);
+  assert.equal(ally.hp, start + 10, '到点回复 10 点');
+  assert.ok(ally.healedUntil > state.time);
+  assert.equal(healer.hp, healer.maxHp);
+  assert.equal(healer.buffed || false, false, '不该凭空获得攻击增益');
+
+  api.update(1);
+  assert.equal(ally.hp, start + 20);
+  api.update(4);
+  assert.equal(ally.hp, ally.maxHp, '治疗不能溢出上限');
+
+  ally.hp = ally.maxHp - 5;
+  healer.hp = 0;
+  healer.dying = 0.4;
+  api.update(1.1);
+  assert.equal(ally.hp, ally.maxHp - 5, '已倒地的奶豆不能继续治疗');
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/action.css'), 'utf8');
+  assert.match(css, /\.enemy\.healed img/);
+  assert.match(css, /\.enemy\.basic::before/);
+});
