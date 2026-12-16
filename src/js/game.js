@@ -25,7 +25,7 @@ const TYPES = {
 const ZOMBIES = {
   basic: { name: '奶豆', image: 'assets/enemies/naidou.png', hp: 190, speed: 11, bite: 24, heal: { radius: 220, amount: 10, interval: 1 } },
   cone: { name: '肥嘟嘟', image: 'assets/enemies/feidudu.png', hp: 325, speed: 11, bite: 27, aura: { radius: 220, attackMul: 1.25 } },
-  bucket: { name: '牛来', image: 'assets/enemies/niulai.png', hp: 525, speed: 9, bite: 31 },
+  bucket: { name: '牛来', image: 'assets/enemies/niulai.png', hp: 525, speed: 9, bite: 31, shieldAura: { radius: 220, amount: 60, interval: 4 } },
   runner: { name: '豆脚', image: 'assets/enemies/doujiao.png', hp: 155, speed: 16, bite: 22, deathHaste: { mul: 1.6, seconds: 4 } },
   brute: { name: '唐包', image: 'assets/enemies/tangbao.png', hp: 1100, speed: 5.5, bite: 60 },
   spitter: { name: '噜噜', image: 'assets/enemies/lulu.png', hp: 260, speed: 8, bite: 24, range: 340, rate: 2.8, damage: 35 },
@@ -843,6 +843,7 @@ function spawnZombie(type, row = Math.floor(Math.random() * ROWS), summoned = fa
     poisonUntil: 0, poisonTick: 0, burnUntil: 0, burnTick: 0, slowUntil: 0,
     jumped: false, skillCount: 0, nextSkill: game.time + 5, enraged: false,
     healTimer: 0.5, healedUntil: 0,
+    shield: 0, maxShield: 0, shieldTimer: 1.5, shieldFlashUntil: 0,
     hasteUntil: 0, hasteMul: 1,
     knockbackGraceUntil: 0,
     dying: false, deathAt: 0, fallTilt: 0
@@ -1172,6 +1173,24 @@ function updateZombieSupport(dt) {
       });
     }
   }
+  for (const zombie of living) {
+    if (zombie.type !== 'bucket') continue;
+    zombie.shieldTimer -= dt;
+    if (zombie.shieldTimer > 0) continue;
+    const aura = ZOMBIES.bucket.shieldAura;
+    while (zombie.shieldTimer <= 0) {
+      zombie.shieldTimer += aura.interval;
+      nearbyZombies(zombie, aura.radius).forEach(ally => {
+        ally.maxShield = Math.max(ally.maxShield || 0, aura.amount);
+        const current = ally.shield || 0;
+        if (current >= aura.amount) return;
+        const gained = aura.amount - current;
+        ally.shield = aura.amount;
+        ally.shieldFlashUntil = game.time + .6;
+        spawnEffect(`+${gained}盾`, ally.x, ally.y - 45, 'combat-text shield');
+      });
+    }
+  }
 }
 
 function updateZombies(dt) {
@@ -1250,7 +1269,20 @@ function triggerDeathSkill(zombie) {
 
 function damageZombie(zombie, amount) {
   if (!game.zombies.includes(zombie) || zombie.dying) return;
-  zombie.hp -= amount;
+  let remaining = amount;
+  if (zombie.shield > 0) {
+    const absorbed = Math.min(zombie.shield, remaining);
+    zombie.shield -= absorbed;
+    remaining -= absorbed;
+    animateEntity('zombies', zombie.id, 'hit', 130);
+    spawnEffect(`-${Math.round(absorbed)}盾`, zombie.x, zombie.y - 45, 'combat-text shield');
+    if (zombie.shield <= 0) {
+      zombie.shield = 0;
+      spawnEffect('破盾！', zombie.x, zombie.y - 65, 'combat-text shield');
+    }
+    if (remaining <= 0) return;
+  }
+  zombie.hp -= remaining;
   animateEntity('zombies', zombie.id, 'hit', 130);
   if (zombie.hp <= 0) {
     zombie.hp = 0;
@@ -1625,7 +1657,7 @@ function render() {
   syncCollection('zombies', game.zombies, zombie => {
     const element = document.createElement('div');
     element.className = `entity zombie ${zombie.type}`;
-    element.innerHTML = `<img src="${ZOMBIES[zombie.type].image}" alt="${ZOMBIES[zombie.type].name}"><div class="health-track"><div class="health-fill"></div></div>`;
+    element.innerHTML = `<img src="${ZOMBIES[zombie.type].image}" alt="${ZOMBIES[zombie.type].name}"><div class="zombie-shield"><div></div></div><div class="health-track"><div class="health-fill"></div></div>`;
     setEntityPosition(element, zombie);
     return element;
   }, (element, zombie) => {
@@ -1636,6 +1668,14 @@ function render() {
     element.classList.toggle('hasted', zombie.hasteUntil > game.time);
     element.classList.toggle('healed', zombie.healedUntil > game.time);
     element.classList.toggle('buffed', !zombie.dying && zombie.hp > 0 && isZombieBuffed(zombie));
+    element.classList.toggle('shielded', zombie.shield > 0 && !zombie.dying);
+    const shieldBar = element.querySelector('.zombie-shield');
+    if (shieldBar) {
+      const hasShield = zombie.shield > 0 && !zombie.dying;
+      shieldBar.style.display = hasShield ? 'block' : 'none';
+      const fill = shieldBar.querySelector('div');
+      if (fill) fill.style.width = `${Math.min(100, zombie.shield / Math.max(1, zombie.maxShield) * 100)}%`;
+    }
     element.classList.toggle('enraged', zombie.enraged);
     element.classList.toggle('dying', zombie.dying);
     element.style.setProperty('--death-duration', `${DEATH_DURATION[zombie.type] || 850}ms`);

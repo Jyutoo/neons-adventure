@@ -63,6 +63,11 @@ button:focus-visible, a:focus-visible { outline: 3px solid #527b37; outline-offs
 .enemy.dying { pointer-events: none; }
 .enemy-hp { position: absolute; left: 50%; top: -12px; width: 70%; height: 6px; transform: translateX(-50%); border-radius: 999px; background: rgba(40, 60, 35, .35); overflow: hidden; }
 .enemy-hp > div { height: 100%; width: 100%; background: linear-gradient(90deg, #f0a24e, #d9553f); }
+.enemy-shield { position: absolute; left: 50%; top: -20px; width: 70%; height: 6px; transform: translateX(-50%); border-radius: 999px; background: rgba(26, 52, 74, .4); overflow: hidden; }
+.enemy-shield > div { height: 100%; width: 100%; background: linear-gradient(90deg, #7fc8ff, #dff4ff); transition: width .15s linear; }
+.enemy.shielded img { filter: drop-shadow(0 0 11px rgba(116, 196, 255, .95)) brightness(1.06); }
+.enemy.bucket::before { content: ""; position: absolute; left: 50%; top: 52%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(124, 196, 255, .55); background: radial-gradient(ellipse, rgba(116, 190, 255, .12), transparent 68%); pointer-events: none; }
+.combat-text.shield { color: #c8e9ff; text-shadow: 0 2px 4px #1f4a73; }
 .enemy.hurt img { filter: brightness(1.7) saturate(.6); }
 .damage-number { position: absolute; font-weight: 900; font-size: 20px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.35); animation: floatUp .7s ease-out forwards; }
 .dirt-burst { position: absolute; width: 120px; height: 36px; border-radius: 50%; background: radial-gradient(ellipse, rgba(180,140,90,.55), transparent 70%); transform: translate(-50%, -50%); animation: dustFade .5s ease-out forwards; }

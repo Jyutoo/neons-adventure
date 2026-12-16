@@ -294,6 +294,19 @@
 
   function damageEnemy(enemy, amount, knockback, direction, isDot = false, source = 'melee') {
     if (enemy.hp <= 0) return;
+    let remaining = amount;
+    if (enemy.shield > 0) {
+      const absorbed = Math.min(enemy.shield, remaining);
+      enemy.shield -= absorbed;
+      remaining -= absorbed;
+      spawnEffect(`-${Math.ceil(absorbed)}盾`, enemy.x, enemy.y - 130, 'combat-text shield');
+      if (enemy.shield <= 0) {
+        enemy.shield = 0;
+        spawnEffect('破盾！', enemy.x, enemy.y - 160, 'combat-text shield');
+      }
+      if (remaining <= 0) return;
+    }
+    amount = remaining;
     enemy.hp -= amount;
     if (!isDot) {
       enemy.hurt = 0.2;
@@ -587,6 +600,10 @@
       resonanceTick: 0,
       healTimer: 0.5,
       healedUntil: 0,
+      shield: 0,
+      maxShield: 0,
+      shieldTimer: 1.5,
+      shieldFlashUntil: 0,
       el: null
     };
     state.enemies.push(enemy);
@@ -837,6 +854,26 @@
         });
       }
     }
+    for (const enemy of living) {
+      if (enemy.type !== 'bucket') continue;
+      enemy.shieldTimer -= dt;
+      if (enemy.shieldTimer > 0) continue;
+      const aura = DATA.enemies.bucket.shieldAura;
+      while (enemy.shieldTimer <= 0) {
+        enemy.shieldTimer += aura.interval;
+        living.forEach(ally => {
+          if (ally === enemy || ally.hp <= 0 || ally.dying) return;
+          if (Math.hypot(ally.x - enemy.x, ally.y - enemy.y) > aura.radius) return;
+          ally.maxShield = Math.max(ally.maxShield || 0, aura.amount);
+          const current = ally.shield || 0;
+          if (current >= aura.amount) return;
+          const gained = aura.amount - current;
+          ally.shield = aura.amount;
+          ally.shieldFlashUntil = state.time + 0.6;
+          spawnEffect(`+${gained}盾`, ally.x, ally.y - 150, 'combat-text shield');
+        });
+      }
+    }
   }
 
   function updateEnemy(enemy, dt) {
@@ -1061,7 +1098,7 @@
         el.className = `enemy ${enemy.type}`;
         el.style.width = `${72 * enemy.cfg.scale}px`;
         el.style.height = `${124 * enemy.cfg.scale}px`;
-        el.innerHTML = `<img src="${enemy.cfg.image}" alt="${enemy.cfg.name}"><div class="enemy-hp"><div></div></div>`;
+        el.innerHTML = `<img src="${enemy.cfg.image}" alt="${enemy.cfg.name}"><div class="enemy-shield"><div></div></div><div class="enemy-hp"><div></div></div>`;
         enemy.el = el;
         enemyLayer.appendChild(el);
       }
@@ -1077,6 +1114,14 @@
       enemy.el.classList.toggle('dying', enemy.dying > 0);
       enemy.el.style.opacity = enemy.dying > 0 ? String(Math.max(0, enemy.dying / 0.4)) : '1';
       enemy.el.querySelector('.enemy-hp > div').style.width = `${Math.max(0, enemy.hp / enemy.maxHp) * 100}%`;
+      const hasShield = enemy.shield > 0 && enemy.hp > 0;
+      enemy.el.classList.toggle('shielded', hasShield);
+      const enemyShieldBar = enemy.el.querySelector('.enemy-shield');
+      if (enemyShieldBar) {
+        enemyShieldBar.style.display = hasShield ? 'block' : 'none';
+        const shieldFill = enemyShieldBar.querySelector('div');
+        if (shieldFill) shieldFill.style.width = `${Math.min(100, enemy.shield / Math.max(1, enemy.maxShield) * 100)}%`;
+      }
       if (enemy.type === 'boss') {
         enemy.el.classList.toggle('phase2', enemy.phase2);
         enemy.el.classList.toggle('charging', enemy.state === 'charge');

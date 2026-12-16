@@ -256,3 +256,69 @@ test('Mode B feidudu aura boosts nearby enemy melee and expires when feidudu fal
   assert.match(css, /\.enemy\.buffed img/);
   assert.match(css, /\.enemy\.cone::before/);
 });
+
+test('Mode A niulai grants a capped shield on an interval that absorbs damage first', () => {
+  const { api, game } = bootTower();
+  const bucket = addZombie(api, 'bucket', 0, 520);
+  const ally = addZombie(api, 'basic', 0, 640);
+  ally.hp = ally.maxHp;
+
+  api.updateZombies(1.0);
+  assert.equal(ally.shield || 0, 0, '首次护盾前不应生效');
+  api.updateZombies(0.6);
+  assert.equal(ally.shield, 60, '到点获得 60 护盾');
+  assert.equal(ally.maxShield, 60);
+  assert.ok(ally.shieldFlashUntil > game.time);
+
+  api.updateZombies(4);
+  assert.equal(ally.shield, 60, '重复施放不能叠加超过上限');
+  assert.equal(bucket.shield || 0, 0, '牛来不给自己套盾');
+
+  const hpBefore = ally.hp;
+  api.damageZombie(ally, 45);
+  assert.equal(ally.shield, 15, '护盾先吸收 45 点');
+  assert.equal(ally.hp, hpBefore, '破盾前生命不变');
+  api.damageZombie(ally, 30);
+  assert.equal(ally.shield, 0, '护盾应被击破');
+  assert.equal(ally.hp, hpBefore - 15, '溢出 15 点才扣生命');
+
+  api.updateZombies(4);
+  assert.equal(ally.shield, 60, '破盾后的下一次脉冲重新补满');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/styles.css'), 'utf8');
+  assert.match(css, /\.zombie\.shielded > img/);
+  assert.match(css, /\.zombie\.bucket::before/);
+  assert.match(css, /\.zombie-shield/);
+});
+
+test('Mode B niulai shields nearby enemies, does not stack, and shields absorb player damage', () => {
+  const { api, state } = bootAction();
+  const bucket = api.spawnEnemy('bucket', 900);
+  const ally = api.spawnEnemy('basic', 1020);
+  const hpStart = ally.hp;
+
+  api.update(1.0);
+  assert.equal(ally.shield || 0, 0, '首次护盾前不应生效');
+  api.update(0.6);
+  assert.equal(ally.shield, 60, '到点获得 60 护盾');
+  assert.equal(ally.maxShield, 60);
+  assert.equal(bucket.shield || 0, 0);
+
+  api.update(4);
+  assert.equal(ally.shield, 60, '重复施放不能叠加');
+
+  api.damageEnemy(ally, 45, 0, 1);
+  assert.equal(ally.shield, 15);
+  assert.equal(ally.hp, hpStart, '护盾吸收期间生命不变');
+  api.damageEnemy(ally, 40, 0, 1);
+  assert.equal(ally.shield, 0);
+  assert.equal(ally.hp, hpStart - 25, '溢出 25 点才扣生命');
+
+  api.damageEnemy(ally, 50, 0, 1);
+  assert.equal(ally.hp, hpStart - 75, '无护盾时直接扣生命');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/action.css'), 'utf8');
+  assert.match(css, /\.enemy\.shielded img/);
+  assert.match(css, /\.enemy\.bucket::before/);
+  assert.match(css, /\.enemy-shield/);
+});

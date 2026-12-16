@@ -215,6 +215,11 @@ body.is-card-dragging .cell.drop-invalid { cursor: not-allowed; }
 .combat-text.damage { color: #fff; font-size: 13px; }
 .combat-text.haste { color: #ffe88b; font-size: 14px; text-shadow: 0 2px 3px #7a4b12; }
 .combat-text.heal { color: #c8ffab; font-size: 14px; text-shadow: 0 2px 3px #2f6a25; }
+.combat-text.shield { color: #c8e9ff; font-size: 13px; text-shadow: 0 2px 3px #1f4a73; }
+.zombie.shielded > img { filter: drop-shadow(0 0 8px rgba(116, 196, 255, .95)) brightness(1.07); }
+.zombie.bucket::before { content: ""; position: absolute; left: 50%; top: 54%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(124, 196, 255, .55); background: radial-gradient(ellipse, rgba(116, 190, 255, .12), transparent 68%); pointer-events: none; }
+.zombie-shield { position: absolute; left: 17%; right: 17%; bottom: -9px; height: 4px; border-radius: 999px; overflow: hidden; background: rgba(26, 52, 74, .4); z-index: 2; }
+.zombie-shield > div { height: 100%; width: 100%; background: linear-gradient(90deg, #8ed3ff, #dff4ff); transition: width .15s linear; }
 .slash-effect { position: absolute; width: 8%; height: 15%; transform: translate(-50%,-50%); border: 5px solid #fff2a2; border-left-color: transparent; border-bottom-color: transparent; border-radius: 50%; animation: slashOut .35s ease-out forwards; }
 .charge-effect { position: absolute; height: 12%; transform: translateY(-50%); background: linear-gradient(90deg, transparent, rgba(255,244,155,.7), transparent); clip-path: polygon(0 40%, 100% 0, 90% 50%, 100% 100%, 0 60%); animation: chargeOut .4s ease-out forwards; }
 .dirt-burst { position: absolute; width: 8%; height: 12%; transform: translate(-50%,-50%); border-radius: 50%; background: radial-gradient(ellipse, rgba(109,89,42,.35), transparent 65%); animation: dirtOut .5s ease-out forwards; }
