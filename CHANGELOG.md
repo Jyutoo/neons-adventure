@@ -8,7 +8,7 @@
 
 **影响范围：** `src/game.html`、`src/js/game.js`、`src/js/action.js`、`src/index.html`、`src/css/styles.css`、`README.md`、`AGENTS.md`、`tests/enemy-skills.test.js`。
 
-**验证：** 先新增两条文案测试（塔防/首页帮助与图例关键字、横版帮助关键字且无旧「三段清怪」），再实现；全量 `node --test tests/*.test.js` 239 项通过。
+**验证：** 先新增两条文案测试（塔防/首页帮助与图例关键字、横版帮助关键字且无旧「三段清怪」），再实现；全量 `node --test tests/*.test.js` 通过。
 
 ---
 
@@ -20,7 +20,7 @@
 
 **影响范围：** `src/js/game.js`、`src/js/action.js`、`src/js/action-data.js`、`src/css/action.css`、`tests/enemy-skills.test.js`、`CHANGELOG.md`。
 
-**验证：** 先新增两模式失败用例（登场播报含降维打击、模式A 双发分别锁定两植株 / 连续远程回合 / 第三回合召唤、模式B 射击动作/12 伤害/周期续射/起跳躲避不扣血、样式存在），再实现；全量 `node --test tests/*.test.js` 237 项通过，语法检查通过。
+**验证：** 先新增两模式失败用例（登场播报含降维打击、模式A 双发分别锁定两植株 / 连续远程回合 / 第三回合召唤、模式B 射击动作/12 伤害/周期续射/起跳躲避不扣血、样式存在），再实现；全量 `node --test tests/*.test.js` 通过，语法检查通过。
 
 ---
 
@@ -32,7 +32,7 @@
 
 **影响范围：** `src/js/game.js`、`src/js/action.js`、`src/js/action-data.js`、`src/js/action-logic.js`、`src/css/styles.css`、`src/css/action.css`、`tests/enemy-skills.test.js`、`tests/enemy-art.test.js`。
 
-**验证：** 先新增两模式失败用例（每跳 5/4 扣血、范围外不受伤、0.5 秒间隔、唐包倒下停止、无视无敌帧、先扣护盾、第 6 关起编入、样式存在），再实现；全量 `node --test tests/*.test.js` 235 项通过，语法检查通过。
+**验证：** 先新增两模式失败用例（每跳 5/4 扣血、范围外不受伤、0.5 秒间隔、唐包倒下停止、无视无敌帧、先扣护盾、第 6 关起编入、样式存在），再实现；全量 `node --test tests/*.test.js` 通过，语法检查通过。
 
 ---
 
@@ -44,7 +44,7 @@
 
 **影响范围：** `src/js/game.js`、`src/js/action.js`、`src/js/action-data.js`、`src/css/styles.css`、`src/css/action.css`、`tests/enemy-skills.test.js`。
 
-**验证：** 先新增两模式失败用例（一阶段弹体 22/12 伤害与命中扣血、半血转阶段、速度 1.55 倍、二阶段不再发弹、近战 26/18 与间隔 0.75、样式存在），再实现；全量 `node --test tests/*.test.js` 233 项通过，语法检查通过。
+**验证：** 先新增两模式失败用例（一阶段弹体 22/12 伤害与命中扣血、半血转阶段、速度 1.55 倍、二阶段不再发弹、近战 26/18 与间隔 0.75、样式存在），再实现；全量 `node --test tests/*.test.js` 通过，语法检查通过。
 
 ---
 
@@ -56,7 +56,7 @@
 
 **影响范围：** `src/js/game.js`、`src/js/action.js`、`src/js/action-data.js`、`src/js/action-logic.js`、`src/css/styles.css`、`src/css/action.css`、`tests/enemy-skills.test.js`、`tests/enemy-art.test.js`。
 
-**验证：** 先新增两模式失败用例（模式A 橘子弹体 35 伤害与样式、模式B 第 3 关起编入/起手发射/弹体伤害 10 命中扣血 90、样式存在），再实现；全量 `node --test tests/*.test.js` 231 项通过，语法检查通过。
+**验证：** 先新增两模式失败用例（模式A 橘子弹体 35 伤害与样式、模式B 第 3 关起编入/起手发射/弹体伤害 10 命中扣血 90、样式存在），再实现；全量 `node --test tests/*.test.js` 通过，语法检查通过。
 
 ---
 
@@ -68,7 +68,7 @@
 
 **影响范围：** `src/js/game.js`、`src/js/action.js`、`src/js/action-data.js`、`src/css/styles.css`、`src/css/action.css`、`tests/enemy-skills.test.js`。
 
-**验证：** 先新增两模式失败用例（到点 60 护盾、重复仍为 60、牛来自身无盾、45/40 吸收与溢出扣血、破盾后下次补满、样式存在），再实现；全量 `node --test tests/*.test.js` 229 项通过，语法检查通过。
+**验证：** 先新增两模式失败用例（到点 60 护盾、重复仍为 60、牛来自身无盾、45/40 吸收与溢出扣血、破盾后下次补满、样式存在），再实现；全量 `node --test tests/*.test.js` 通过，语法检查通过。
 
 ---
 
@@ -80,7 +80,7 @@
 
 **影响范围：** `src/js/game.js`、`src/js/action.js`、`src/js/action-data.js`、`src/css/styles.css`、`src/css/action.css`、`tests/enemy-skills.test.js`。
 
-**验证：** 先新增两模式失败用例（无光环 24/8 伤害、有光环 30/10、击倒肥嘟嘟后恢复 24/8；光效与光环样式存在），再实现；全量 `node --test tests/*.test.js` 227 项通过，语法检查通过。
+**验证：** 先新增两模式失败用例（无光环 24/8 伤害、有光环 30/10、击倒肥嘟嘟后恢复 24/8；光效与光环样式存在），再实现；全量 `node --test tests/*.test.js` 通过，语法检查通过。
 
 ---
 
@@ -92,7 +92,7 @@
 
 **影响范围：** `src/js/game.js`、`src/js/action.js`、`src/js/action-data.js`、`src/css/styles.css`、`src/css/action.css`、`tests/enemy-skills.test.js`。
 
-**验证：** 先新增两模式失败用例（到点 +10、范围外不受影响、自身不回血、上限截断、奶豆倒地后停止治疗、样式存在），再实现；全量 `node --test tests/*.test.js` 225 项通过。
+**验证：** 先新增两模式失败用例（到点 +10、范围外不受影响、自身不回血、上限截断、奶豆倒地后停止治疗、样式存在），再实现；全量 `node --test tests/*.test.js` 通过。
 
 ---
 
@@ -104,7 +104,7 @@
 
 **影响范围：** `src/js/game.js`、`src/js/action.js`、`src/css/styles.css`、`src/css/action.css`、`tests/enemy-skills.test.js`。
 
-**验证：** 先新增失败用例（塔防同行加速/他行不变/窗口到期恢复；模式B 近战、远程、DoT、音波击杀分支），再实现；全量 `node --test tests/*.test.js` 223 项通过，JS 语法检查通过。
+**验证：** 先新增失败用例（塔防同行加速/他行不变/窗口到期恢复；模式B 近战、远程、DoT、音波击杀分支），再实现；全量 `node --test tests/*.test.js` 通过，JS 语法检查通过。
 
 ---
 
