@@ -525,6 +525,94 @@ test('真实 action.js：跑步相位按实际位移推进，减速/加速同步
   api.releaseTouch(10);
 });
 
+test('真实 action.js：二段跳在起跳同帧于脚下生成气流特效，普通跳/未解锁/次数用尽/减动效不触发', () => {
+  const { env, api } = bootAction();
+  const p = api.state.player;
+  const effects = env.document.getElementById('effectLayer');
+  const jets = () => effects.children.filter(el => String(el.className).split(' ').includes('jump-jet'));
+
+  // 一段跳：不触发气流
+  api.pressTouch('Jump', 1);
+  api.update(0.016);
+  api.releaseTouch(1);
+  assert.equal(p.jumps, 1);
+  assert.equal(jets().length, 0, '一段跳不应生成二段跳气流');
+
+  // 未解锁二段跳：空中再按跳不能起跳，也不生成气流
+  api.pressTouch('Jump', 2);
+  api.update(0.016);
+  api.releaseTouch(2);
+  assert.equal(p.jumps, 1, '未解锁二段跳时空中不能再次起跳');
+  assert.equal(jets().length, 0, '未解锁二段跳不应生成气流');
+
+  // 落地并解锁二段跳
+  p.y = DATA.arena.groundY;
+  p.vy = 0;
+  p.onGround = true;
+  p.jumps = 0;
+  p.jumpBuffer = 0;
+  api.update(0.016);
+  api.state.stats.doubleJump = true;
+  api.pressTouch('Jump', 3);
+  api.update(0.016);
+  api.releaseTouch(3);
+  assert.equal(p.jumps, 1);
+  assert.equal(jets().length, 0, '解锁后的一段跳仍不应误播二段跳气流');
+
+  // 二段跳：起跳同一帧生成一次，位于触发时的脚底
+  const before = { x: p.x, y: p.y };
+  api.pressTouch('Jump', 4);
+  api.update(0.016);
+  api.releaseTouch(4);
+  assert.equal(p.jumps, 2, '二段跳应消耗第二次跳跃');
+  assert.equal(p.jumpBuffer, 0);
+  const spawned = jets();
+  assert.equal(spawned.length, 1, '二段跳应在起跳同一帧生成一次气流特效');
+  const jet = spawned[0];
+  assert.equal(jet.style.left, `${before.x}px`, '气流应生成在角色脚下 x');
+  assert.equal(jet.style.top, `${before.y + 2}px`, '气流应生成在角色脚底');
+  const parts = jet.children.map(el => String(el.className));
+  assert.equal(parts.filter(name => name === 'jet-ring').length, 1, '应包含内层空气环');
+  assert.equal(parts.filter(name => name === 'jet-ring r2').length, 1, '应包含外层空气环');
+  assert.equal(parts.filter(name => name.startsWith('jet-streak')).length, 4, '应包含四道气流');
+
+  // 两次跳跃用尽后空中再按跳不触发
+  api.pressTouch('Jump', 5);
+  api.update(0.016);
+  api.releaseTouch(5);
+  assert.equal(p.jumps, 2);
+  assert.equal(jets().length, 1, '跳跃次数用尽后不应重复生成气流');
+
+  // 落地重置后新一轮二段跳再次生成
+  p.y = DATA.arena.groundY;
+  p.vy = 0;
+  p.onGround = true;
+  p.jumps = 0;
+  p.jumpBuffer = 0;
+  api.update(0.016);
+  api.pressTouch('Jump', 6);
+  api.update(0.016);
+  api.releaseTouch(6);
+  api.pressTouch('Jump', 7);
+  api.update(0.016);
+  api.releaseTouch(7);
+  assert.equal(p.jumps, 2);
+  assert.equal(jets().length, 2, '落地后新一轮二段跳应再次生成气流');
+
+  // 减少动态效果：不生成气流
+  const calm = bootAction({ reduced: true });
+  calm.api.state.stats.doubleJump = true;
+  calm.api.pressTouch('Jump', 11);
+  calm.api.update(0.016);
+  calm.api.releaseTouch(11);
+  calm.api.pressTouch('Jump', 12);
+  calm.api.update(0.016);
+  calm.api.releaseTouch(12);
+  assert.equal(calm.api.state.player.jumps, 2, '减动效下二段跳玩法本身不受影响');
+  const calmJets = calm.env.document.getElementById('effectLayer').children.filter(el => String(el.className).includes('jump-jet'));
+  assert.equal(calmJets.length, 0, '减动效下不生成二段跳气流');
+});
+
 test('真实 action.js：普攻三连左右手交替，第 1/3 段 punch、第 2 段 punchB，伤害不变', () => {
   const { api, playerEl } = bootAction();
   const p = api.state.player;
@@ -613,6 +701,7 @@ test('资源与结构契约：固定画布关键帧、脚本顺序、素材尺�
   assert.ok(js.includes("className = 'player-rig'") && js.includes("className = 'rig-body-wrap'") && js.includes("className = 'player-sprite'"));
   assert.ok(js.includes("className = 'rig-lean'") && js.includes("className = 'player-shadow'"), 'action.js 应包含髋轴与独立地面阴影节点');
   assert.ok(js.includes("'run-dust'"), 'action.js 应生成跑步尘土特效');
+  assert.ok(js.includes('spawnJumpJet') && js.includes("'jump-jet'") && js.includes('const airJump = p.jumps > 0'), 'action.js 应在二段跳时生成气流特效');
   assert.ok(js.includes('updateRunVisual') && js.includes('runPhase'), '跑步相位应基于实际位移的视觉状态');
   assert.ok(js.includes("'kick-arc'"), 'action.js 应生成踢腿弧光');
   assert.ok(js.includes('getPlayerSpriteSrc'));
@@ -624,7 +713,7 @@ test('资源与结构契约：固定画布关键帧、脚本顺序、素材尺�
   assert.ok(fs.existsSync(path.join(SRC, 'assets', 'baby.png')), '原始 baby.png 保留作为加工源');
 
   const css = fs.readFileSync(path.join(SRC, 'css', 'action.css'), 'utf8');
-  for (const token of ['.player-rig', '.rig-lean', '.player-shadow', '.rig-body-wrap', '.player-sprite', '.run-dust', '.kick-arc', '.enemy-figure', '@keyframes punchArc', '@keyframes kickArc', '@keyframes impactPop', '@keyframes enemyDown', '@keyframes ghostFade', '@keyframes runDust', '--hip-rot', '.damage-number.heavy', 'url(../assets/baby/poses/run.png)']) {
+  for (const token of ['.player-rig', '.rig-lean', '.player-shadow', '.rig-body-wrap', '.player-sprite', '.run-dust', '.jump-jet', '.jet-ring', '.jet-streak', '@keyframes jetRing', '@keyframes jetStreak', '.kick-arc', '.enemy-figure', '@keyframes punchArc', '@keyframes kickArc', '@keyframes impactPop', '@keyframes enemyDown', '@keyframes ghostFade', '@keyframes runDust', '--hip-rot', '.damage-number.heavy', 'url(../assets/baby/poses/run.png)']) {
     assert.ok(css.includes(token), `action.css 缺少 ${token}`);
   }
   const spriteRule = css.match(/\.player \.player-sprite \{([^}]*)\}/);
@@ -638,4 +727,5 @@ test('资源与结构契约：固定画布关键帧、脚本顺序、素材尺�
   const reduceBlock = css.slice(reduceStart);
   assert.match(reduceBlock, /\.enemy\.hit-heavy img \{[^}]*filter:/, '减动效下重击受击保留静态高亮');
   assert.match(reduceBlock, /\.player\.hurt img \{[^}]*filter:/, '减动效下主角受击保留静态高亮');
+  assert.match(reduceBlock, /\.jump-jet \{ display: none; \}/, '减动效下应隐藏二段跳气流');
 });

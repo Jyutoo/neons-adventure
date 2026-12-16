@@ -614,6 +614,34 @@ async function main() {
         };
         a.releaseTouch(7);
         a.update(0.05);
+        // 二段跳气流：起跳同帧生成于脚下，位于角色/敌人层之下且不拦截指针；次数用尽不重复触发
+        p.x = 320; p.y = 560; p.vy = 0; p.onGround = true; p.jumps = 0; p.jumpBuffer = 0; p.action = null; p.moving = false;
+        document.getElementById('effectLayer').innerHTML = '';
+        a.state.stats.doubleJump = true;
+        a.pressTouch('Jump', 71); a.update(0.016); a.releaseTouch(71);
+        const jump1 = { jumps: p.jumps, jets: document.querySelectorAll('#effectLayer .jump-jet').length };
+        const preJet = { x: p.x, y: p.y };
+        a.pressTouch('Jump', 72); a.update(0.016); a.releaseTouch(72);
+        const jetEl = document.querySelector('#effectLayer .jump-jet');
+        const jetRing = jetEl && jetEl.querySelector('.jet-ring');
+        const jetStreak = jetEl && jetEl.querySelector('.jet-streak');
+        const jet = {
+          jumps: p.jumps,
+          count: document.querySelectorAll('#effectLayer .jump-jet').length,
+          parts: jetEl ? jetEl.children.length : 0,
+          left: jetEl ? parseFloat(jetEl.style.left) : null,
+          top: jetEl ? parseFloat(jetEl.style.top) : null,
+          preX: preJet.x, preY: preJet.y,
+          z: jetEl ? getComputedStyle(jetEl).zIndex : null,
+          pointer: jetEl ? getComputedStyle(jetEl).pointerEvents : null,
+          ringAnim: jetRing ? getComputedStyle(jetRing).animationName : null,
+          streakAnim: jetStreak ? getComputedStyle(jetStreak).animationName : null
+        };
+        a.pressTouch('Jump', 73); a.update(0.016); a.releaseTouch(73);
+        jet.afterExhausted = document.querySelectorAll('#effectLayer .jump-jet').length + ':' + p.jumps;
+        p.y = 560; p.vy = 0; p.onGround = true; p.jumps = 0; p.jumpBuffer = 0; p.action = null;
+        document.getElementById('effectLayer').innerHTML = '';
+        a.update(0.016);
         p.x = 360; p.action = null; p.moving = false; p.hitResolved = false;
         const enemy = a.spawnEnemy('basic', p.x + 64, { speed: 0, range: -100 });
         enemy.hp = 500; enemy.maxHp = 500;
@@ -653,7 +681,7 @@ async function main() {
         const hurt = { pose: el.dataset.pose, stage: el.dataset.stage, frame: el.dataset.frame };
         a.state.status = 'lost'; a.renderFrame();
         const dead = { pose: el.dataset.pose, frame: el.dataset.frame, bodyRot: parseFloat(el.style.getPropertyValue('--body-rot')), src: sprite.currentSrc || sprite.src };
-        return { idle, idleTransform2, combat, align, run1, run2, windup, impact, heavy, hurt, dead, x0, xHit, cfg, frameSizes };
+        return { idle, idleTransform2, combat, align, run1, run2, jump1, jet, windup, impact, heavy, hurt, dead, x0, xHit, cfg, frameSizes };
       })()`);
       const hit = result.impact;
       must(Object.values(result.frameSizes).every(size => size && size[0] === 352 && size[1] === 304), `关键帧素材加载异常：${JSON.stringify(result.frameSizes)}`);
@@ -666,6 +694,11 @@ async function main() {
       must(result.run1.pose === 'run' && result.run1.stage === 'loop' && /^run[A-D]$/.test(result.run1.frame) && /run[A-D]\.png/.test(result.run1.src), `跑动四相帧异常：${JSON.stringify(result.run1)}`);
       must(parseFloat(result.run1.hipRot) > 0 && (result.run1.rigY !== result.run2.rigY || result.run1.hipRot !== result.run2.hipRot), `跑动缺少起伏或髋轴前倾：${JSON.stringify({ a: result.run1, b: result.run2 })}`);
       must(result.run1.frame !== result.run2.frame, `跑动应随相位切换关键帧：${result.run1.frame} → ${result.run2.frame}`);
+      must(result.jump1.jumps === 1 && result.jump1.jets === 0, `一段跳不应触发二段跳气流：${JSON.stringify(result.jump1)}`);
+      must(result.jet.jumps === 2 && result.jet.count === 1 && result.jet.parts === 6, `二段跳气流未在起跳同帧生成：${JSON.stringify(result.jet)}`);
+      must(result.jet.left === result.jet.preX && Math.abs(result.jet.top - (result.jet.preY + 2)) <= 0.05, `二段跳气流位置应在触发时的脚底：${JSON.stringify(result.jet)}`);
+      must(result.jet.z === '1' && result.jet.pointer === 'none' && result.jet.ringAnim === 'jetRing' && result.jet.streakAnim === 'jetStreak', `二段跳气流层级/动画异常：${JSON.stringify(result.jet)}`);
+      must(result.jet.afterExhausted === '1:2', `二段跳次数用尽后不应重复生成气流：${result.jet.afterExhausted}`);
       must(result.windup.pose === 'punch1' && result.windup.stage === 'windup' && result.windup.frame === 'idle' && result.windup.hp === 500, `蓄力帧状态异常：${JSON.stringify(result.windup)}`);
       must(hit.pose === 'punch1' && hit.stage === 'impact' && hit.frame === 'punch', `出拳帧状态异常：${hit.pose}/${hit.stage}/${hit.frame}`);
       must(hit.hp === 486, `挥拳命中当帧应扣 14 血：${hit.hp}`);
@@ -683,7 +716,7 @@ async function main() {
       must(result.dead.pose === 'dead' && result.dead.frame === 'idle' && result.dead.bodyRot < -30 && /idle\.png/.test(result.dead.src), `失败倒地姿态异常：${JSON.stringify(result.dead)}`);
       await noHorizontalOverflow(cdp, '横版桌面');
       noErrors(cdp, '横版动作');
-      return '关键帧加载对齐、待机浮动/战斗待机、跑动四相帧与位移同步、挥拳与踢腿同帧命中、敌人受击与倒地姿态通过';
+      return '关键帧加载对齐、待机浮动/战斗待机、跑动四相帧与位移同步、二段跳气流同帧生成与层级、挥拳与踢腿同帧命中、敌人受击与倒地姿态通过';
     });
 
     await step('横版手机（390×844 → 844×390）：自动横屏、自由拖动按键、选中调大小/透明度、摇杆与持久化', async () => {

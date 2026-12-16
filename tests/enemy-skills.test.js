@@ -57,6 +57,7 @@ function bootAction(upgrades = {}, search = '?mode=endless') {
   api.state.sound = false;
   api.state.spawnQueue = [];
   api.state.enemies = [];
+  api.state.intermission = 9999;
   return { env, api, state: api.state, data: env.global.ACTION_DATA };
 }
 
@@ -154,34 +155,41 @@ test('Mode A naidou heals damaged nearby allies once per second without overheal
   assert.match(css, /\.zombie\.basic::before/, '需有奶豆治疗光环范围提示');
 });
 
-test('Mode B naidou heals nearby damaged enemies but not itself or dead allies', () => {
+test('Mode B naidou heals nearby damaged enemies (6 点/1.5 秒, 半径 180), not itself or dead allies', () => {
   const { api, state } = bootAction();
-  const healer = api.spawnEnemy('basic', 900);
-  const ally = api.spawnEnemy('cone', 1020);
+  const healer = api.spawnEnemy('basic', 900, { speed: 0, range: -100 });
+  const ally = api.spawnEnemy('cone', 1070, { speed: 0, range: -100 });
+  const far = api.spawnEnemy('cone', 1090, { speed: 0, range: -100 });
   ally.hp = ally.maxHp - 25;
+  far.hp = far.maxHp - 25;
   const start = ally.hp;
+  const farStart = far.hp;
 
   api.update(0.4);
   assert.equal(ally.hp, start, '首次治疗前不应回血');
   api.update(0.2);
-  assert.equal(ally.hp, start + 10, '到点回复 10 点');
+  assert.equal(ally.hp, start + 6, '到点回复 6 点');
+  assert.equal(far.hp, farStart, '治疗光环半径 180px 之外的目标不受影响');
   assert.ok(ally.healedUntil > state.time);
   assert.equal(healer.hp, healer.maxHp);
   assert.equal(healer.buffed || false, false, '不该凭空获得攻击增益');
 
-  api.update(1);
-  assert.equal(ally.hp, start + 20);
-  api.update(4);
+  api.update(1.3);
+  assert.equal(ally.hp, start + 6, '1.5 秒治疗锁定期内不再回血');
+  api.update(0.2);
+  assert.equal(ally.hp, start + 12, '锁定结束后再回复 6 点');
+  for (let i = 0; i < 100; i += 1) api.update(0.1);
   assert.equal(ally.hp, ally.maxHp, '治疗不能溢出上限');
 
   ally.hp = ally.maxHp - 5;
   healer.hp = 0;
   healer.dying = 0.4;
-  api.update(1.1);
+  for (let i = 0; i < 20; i += 1) api.update(0.1);
   assert.equal(ally.hp, ally.maxHp - 5, '已倒地的奶豆不能继续治疗');
   const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/action.css'), 'utf8');
   assert.match(css, /\.enemy\.healed img/);
   assert.match(css, /\.enemy\.basic::before/);
+  assert.match(css, /\.enemy\.basic::before \{[^}]*width: 500%; height: 290%;/, '奶豆光环虚线圈应与 180px 半径匹配');
 });
 
 test('Mode A feidudu aura boosts nearby enemy bites and expires when feidudu falls', () => {
@@ -291,36 +299,82 @@ test('Mode A niulai grants a capped shield on an interval that absorbs damage fi
   assert.match(css, /\.zombie-shield/);
 });
 
-test('Mode B niulai shields nearby enemies, does not stack, and shields absorb player damage', () => {
-  const { api, state } = bootAction();
-  const bucket = api.spawnEnemy('bucket', 900);
-  const ally = api.spawnEnemy('basic', 1020);
+test('Mode B niulai shields nearby enemies (40 护盾/6 秒, 半径 180), does not stack, and shields absorb player damage', () => {
+  const { env, api, state } = bootAction();
+  const data = env.global.ACTION_DATA;
+  assert.deepEqual(JSON.parse(JSON.stringify(data.enemies.basic.heal)), { radius: 180, amount: 6, interval: 1.5 });
+  assert.deepEqual(JSON.parse(JSON.stringify(data.enemies.bucket.shieldAura)), { radius: 180, amount: 40, interval: 6, breakDelay: 2 });
+  assert.equal(data.enemies.elite.ranged.damageMul, 0.55);
+  assert.equal(data.enemies.elite.ranged.interval, 2);
+
+  const bucket = api.spawnEnemy('bucket', 900, { speed: 0, range: -100 });
+  const ally = api.spawnEnemy('basic', 1070, { speed: 0, range: -100 });
+  const far = api.spawnEnemy('basic', 1090, { speed: 0, range: -100 });
   const hpStart = ally.hp;
 
   api.update(1.0);
   assert.equal(ally.shield || 0, 0, '首次护盾前不应生效');
   api.update(0.6);
-  assert.equal(ally.shield, 60, '到点获得 60 护盾');
-  assert.equal(ally.maxShield, 60);
-  assert.equal(bucket.shield || 0, 0);
+  assert.equal(ally.shield, 40, '到点获得 40 护盾');
+  assert.equal(ally.maxShield, 40);
+  assert.equal(far.shield || 0, 0, '护盾光环半径 180px 之外的目标不受影响');
+  assert.equal(bucket.shield || 0, 0, '牛来不给自己套盾');
 
-  api.update(4);
-  assert.equal(ally.shield, 60, '重复施放不能叠加');
+  for (let i = 0; i < 70; i += 1) api.update(0.1);
+  assert.equal(ally.shield, 40, '重复施放不能叠加超过 40 上限');
 
-  api.damageEnemy(ally, 45, 0, 1);
+  api.damageEnemy(ally, 25, 0, 1);
   assert.equal(ally.shield, 15);
   assert.equal(ally.hp, hpStart, '护盾吸收期间生命不变');
-  api.damageEnemy(ally, 40, 0, 1);
+  api.damageEnemy(ally, 20, 0, 1);
   assert.equal(ally.shield, 0);
-  assert.equal(ally.hp, hpStart - 25, '溢出 25 点才扣生命');
+  assert.equal(ally.hp, hpStart - 5, '溢出 5 点才扣生命');
 
   api.damageEnemy(ally, 50, 0, 1);
-  assert.equal(ally.hp, hpStart - 75, '无护盾时直接扣生命');
+  assert.equal(ally.hp, hpStart - 55, '无护盾时直接扣生命');
 
   const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/action.css'), 'utf8');
   assert.match(css, /\.enemy\.shielded img/);
   assert.match(css, /\.enemy\.bucket::before/);
+  assert.match(css, /\.enemy\.bucket::before \{[^}]*width: 500%; height: 290%;/, '牛来光环虚线圈应与 180px 半径匹配');
+  assert.match(css, /\.enemy\.cone::before \{[^}]*width: 611%; height: 355%;/, '肥嘟嘟 220px 攻击光环虚线圈应与实际半径匹配');
+  assert.match(css, /\.enemy\.brute::before \{[^}]*width: 307%; height: 178%;/, '唐包 160px 光环虚线圈应与实际半径匹配');
   assert.match(css, /\.enemy-shield/);
+});
+
+test('Mode B 多只牛来不接力补盾；破盾后 2 秒保护期内不可重新套盾', () => {
+  const { api, state } = bootAction();
+  const bucketA = api.spawnEnemy('bucket', 900, { speed: 0, range: -100 });
+  const bucketB = api.spawnEnemy('bucket', 940, { speed: 0, range: -100 });
+  const ally = api.spawnEnemy('basic', 1000, { speed: 0, range: -100 });
+  ally.hp = ally.maxHp;
+  bucketA.shieldTimer = 0.05;
+  bucketB.shieldTimer = 0.15;
+
+  api.update(0.1);
+  assert.equal(ally.shield, 40, '第一只牛来先套盾');
+  api.damageEnemy(ally, 15, 0, 1);
+  assert.equal(ally.shield, 25);
+  api.update(0.1);
+  assert.equal(ally.shield, 25, '第二只牛来在 6 秒目标锁定内不能补盾');
+
+  // 锁已过期且目标持盾时被击破：写入至少 2 秒破盾保护
+  ally.shield = 40;
+  ally.shieldLockUntil = 0;
+  const tBreak = state.time;
+  api.damageEnemy(ally, 40, 0, 1);
+  assert.equal(ally.shield, 0);
+  assert.ok(ally.shieldLockUntil >= tBreak + 2 - 1e-9, '破盾应写入至少 2 秒保护期');
+  bucketA.shieldTimer = 5;
+  bucketB.shieldTimer = 0.1;
+  api.update(0.3);
+  assert.equal(ally.shield, 0, '破盾后 2 秒内任何牛来都不能重新套盾');
+  bucketB.shieldTimer = 0.05;
+  api.update(1.6);
+  assert.equal(ally.shield, 0, '保护期内后续脉冲仍不生效');
+  bucketB.shieldTimer = 0.05;
+  api.update(0.2);
+  assert.equal(ally.shield, 40, '保护期结束后可重新获得 40 护盾');
 });
 
 test('Mode A lulu throws an orange projectile that damages the plant', () => {
@@ -433,9 +487,10 @@ test('Mode B elite fires a ranged shot in phase 1 then accelerates into melee at
   const shot = phase1.state.enemyShots.at(-1);
   assert.ok(shot, '一阶段应发射弹体');
   assert.equal(shot.kind, 'elite-shot');
-  assert.equal(shot.damage, 12, '一阶段伤害 18×0.65≈12');
+  assert.equal(shot.damage, 10, '一阶段伤害 18×0.55≈9.9→10');
+  assert.equal(gg1.cooldown, 2, '远程射击间隔延长为 2 秒');
   for (let i = 0; i < 40 && phase1.state.player.hp === 100; i++) phase1.api.update(0.05);
-  assert.equal(phase1.state.player.hp, 88, '弹体命中扣 12');
+  assert.equal(phase1.state.player.hp, 90, '弹体命中扣 10');
 
   const phase2 = bootAction();
   phase2.state.player.x = 100;

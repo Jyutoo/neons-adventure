@@ -67,6 +67,7 @@ function bootEndless(overrides = {}) {
   api.state.sound = false;
   api.state.spawnQueue = [];
   api.state.enemies = [];
+  api.state.intermission = 9999;
   return { env, api, state: api.state };
 }
 
@@ -346,8 +347,8 @@ test('平衡 C：横版补齐 combat-text 基础样式、回血配色与 floatTe
   assert.match(css, /@keyframes floatText \{/);
 });
 
-test('平衡 C：两只奶豆治疗同一目标各回 10 血，但同一秒只显示一条 +N 飘字', () => {
-  const { env, api, state } = bootEndless();
+test('平衡 C：两只奶豆对同一目标只生效一个治疗来源（6 点/1.5 秒），不叠加且只弹一条 +N 飘字', () => {
+  const { env, api } = bootEndless();
   api.spawnEnemy('basic', 800);
   api.spawnEnemy('basic', 860);
   const ally = api.spawnEnemy('cone', 920);
@@ -357,17 +358,24 @@ test('平衡 C：两只奶豆治疗同一目标各回 10 血，但同一秒只�
   api.update(0.4);
   assert.equal(ally.hp, startHp, '首次治疗前不回血');
   api.update(0.2);
-  assert.equal(ally.hp, startHp + 20, '治疗数值仍按两只奶豆各 10 点结算');
+  assert.equal(ally.hp, startHp + 6, '两只奶豆同时到点只结算一次 6 点治疗，第二只被 1.5 秒锁定挡住');
 
   const layer = env.nodes.get('effectLayer');
   const floats = layer.children.filter(el => {
     const cls = String(el.className);
     return cls.includes('combat-text') && cls.includes('heal');
   });
-  assert.equal(floats.length, 1, '同一目标同一秒只弹一条 +N 回血飘字');
-  assert.equal(floats[0].textContent, '+10');
+  assert.equal(floats.length, 1, '同一目标同一时间只弹一条 +N 回血飘字');
+  assert.equal(floats[0].textContent, '+6');
   assert.match(floats[0].style.left, /^\d+(\.\d+)?px$/, '飘字应带横坐标而不是堆在左侧');
   assert.ok(parseFloat(floats[0].style.left) > 400, '飘字横坐标应跟随受疗目标');
+
+  // 1.5 秒锁定期间继续脉冲也不叠加
+  api.update(1.2);
+  assert.equal(ally.hp, startHp + 6, '锁定期间不应再次回血');
+  // 超过 1.5 秒后只恢复一次 6 点治疗
+  api.update(0.3);
+  assert.equal(ally.hp, startHp + 12, '锁定结束后恢复一次 6 点治疗，仍不按奶豆数量叠加');
 });
 
 test('平衡 C：塔防同一目标一秒内也只弹一条 +N 治疗飘字', () => {

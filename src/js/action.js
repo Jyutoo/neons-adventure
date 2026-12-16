@@ -795,11 +795,14 @@
 
   function startJump() {
     const p = state.player;
+    // 已消耗一次跳跃后再触发即二段跳（普通跳与土狼时间的首次空中跳都不会命中）。
+    const airJump = p.jumps > 0;
     p.vy = DATA.player.jumpVelocity;
     p.onGround = false;
     p.coyote = 0;
     p.jumps += 1;
     sound('jump');
+    if (airJump) spawnJumpJet(p);
   }
 
   function updateRunVisual(p, dt, prevX, prevPhase) {
@@ -918,6 +921,9 @@
       spawnEffect(`-${Math.ceil(absorbed)}盾`, enemy.x, enemy.y - 130, 'combat-text shield');
       if (enemy.shield <= 0) {
         enemy.shield = 0;
+        // 破盾后至少 2 秒内不能再被任何牛来补盾（同时不缩短首次套盾的 6 秒单目标锁定）。
+        const breakDelay = DATA.enemies.bucket.shieldAura.breakDelay || 0;
+        enemy.shieldLockUntil = Math.max(enemy.shieldLockUntil || 0, state.time + breakDelay);
         spawnEffect('破盾！', enemy.x, enemy.y - 160, 'combat-text shield');
       }
       if (remaining <= 0) return;
@@ -1244,6 +1250,7 @@
       resonanceUntil: 0,
       resonanceTick: 0,
       healTimer: 0.5,
+      healLockUntil: 0,
       healedUntil: 0,
       throwUntil: 0,
       phase2: false,
@@ -1251,6 +1258,7 @@
       shield: 0,
       maxShield: 0,
       shieldTimer: 1.5,
+      shieldLockUntil: 0,
       shieldFlashUntil: 0,
       el: null
     };
@@ -1526,8 +1534,11 @@
         living.forEach(ally => {
           if (ally === enemy || ally.hp >= ally.maxHp) return;
           if (Math.hypot(ally.x - enemy.x, ally.y - enemy.y) > heal.radius) return;
+          // 同一目标在 heal.interval 内只接受一个奶豆的治疗，多只奶豆不再叠加回血。
+          if (state.time + 1e-4 < (ally.healLockUntil || 0)) return;
           const amount = Math.min(ally.maxHp - ally.hp, heal.amount);
           ally.hp += amount;
+          ally.healLockUntil = state.time + heal.interval;
           ally.healedUntil = state.time + 0.6;
           // 多只奶豆的治疗数值照常叠加，但同一目标每秒只弹一条 +N 飘字降噪。
           if (state.time >= (ally.healFloatUntil || 0)) {
@@ -1547,11 +1558,14 @@
         living.forEach(ally => {
           if (ally === enemy || ally.hp <= 0 || ally.dying) return;
           if (Math.hypot(ally.x - enemy.x, ally.y - enemy.y) > aura.radius) return;
+          // 同一目标每 aura.interval 秒最多获得一次牛来护盾，多只牛来不能错峰轮流刷新。
+          if (state.time + 1e-4 < (ally.shieldLockUntil || 0)) return;
           ally.maxShield = Math.max(ally.maxShield || 0, aura.amount);
           const current = ally.shield || 0;
           if (current >= aura.amount) return;
           const gained = aura.amount - current;
           ally.shield = aura.amount;
+          ally.shieldLockUntil = state.time + aura.interval;
           ally.shieldFlashUntil = state.time + 0.6;
           spawnEffect(`+${gained}盾`, ally.x, ally.y - 150, 'combat-text shield');
         });
@@ -1882,6 +1896,24 @@
     effectLayer.appendChild(el);
     const life = className.startsWith('damage-number') ? 700 : (className.startsWith('dash-ghost') ? 320 : (className.startsWith('run-dust') ? 340 : 900));
     setTimeout(() => el.remove(), life);
+  }
+
+  // 二段跳气流：起跳同帧在脚下生成两层向外扩散的空气环 + 四道向下张开的短气流。
+  // 节点放在 effectLayer 且 z-index 低于敌人(2)/角色(3)，位置只在脚底下方，不遮挡角色、敌人与操作。
+  function spawnJumpJet(p) {
+    if (prefersReducedMotion()) return;
+    pruneEffects();
+    const el = document.createElement('div');
+    el.className = 'jump-jet';
+    el.style.left = `${p.x}px`;
+    el.style.top = `${p.y + 2}px`;
+    for (const cls of ['jet-ring', 'jet-ring r2', 'jet-streak s1', 'jet-streak s2', 'jet-streak s3', 'jet-streak s4']) {
+      const part = document.createElement('span');
+      part.className = cls;
+      el.appendChild(part);
+    }
+    effectLayer.appendChild(el);
+    setTimeout(() => el.remove(), 520);
   }
 
   function syncEnemyElements() {

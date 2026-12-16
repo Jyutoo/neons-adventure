@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 模式二二段跳气流特效 + 强度平衡调整（O 批次）
+
+**更新类型：** 表现增强 / 平衡调整 / 测试与文档
+
+**改动内容：**
+- **O-1 二段跳气流特效**：`src/js/action.js` 的 `startJump()` 在自增前记录 `const airJump = p.jumps > 0`，只有真正的二段跳（已消耗一次跳跃后空中再跳）在起跳同一更新帧调用 `spawnJumpJet(p)`；土狼时间/首次跳不会触发，跳跃次数用尽后不重复触发。新函数在 `effectLayer` 追加 `.jump-jet`（`left=p.x`、`top=p.y+2`，内含 `.jet-ring`、`.jet-ring.r2` 两层空气环与 `.jet-streak.s1–s4` 四道短气流，520ms 后移除）。`src/css/action.css` 新增 `jetRing`（0.46s 向外扩散并保持中段可见）与 `jetStreak`（0.42s 向下扇形展开）关键帧，`.jump-jet { z-index:1; pointer-events:none }` 位于敌人(2)/角色(3)之下，特效只出现在脚底及下方，不遮挡人物、血条、敌人与触控操作；`prefers-reduced-motion` 下不生成并在 CSS 中隐藏。玩法数值、跳跃速度、重力、碰撞与 `p.x/p.y` 均未改动。
+- **O-2 测试**：`tests/action-pose.test.js` 新增真实 `action.js` 集成测试（一段跳不触发、未解锁不触发、解锁后二段跳同帧生成且位于脚底、包含 2 环 + 4 气流、次数用尽不重复、落地重置后可再次触发、减动效不生成且玩法正常）；资源契约补充 `.jump-jet/.jet-ring/.jet-streak/jetRing/jetStreak` 与 `spawnJumpJet` 断言；`tools/browser-smoke.js` 横版桌面场景通过真实页面验证气流同帧生成、位置对齐触发脚底、6 个子节点、`z-index:1/pointer-events:none` 与动画名、次数用尽不重复。验证：`node --check` 通过，`node --test tests/*.test.js` 313 项全部通过，`node tools/browser-smoke.js` 9/9 通过，无头 Chrome 截取 40/120/240/360ms 画面确认位于脚底、不遮挡角色。
+- **O-3 模式二强度平衡：按方案一削弱辅助续航与精英远程（已实施）**：根因是辅助单位叠加：旧值下奶豆 10 点/1s、半径 220 且多只叠加，牛来 60 护盾/4s、半径 220 且多只错峰刷新；2 奶豆 + 1 牛来给咕咕嘎嘎提供约 20 HP/s 治疗 + 15 盾/s（3 奶豆约 30 + 15），把基础三连约 61.9 DPS 压到净 17–27 DPS，拖长其远程阶段；旧光环虚线圈半径仅约 119px，小于实际 220px。调整：`src/js/action-data.js` 中 `basic.heal` 改为 `{ radius: 180, amount: 6, interval: 1.5 }`，`bucket.shieldAura` 改为 `{ radius: 180, amount: 40, interval: 6, breakDelay: 2 }`，`elite.ranged` 改为 `damageMul: 0.55`、`interval: 2.0`（基础单发 18×0.55=9.9→10，受肥嘟嘟光环 12；半血近战阶段不变）。`src/js/action.js`：`updateEnemySupport` 用 `healLockUntil` 限制同一目标 1.5 秒内只接受一个奶豆治疗（多只不叠加，比较含 1e-4 容差）；用 `shieldLockUntil` 限制同一目标每 6 秒最多获得一次牛来护盾（多只牛来不能错峰补盾），`damageEnemy` 破盾时把该目标锁抬到 `max(原锁, 当前时间 + 2)` 保证破盾后至少 2 秒不可补盾；`spawnEnemy` 初始化两个锁字段。`src/css/action.css` 按实际半径重算模式 B 光环虚线圈：basic/bucket 500%×290%（180px）、cone 611%×355%（仍 220px）、brute 307%×178%（160px）。保留 L 音波为定向中程技能，不改为全图；模式 A 的 `ZOMBIES` 数值未动。
+- **O-4 测试与文档**：`tests/enemy-skills.test.js` 更新为模式 B 新数值并新增“多只牛来不接力补盾 / 破盾后 2 秒保护期”“180px 半径边界”“治疗 1.5 秒锁定不叠加”断言，`tests/balance-tuning.test.js` 模式 B 平衡 C 用例改为验证只结算一次 6 点治疗且不叠加（塔防用例保持旧值不变）；同步 `README.md` 敌人表与平衡说明、`AGENTS.md` 模式 B 平衡契约。验证：`node --check` 全部通过，`node --test tests/*.test.js` 314 项全部通过，`node tools/browser-smoke.js` 9/9 通过。
+
+**影响范围：** 修改 `src/js/action-data.js`、`src/js/action.js`、`src/css/action.css`、`tests/action-pose.test.js`、`tests/enemy-skills.test.js`、`tests/balance-tuning.test.js`、`tools/browser-smoke.js`、`README.md`、`AGENTS.md`、`CHANGELOG.md`。模式 A 数值、玩家属性/技能数值、关卡波次、碰撞、素材与桌面/移动端交互不变。
+
 ## 2026-12-16 手机端塔防横屏布局修复 + 横版操控设置自由拖动/按按钮调参（N 批次）
 
 **更新类型：** 移动端布局修复 / 交互重构 / 测试与文档

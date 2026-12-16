@@ -107,8 +107,9 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 .enemy-shield { position: absolute; left: 50%; top: -20px; width: 70%; height: 6px; transform: translateX(-50%); border-radius: 999px; background: rgba(26, 52, 74, .4); overflow: hidden; }
 .enemy-shield > div { height: 100%; width: 100%; background: linear-gradient(90deg, #7fc8ff, #dff4ff); transition: width .15s linear; }
 .enemy.shielded img { filter: drop-shadow(0 0 11px rgba(116, 196, 255, .95)) brightness(1.06); }
-.enemy.bucket::before { content: ""; position: absolute; left: 50%; top: 52%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(124, 196, 255, .55); background: radial-gradient(ellipse, rgba(116, 190, 255, .12), transparent 68%); pointer-events: none; }
-.enemy.brute::before { content: ""; position: absolute; left: 50%; top: 52%; width: 235%; height: 150%; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed rgba(214, 92, 214, .6); background: radial-gradient(ellipse, rgba(186, 86, 214, .18), transparent 70%); animation: auraPulse 1.4s ease-in-out infinite alternate; pointer-events: none; }
+/* 光环虚线圈按实际作用半径换算（模式B）：奶豆/牛来半径 180px → 直径 360px ≈ 72×124 立绘盒的 500%×290%；肥嘟嘟攻击光环仍为 220px → 611%×355%；唐包半径 160px（scale 1.45 盒 104.4×179.8）→ 307%×178%。 */
+.enemy.bucket::before { content: ""; position: absolute; left: 50%; top: 52%; width: 500%; height: 290%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(124, 196, 255, .55); background: radial-gradient(ellipse, rgba(116, 190, 255, .12), transparent 68%); pointer-events: none; }
+.enemy.brute::before { content: ""; position: absolute; left: 50%; top: 52%; width: 307%; height: 178%; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed rgba(214, 92, 214, .6); background: radial-gradient(ellipse, rgba(186, 86, 214, .18), transparent 70%); animation: auraPulse 1.4s ease-in-out infinite alternate; pointer-events: none; }
 .combat-text { position: absolute; z-index: 5; transform: translate(-50%, -50%); color: #fff6ad; font-size: 18px; font-weight: 900; line-height: 1; text-shadow: 0 2px 3px #7c491f; animation: floatText .75s ease-out forwards; white-space: nowrap; pointer-events: none; }
 .combat-text.damage { color: #fff; font-size: 13px; }
 .combat-text.heal { color: #c8ffab; font-size: 13px; text-shadow: 0 2px 4px #2f6a25; }
@@ -142,14 +143,26 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 .dash-ghost { position: absolute; width: 176px; height: 152px; background: url(../assets/baby/poses/run.png) center bottom / contain no-repeat; transform: translate(-50%, calc(-100% + 8px)) scaleX(var(--ghost-flip, 1)); opacity: .32; filter: saturate(.4) brightness(1.3); animation: ghostFade .3s ease-out forwards; pointer-events: none; }
 .run-dust { position: absolute; width: 22px; height: 9px; border-radius: 50%; background: rgba(238, 224, 180, .78); filter: blur(1px); animation: runDust .34s ease-out forwards; pointer-events: none; }
 @keyframes runDust { 0% { opacity: .7; transform: translate(-50%, -50%) translateY(-2px) scale(.45); } 100% { opacity: 0; transform: translate(-50%, -50%) translateY(-15px) scale(1.25); } }
+/* 二段跳气流：脚底两层向外扩散的空气环（jetRing）+ 四道向下扇形展开的短气流（jetStreak）。
+   容器位于角色脚底且 z-index:1 低于敌人(2)/角色(3)，只在脚下与下方出现，不遮挡人物、血条与操作。 */
+.jump-jet { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 1; pointer-events: none; }
+.jet-ring { position: absolute; left: -48px; top: -11px; width: 96px; height: 22px; border-radius: 50%; border: 3px solid rgba(234, 252, 255, .95); box-shadow: 0 0 14px rgba(144, 222, 255, .6), inset 0 0 10px rgba(190, 240, 255, .45); opacity: 0; transform: scale(.3); animation: jetRing .46s cubic-bezier(.16, .72, .3, 1) both; }
+.jet-ring.r2 { left: -30px; top: -7px; width: 60px; height: 14px; border-width: 2px; animation-delay: .06s; }
+.jet-streak { position: absolute; left: 0; top: 0; width: 30px; height: 4px; margin-top: -2px; border-radius: 999px; background: linear-gradient(90deg, rgba(234, 252, 255, 0) 0%, rgba(234, 252, 255, .95) 38%, rgba(150, 222, 255, .6) 100%); transform-origin: 0 50%; opacity: 0; animation: jetStreak .42s ease-out var(--delay, 0s) both; }
+.jet-streak.s1 { --rot: 116deg; --delay: 0s; }
+.jet-streak.s2 { --rot: 146deg; --delay: .03s; }
+.jet-streak.s3 { --rot: 64deg; --delay: .015s; }
+.jet-streak.s4 { --rot: 34deg; --delay: .045s; }
+@keyframes jetRing { 0% { opacity: 0; transform: scale(.3); } 14% { opacity: .95; } 55% { opacity: .55; transform: scale(1.12); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes jetStreak { 0% { opacity: 0; transform: rotate(var(--rot)) translateX(2px) scaleX(.3); } 18% { opacity: .95; } 60% { opacity: .7; } 100% { opacity: 0; transform: rotate(var(--rot)) translateX(36px) scaleX(1.2); } }
 .dash-ghost.flip { --ghost-flip: -1; }
 .dirt-burst { position: absolute; width: 120px; height: 36px; border-radius: 50%; background: radial-gradient(ellipse, rgba(180,140,90,.55), transparent 70%); transform: translate(-50%, -50%); animation: dustFade .5s ease-out forwards; }
 .sound-wave { position: absolute; height: 92px; border-radius: 50%; background: radial-gradient(ellipse at left, rgba(197, 255, 238, .92), rgba(92, 198, 178, .45) 55%, transparent 78%); box-shadow: 0 0 16px rgba(110, 220, 200, .35); transform: translate(-50%, -50%); animation: soundFade .35s ease-out forwards; }
 .enemy.resonating img { filter: drop-shadow(0 0 12px rgba(96, 210, 190, .85)) brightness(1.06); }
 .enemy.healed img { filter: drop-shadow(0 0 10px rgba(142, 227, 107, .95)) brightness(1.07); }
 .enemy.buffed img { filter: drop-shadow(0 0 10px rgba(255, 170, 70, .95)) brightness(1.08); }
-.enemy.cone::before { content: ""; position: absolute; left: 50%; top: 52%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(255, 176, 84, .55); background: radial-gradient(ellipse, rgba(255, 168, 76, .12), transparent 68%); pointer-events: none; }
-.enemy.basic::before { content: ""; position: absolute; left: 50%; top: 52%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(143, 225, 118, .5); background: radial-gradient(ellipse, rgba(126, 216, 106, .12), transparent 68%); pointer-events: none; }
+.enemy.cone::before { content: ""; position: absolute; left: 50%; top: 52%; width: 611%; height: 355%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(255, 176, 84, .55); background: radial-gradient(ellipse, rgba(255, 168, 76, .12), transparent 68%); pointer-events: none; }
+.enemy.basic::before { content: ""; position: absolute; left: 50%; top: 52%; width: 500%; height: 290%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(143, 225, 118, .5); background: radial-gradient(ellipse, rgba(126, 216, 106, .12), transparent 68%); pointer-events: none; }
 .player.slowed .rig-body-wrap { filter: drop-shadow(0 0 10px rgba(120, 168, 226, .9)) saturate(.7) brightness(1.04); }
 .combat-text.slow { color: #cfe3ff; text-shadow: 0 2px 4px #23456e; }
 .combat-text.sonic { color: #c7fff2; text-shadow: 0 2px 4px #0e5a50; }
@@ -225,6 +238,7 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
   .enemy.hit-heavy img { filter: brightness(1.75) sepia(.35) saturate(1.8); }
   .player.hurt img { filter: brightness(1.6) sepia(.7) saturate(2.4); }
   .run-dust { display: none; }
+  .jump-jet { display: none; }
 }
 
 

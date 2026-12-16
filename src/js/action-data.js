@@ -121,13 +121,13 @@
       }
     },
     enemies: {
-      basic: { name: '奶豆', image: 'assets/enemies/naidou.png', hp: 60, speed: 62, damage: 8, range: 58, interval: 1.2, windup: 0.35, xp: 8, knockbackResist: 1, scale: 1, heal: { radius: 220, amount: 10, interval: 1 } },
+      basic: { name: '奶豆', image: 'assets/enemies/naidou.png', hp: 60, speed: 62, damage: 8, range: 58, interval: 1.2, windup: 0.35, xp: 8, knockbackResist: 1, scale: 1, heal: { radius: 180, amount: 6, interval: 1.5 } },
       cone: { name: '肥嘟嘟', image: 'assets/enemies/feidudu.png', hp: 100, speed: 58, damage: 10, range: 62, interval: 1.3, windup: 0.4, xp: 12, knockbackResist: 0.9, scale: 1, aura: { radius: 220, attackMul: 1.25 } },
-      bucket: { name: '牛来', image: 'assets/enemies/niulai.png', hp: 180, speed: 48, damage: 14, range: 66, interval: 1.5, windup: 0.5, xp: 18, knockbackResist: 0.55, scale: 1, shieldAura: { radius: 220, amount: 60, interval: 4 } },
+      bucket: { name: '牛来', image: 'assets/enemies/niulai.png', hp: 180, speed: 48, damage: 14, range: 66, interval: 1.5, windup: 0.5, xp: 18, knockbackResist: 0.55, scale: 1, shieldAura: { radius: 180, amount: 40, interval: 6, breakDelay: 2 } },
       runner: { name: '豆脚', image: 'assets/enemies/doujiao.png', hp: 45, speed: 105, damage: 6, range: 54, interval: 0.9, windup: 0.25, xp: 6, knockbackResist: 1.2, scale: 0.92 },
       brute: { name: '唐包', image: 'assets/enemies/tangbao.png', hp: 260, speed: 38, damage: 16, range: 78, interval: 1.8, windup: 0.6, xp: 26, knockbackResist: 0.35, scale: 1.45, aura: { radius: 160, damage: 4, interval: 0.5 } },
       spitter: { name: '噜噜', image: 'assets/enemies/lulu.png', hp: 72, speed: 52, damage: 10, range: 280, interval: 2.2, windup: 0.45, xp: 14, knockbackResist: 1, scale: 1, ranged: { range: 280, interval: 2.2, windup: 0.45, shotSpeed: 330 } },
-      elite: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 340, speed: 52, damage: 18, range: 70, interval: 1.4, windup: 0.5, xp: 35, knockbackResist: 0.35, scale: 1.3, ranged: { range: 300, interval: 1.8, windup: 0.45, shotSpeed: 350, damageMul: 0.65 }, phase2At: 0.5, phase2SpeedMul: 1.55, phase2IntervalMul: 0.75 }
+      elite: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 340, speed: 52, damage: 18, range: 70, interval: 1.4, windup: 0.5, xp: 35, knockbackResist: 0.35, scale: 1.3, ranged: { range: 300, interval: 2.0, windup: 0.45, shotSpeed: 350, damageMul: 0.55 }, phase2At: 0.5, phase2SpeedMul: 1.55, phase2IntervalMul: 0.75 }
     },
     boss: {
       name: '奶康',
