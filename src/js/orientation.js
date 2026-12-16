@@ -1,18 +1,25 @@
-/* orientation.js — 手机端游戏页面横屏控制（原生锁定 + CSS 回退）
+/* orientation.js — 全站手机端横屏控制（原生锁定 + CSS 旋转回退）
 
-   - 触摸设备在首次手势后请求全屏并调用 Screen Orientation API
-     lock('landscape')：由系统真正锁定横屏，不受自动旋转开关影响。
-   - 浏览器不支持或被拒绝时（如 iOS Safari、未进入全屏），在竖屏视口下
-     给 html/body 加 force-landscape，用 orientation.css 把整页顺时针旋转
-     90° 呈现横屏；转成横屏后自动移除。两种路径始终保证横屏布局可玩。
-   - 每个游戏页面都加载本脚本，页面切换、返回前台、退出全屏后重新应用。 */
+   - 全部页面（首页、强化、塔防、横版、选关）都加载本脚本；触摸设备在首次
+     手势后请求全屏并调用 Screen Orientation API lock('landscape')：由系统
+     真正锁定横屏，不受自动旋转开关影响（Android Chrome / 部分 X5 内核）。
+   - 浏览器不支持或被拒绝时（iOS Safari、iOS 微信、未进入全屏），在竖屏
+     视口下给 html/body 加 force-landscape：用 orientation.css 把整页顺时针
+     旋转 90° 呈现横屏，转成真实横屏后自动移除。
+   - sync() 会把实测视口写入 CSS 变量（--ol-width/--ol-height 为旋转后
+     body 的宽高，--vl-width/--vl-height 为逻辑横屏视口），并在移动端横屏
+     （真实横屏或旋转回退）时加 landscape-mode 类，供各页紧凑布局与滚动修复
+     共用，避免 100vh 在微信内置浏览器里与可视区域不一致。
+   - 每个页面切换、返回前台、退出全屏、可视视口变化后都会重新应用。 */
 (function (root) {
   'use strict';
 
   const doc = root.document;
   const FORCE_CLASS = 'force-landscape';
+  const LANDSCAPE_CLASS = 'landscape-mode';
   let locked = false;
   let rotated = false;
+  let landscapeMode = false;
   let activating = null;
   let lastGestureAt = 0;
 
@@ -53,11 +60,43 @@
     }
   }
 
-  // 竖屏且处于移动端：无论原生锁定是否成功都先给出横屏布局；原生锁定成功后
-  // 系统旋转视口，下一次 sync() 会自动移除旋转类。
+  function applyLandscapeClass(value) {
+    if (doc.documentElement && doc.documentElement.classList) {
+      doc.documentElement.classList.toggle(LANDSCAPE_CLASS, value);
+    }
+    if (doc.body && doc.body.classList) {
+      doc.body.classList.toggle(LANDSCAPE_CLASS, value);
+    }
+  }
+
+  function setMetric(name, value) {
+    const style = doc.documentElement && doc.documentElement.style;
+    if (!style || typeof style.setProperty !== 'function') return;
+    try { style.setProperty(name, `${value}px`); } catch {}
+  }
+
+  // 同步实测视口到 CSS 变量；用 px 而不是 100vh/100vw，避免微信内置浏览器
+  // 地址栏/工具栏导致旋转后的容器高于可视区域、底部按钮被裁掉。
+  function applyMetrics(width, height, isRotated) {
+    const logicalWidth = isRotated ? height : width;
+    const logicalHeight = isRotated ? width : height;
+    setMetric('--ol-width', isRotated ? height : width);
+    setMetric('--ol-height', isRotated ? width : height);
+    setMetric('--vl-width', logicalWidth);
+    setMetric('--vl-height', logicalHeight);
+  }
+
+  // 竖屏移动端自动应用旋转回退；真实横屏或桌面不旋转，只维护横屏模式类。
   function sync() {
-    rotated = isMobileViewport() && isPortrait();
+    const width = innerWidth();
+    const height = innerHeight();
+    rotated = isMobileViewport() && height > width;
+    const logicalWidth = rotated ? height : width;
+    const logicalHeight = rotated ? width : height;
+    landscapeMode = isMobileViewport() && logicalWidth > logicalHeight;
     applyClasses(rotated);
+    applyLandscapeClass(landscapeMode);
+    applyMetrics(width, height, rotated);
     return rotated;
   }
 
@@ -173,6 +212,7 @@
       });
       root.addEventListener('pageshow', onViewportChange);
       root.addEventListener('pointerup', onGesture, true);
+      root.addEventListener('touchend', onGesture, true);
       root.addEventListener('click', onGesture, true);
       root.addEventListener('keydown', onGesture, true);
     }
@@ -181,6 +221,15 @@
       doc.addEventListener('webkitfullscreenchange', onFullscreenChange);
       doc.addEventListener('visibilitychange', onViewportChange);
     }
+    // iOS 微信地址栏伸缩只触发 visualViewport resize，不一定会触发 window.resize。
+    if (root.visualViewport && typeof root.visualViewport.addEventListener === 'function') {
+      root.visualViewport.addEventListener('resize', onViewportChange);
+    }
+    try {
+      if (root.screen && root.screen.orientation && typeof root.screen.orientation.addEventListener === 'function') {
+        root.screen.orientation.addEventListener('change', onViewportChange);
+      }
+    } catch {}
   }
 
   // 逻辑视口：竖屏旋转回退时宽高互换，供布局缩放与断点判断使用。
@@ -226,6 +275,7 @@
 
   const api = {
     FORCE_CLASS,
+    LANDSCAPE_CLASS,
     sync,
     activate,
     requestLandscapeLock: lockLandscape,
@@ -234,6 +284,7 @@
     point,
     rect,
     isRotated: () => rotated,
+    isLandscapeMode: () => landscapeMode,
     isLocked: () => locked,
     isFullscreen,
     isTouchDevice,

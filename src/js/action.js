@@ -28,6 +28,8 @@
   const bossBar = document.getElementById('bossBar');
   const bossFill = document.getElementById('bossFill');
   const overlay = document.getElementById('overlay');
+  const touchSettingsPanel = document.getElementById('touchSettings');
+  const joystickEl = document.getElementById('touchJoystick');
 
   let audioContext;
   let naikangEntranceAudio;
@@ -208,6 +210,161 @@
   const KEYBOARD_TIP = 'A/D 移动 · 空格跳跃 · J 普攻 · K 重击 · L 音波 · Shift 冲刺';
   const TOUCH_TIP = '左下移动/跳跃/冲刺 · 右下普攻/重击/音波';
 
+  // ---------- 触控设置（I-2 / I-3）：仅作用于触控按键，不影响键盘与玩法 ----------
+  const TOUCH_SETTINGS_KEY = 'nailong-action-touch-settings-v1';
+  const DEFAULT_TOUCH_SETTINGS = Object.freeze({
+    dirMode: 'dpad', size: 125, opacity: 90, leftX: 0, leftY: 0, rightX: 0, rightY: 0
+  });
+  const JOY_DEADZONE = 0.28;
+  const joystickState = { pointerId: null, axis: 0, left: false, right: false };
+  let settingsReturnStatus = null;
+
+  function clampSetting(value, min, max, fallback) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(num)));
+  }
+
+  function sanitizeTouchSettings(raw) {
+    const source = raw && typeof raw === 'object' ? raw : {};
+    return {
+      dirMode: source.dirMode === 'joystick' ? 'joystick' : 'dpad',
+      size: clampSetting(source.size, 80, 160, DEFAULT_TOUCH_SETTINGS.size),
+      opacity: clampSetting(source.opacity, 30, 100, DEFAULT_TOUCH_SETTINGS.opacity),
+      leftX: clampSetting(source.leftX, 0, 160, 0),
+      leftY: clampSetting(source.leftY, 0, 160, 0),
+      rightX: clampSetting(source.rightX, 0, 160, 0),
+      rightY: clampSetting(source.rightY, 0, 160, 0)
+    };
+  }
+
+  function readTouchSettings() {
+    try {
+      const storage = window.localStorage;
+      const raw = storage && typeof storage.getItem === 'function' ? storage.getItem(TOUCH_SETTINGS_KEY) : null;
+      return sanitizeTouchSettings(raw ? JSON.parse(raw) : null);
+    } catch {
+      return { ...DEFAULT_TOUCH_SETTINGS };
+    }
+  }
+
+  function syncTouchSettingsControls() {
+    document.querySelectorAll('[data-ts]').forEach(input => {
+      const key = input.dataset.ts;
+      if (Object.prototype.hasOwnProperty.call(touchSettings, key)) input.value = String(touchSettings[key]);
+    });
+    document.querySelectorAll('[data-ts-out]').forEach(output => {
+      const key = output.dataset.tsOut;
+      const value = touchSettings[key];
+      output.textContent = key === 'size' || key === 'opacity' ? `${value}%` : String(value);
+    });
+    document.querySelectorAll('[data-dir-mode]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.dirMode === touchSettings.dirMode));
+    });
+  }
+
+  function applyTouchSettings(next) {
+    touchSettings = sanitizeTouchSettings(next);
+    const style = document.documentElement && document.documentElement.style;
+    if (style && typeof style.setProperty === 'function') {
+      style.setProperty('--touch-scale', String(touchSettings.size / 100));
+      style.setProperty('--touch-opacity', String(touchSettings.opacity / 100));
+      style.setProperty('--touch-left-x', `${touchSettings.leftX}px`);
+      style.setProperty('--touch-left-y', `${-touchSettings.leftY}px`);
+      style.setProperty('--touch-right-x', `${-touchSettings.rightX}px`);
+      style.setProperty('--touch-right-y', `${-touchSettings.rightY}px`);
+    }
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('joystick-mode', touchSettings.dirMode === 'joystick');
+    }
+    return touchSettings;
+  }
+
+  function saveTouchSettings(patch) {
+    const previousMode = touchSettings.dirMode;
+    applyTouchSettings({ ...touchSettings, ...(patch || {}) });
+    if (previousMode === 'joystick' && touchSettings.dirMode !== 'joystick') resetJoystick();
+    try {
+      if (window.localStorage && typeof window.localStorage.setItem === 'function') {
+        window.localStorage.setItem(TOUCH_SETTINGS_KEY, JSON.stringify(touchSettings));
+      }
+    } catch {}
+    syncTouchSettingsControls();
+    return { ...touchSettings };
+  }
+
+  function setJoystickAxis(axis, active = true) {
+    const value = active ? Math.max(-1, Math.min(1, Number(axis) || 0)) : 0;
+    joystickState.axis = value;
+    const left = Boolean(active) && value <= -JOY_DEADZONE;
+    const right = Boolean(active) && value >= JOY_DEADZONE;
+    if (left !== joystickState.left) {
+      joystickState.left = left;
+      if (left) keys.add('ArrowLeft'); else keys.delete('ArrowLeft');
+    }
+    if (right !== joystickState.right) {
+      joystickState.right = right;
+      if (right) keys.add('ArrowRight'); else keys.delete('ArrowRight');
+    }
+    if (joystickEl) {
+      joystickEl.classList.toggle('active', Boolean(active));
+      joystickEl.classList.toggle('left', left);
+      joystickEl.classList.toggle('right', right);
+      if (joystickEl.style && typeof joystickEl.style.setProperty === 'function') {
+        const offset = Math.round(32 * (touchSettings.size / 100));
+        joystickEl.style.setProperty('--joy-x', `${value * offset}px`);
+      }
+    }
+    return value;
+  }
+
+  function resetJoystick() {
+    joystickState.pointerId = null;
+    setJoystickAxis(0, false);
+  }
+
+  // 把指针事件换算成摇杆所在元素的局部水平轴（兼容 force-landscape 旋转）。
+  function joystickAxisFromEvent(event) {
+    if (!joystickEl) return 0;
+    const screenRect = joystickEl.getBoundingClientRect();
+    let localRect = screenRect;
+    let point = { x: event.clientX, y: event.clientY };
+    if (Orientation && typeof Orientation.rect === 'function' && typeof Orientation.point === 'function') {
+      localRect = Orientation.rect(screenRect);
+      point = Orientation.point(event.clientX, event.clientY);
+    }
+    const center = localRect.left + localRect.width / 2;
+    const max = Math.max(28, localRect.width / 2 - localRect.height * 0.45);
+    return Math.max(-1, Math.min(1, (point.x - center) / max));
+  }
+
+  function openTouchSettings() {
+    if (!touchSettingsPanel) return;
+    if (state.status === 'playing') {
+      settingsReturnStatus = 'playing';
+      state.status = 'paused';
+    } else {
+      settingsReturnStatus = null;
+    }
+    keys.clear();
+    releaseTouchInputs();
+    document.body.classList.add('touch-settings-open');
+    syncTouchSettingsControls();
+    DialogA11y.open(touchSettingsPanel, { onEscape: closeTouchSettings });
+  }
+
+  function closeTouchSettings() {
+    if (!touchSettingsPanel) return;
+    if (touchSettingsPanel.classList.contains('visible')) DialogA11y.close(touchSettingsPanel);
+    document.body.classList.remove('touch-settings-open');
+    if (settingsReturnStatus === 'playing' && state.status === 'paused') state.status = 'playing';
+    settingsReturnStatus = null;
+  }
+
+  let touchSettings = readTouchSettings();
+  applyTouchSettings(touchSettings);
+  syncTouchSettingsControls();
+
   function pressTouch(code, pointerId) {
     if (!touchPointers.has(pointerId)) touchPointers.set(pointerId, code);
     touchHeld.set(code, (touchHeld.get(code) || 0) + 1);
@@ -237,6 +394,7 @@
     touchHeld.clear();
     keys.delete('ArrowLeft');
     keys.delete('ArrowRight');
+    resetJoystick();
     document.querySelectorAll('[data-touch]').forEach(button => button.classList.remove('pressed'));
   };
   const playerEl = document.createElement('div');
@@ -1641,7 +1799,7 @@
         <span class="eyebrow">玩法说明</span>
         <h2>奶家人的奇妙冒险</h2>
         <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 普攻三连，空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
-        <p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。</p>
+        <p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。点右上角「设置」可在方向键与虚拟摇杆之间切换，并调节按钮大小、透明度与位置。</p>
         <p>击杀敌人获得经验，升级时三选一强化。闯关模式逐段清怪后挑战奶康；无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
         <p>敌方机制：豆脚被近战击倒会减速奶娃（远程击杀不触发）；奶豆治疗、肥嘟嘟加攻、牛来套盾附近敌人；噜噜投掷橘子；唐包降智光环持续扣血且无视受击无敌帧；咕咕嘎嘎半血后转近战狂暴；奶康发射降维子弹（可起跳躲避）并召唤援军。</p>
         <p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p>
@@ -1655,6 +1813,13 @@
 
   const GAME_KEYS = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'ShiftLeft', 'ShiftRight', 'KeyP', 'Escape']);
   window.addEventListener('keydown', event => {
+    if (touchSettingsPanel && touchSettingsPanel.classList.contains('visible')) {
+      if (event.code === 'Escape') {
+        event.preventDefault();
+        closeTouchSettings();
+      }
+      return;
+    }
     const overlayOpen = overlay.classList.contains('visible');
     const interactive = event.target && typeof event.target.closest === 'function'
       && event.target.closest('button, a, input, select, textarea');
@@ -1708,6 +1873,54 @@
     button.addEventListener('lostpointercapture', end);
     button.addEventListener('contextmenu', event => event.preventDefault());
   });
+
+  if (joystickEl) {
+    const moveJoystick = event => {
+      if (joystickState.pointerId !== event.pointerId) return;
+      event.preventDefault();
+      setJoystickAxis(joystickAxisFromEvent(event), true);
+    };
+    const endJoystick = event => {
+      if (joystickState.pointerId !== event.pointerId) return;
+      resetJoystick();
+    };
+    joystickEl.addEventListener('pointerdown', event => {
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      initAudio();
+      joystickState.pointerId = event.pointerId;
+      if (typeof joystickEl.setPointerCapture === 'function') {
+        try { joystickEl.setPointerCapture(event.pointerId); } catch {}
+      }
+      setJoystickAxis(joystickAxisFromEvent(event), true);
+    });
+    joystickEl.addEventListener('pointermove', moveJoystick);
+    joystickEl.addEventListener('pointerup', endJoystick);
+    joystickEl.addEventListener('pointercancel', endJoystick);
+    joystickEl.addEventListener('lostpointercapture', endJoystick);
+    joystickEl.addEventListener('contextmenu', event => event.preventDefault());
+  }
+
+  if (touchSettingsPanel) {
+    touchSettingsPanel.addEventListener('click', event => {
+      if (event.target === touchSettingsPanel) closeTouchSettings();
+    });
+  }
+  document.getElementById('touchSettingsButton')?.addEventListener('click', openTouchSettings);
+  document.getElementById('touchSettingsDone')?.addEventListener('click', closeTouchSettings);
+  document.getElementById('touchSettingsReset')?.addEventListener('click', () => {
+    saveTouchSettings({ ...DEFAULT_TOUCH_SETTINGS });
+  });
+  document.querySelectorAll('[data-dir-mode]').forEach(button => {
+    button.addEventListener('click', () => saveTouchSettings({ dirMode: button.dataset.dirMode }));
+  });
+  document.querySelectorAll('[data-ts]').forEach(input => {
+    const key = input.dataset.ts;
+    const update = () => saveTouchSettings({ [key]: Number(input.value) });
+    input.addEventListener('input', update);
+    input.addEventListener('change', update);
+  });
+
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => {
     if (Orientation && typeof Orientation.sync === 'function') Orientation.sync();
@@ -1744,6 +1957,9 @@
     state, spawnEnemy, spawnBoss, damageEnemy, update, updateLevelFlow,
     startScreen, hurtPlayer, gainXp, winLevel, finishEndless, resetActionGame,
     resize, pressTouch, releaseTouch, syncTouchUi, effectiveViewport,
+    setTouchSettings: saveTouchSettings, getTouchSettings: () => ({ ...touchSettings }),
+    DEFAULT_TOUCH_SETTINGS: { ...DEFAULT_TOUCH_SETTINGS }, TOUCH_SETTINGS_KEY,
+    setJoystickAxis, openTouchSettings, closeTouchSettings, joystickAxisFromEvent,
     applyModeBUpgrades, getUpgradeMultiplier, tryHeavy, tryFire, tryDash, showHelp
   };
 })();

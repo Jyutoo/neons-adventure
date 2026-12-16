@@ -1,9 +1,13 @@
 /* orientation.css — 竖屏设备的 CSS 横屏回退（与 js/orientation.js 配套）
-   orientation.js 在无法原生锁定横屏时给 html/body 加 force-landscape，
-   整页顺时针旋转 90°，页面局部宽度变为视口高度、局部高度变为视口宽度。 */
+   orientation.js 在无法原生锁定横屏时给 html/body 加 force-landscape：
+   body 固定定位并顺时针旋转 90°，宽高使用 JS 实测后写入的 --ol-width /
+   --ol-height（px），逻辑横屏视口写入 --vl-width / --vl-height。
+   使用 px 变量而不是 100vh/100vw，可避免微信内置浏览器地址栏/工具栏导致
+   旋转后的页面高于可视区域、底部“开始/开始闯关”按钮被裁切或无法点击。 */
 html.force-landscape {
-  overflow: hidden;
+  width: 100%;
   height: 100%;
+  overflow: hidden;
   overscroll-behavior: none;
 }
 
@@ -11,22 +15,29 @@ html.force-landscape body {
   position: fixed;
   top: 0;
   left: 100vw;
+  left: var(--ol-height, 100vw);
   width: 100vh;
+  width: var(--ol-width, 100vh);
   height: 100vw;
+  height: var(--ol-height, 100vw);
+  min-width: 0;
   min-height: 0;
+  max-width: none;
+  max-height: none;
   margin: 0;
   transform: rotate(90deg);
   transform-origin: 0 0;
   overflow-x: hidden;
   overflow-y: auto;
-  overscroll-behavior: none;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 @supports (width: 100dvh) {
   html.force-landscape body {
-    left: 100dvw;
-    width: 100dvh;
-    height: 100dvw;
+    left: var(--ol-height, 100dvw);
+    width: var(--ol-width, 100dvh);
+    height: var(--ol-height, 100dvw);
   }
 }

@@ -202,6 +202,33 @@ header {
   .upgrade-cost { font-size: 13px; }
   .upgrade-button { min-height: 42px; padding: 10px 20px; }
 }
+/* 手机横屏（真实横屏与 force-landscape 旋转回退）：压缩头部与卡片，列表可纵向滚动 */
+html.landscape-mode .upgrade-shell { width: calc(100% - 20px); padding: 6px 0 20px; gap: 8px; }
+html.landscape-mode header { min-height: 0; padding: 6px 12px; gap: 10px; border-radius: 12px; flex-wrap: nowrap; }
+html.landscape-mode .header-info h1 { font-size: 18px; line-height: 1.2; }
+html.landscape-mode .header-stats { font-size: 11px; }
+html.landscape-mode .milkcoin-display { padding: 5px 8px; font-size: 11px; gap: 5px; }
+html.landscape-mode .header-stats strong { font-size: 16px; }
+html.landscape-mode .ghost-button { padding: 6px 10px; min-height: 32px; font-size: 12px; border-radius: 9px; }
+html.landscape-mode .baby-showcase { padding: 6px 12px; gap: 10px; border-radius: 12px; }
+html.landscape-mode .baby-image { width: 36px; height: 44px; }
+html.landscape-mode .baby-desc { font-size: 11px; line-height: 1.5; }
+html.landscape-mode .upgrade-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+html.landscape-mode .upgrade-card { padding: 10px; gap: 6px; border-radius: 12px; }
+html.landscape-mode .card-header { gap: 6px; }
+html.landscape-mode .char-icon { width: 30px; height: 34px; }
+html.landscape-mode .char-name { font-size: 15px; }
+html.landscape-mode .card-level { gap: 6px; }
+html.landscape-mode .level-label { min-width: 26px; font-size: 10px; }
+html.landscape-mode .level-bar { font-size: 10px; letter-spacing: 1px; }
+html.landscape-mode .card-effects { padding: 6px 7px; gap: 3px; border-radius: 8px; }
+html.landscape-mode .effect-row { font-size: 10px; line-height: 1.35; gap: 4px; }
+html.landscape-mode .effect-mode { padding: 1px 4px; font-size: 9px; }
+html.landscape-mode .card-action { gap: 5px; }
+html.landscape-mode .upgrade-cost { font-size: 10px; }
+html.landscape-mode .upgrade-button { min-height: 32px; padding: 5px 9px; font-size: 11px; border-radius: 8px; }
+html.landscape-mode .card-locked, html.landscape-mode .card-maxed { min-height: 32px; padding: 6px 8px; font-size: 11px; line-height: 16px; border-radius: 8px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   .upgrade-card:hover, .upgrade-button:hover:not(:disabled) { transform: none; }

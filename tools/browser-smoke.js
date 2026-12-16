@@ -322,17 +322,34 @@ async function main() {
       return '弹窗语义/焦点圈定/Esc 归还通过';
     });
 
-    await step('首页（390×844）与减少动态效果', async () => {
+    await step('首页（390×844）与减少动态效果：强制横屏、模式卡首屏可点', async () => {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await cdp.viewport(390, 844);
       await cdp.navigate(`${base}/index.html`);
       await noHorizontalOverflow(cdp, '首页窄屏');
+      const menu = await cdp.evaluate(`(() => {
+        const card = document.querySelector('.mode-card.adventure');
+        const r = card.getBoundingClientRect();
+        const hit = r.width > 0 ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+        return {
+          rotated: document.documentElement.classList.contains('force-landscape') && document.body.classList.contains('force-landscape'),
+          landscapeMode: document.documentElement.classList.contains('landscape-mode'),
+          transform: getComputedStyle(document.body).transform,
+          cardInView: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight + 1 && r.left >= 0 && r.right <= innerWidth + 1,
+          hitCard: !!(hit && hit.closest('.mode-card'))
+        };
+      })()`);
+      must(menu.rotated && menu.landscapeMode && menu.transform !== 'none', '首页竖屏未强制横屏显示');
+      must(menu.cardInView, '首页模式卡在横屏首屏不可见');
+      must(menu.hitCard, '首页模式卡被遮挡或无法点击');
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
       await sleep(120);
       const transition = await cdp.evaluate(`getComputedStyle(document.querySelector('.mode-card')).transitionDuration`);
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
       must(transition === '0s', `减动效下模式卡仍有过渡：${transition}`);
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       noErrors(cdp, '首页窄屏');
-      return '无横向溢出，减动效过渡为 0s';
+      return '自动横屏、模式卡首屏可见可点、减动效过渡为 0s';
     });
 
     await step('塔防桌面（1280×900）：选关主页、开局种植、帮助弹窗键盘恢复', async () => {
@@ -375,6 +392,31 @@ async function main() {
       must(orientation.transform !== 'none', '塔防横屏回退未旋转 body');
       must(/326px/.test(orientation.cols), `塔防横屏未切换左棋盘右卡牌栏：${orientation.cols}`);
       await noHorizontalOverflow(cdp, '塔防手机横屏回退');
+      const home = await cdp.evaluate(`(() => {
+        const screen = document.getElementById('homeScreen');
+        const btn = document.getElementById('homeStartButton');
+        const r = btn.getBoundingClientRect();
+        const hit = r.width > 0 ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+        return {
+          landscapeMode: document.documentElement.classList.contains('landscape-mode'),
+          inView: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight + 1 && r.left >= 0 && r.right <= innerWidth + 1,
+          hit: !!(hit && (hit === btn || btn.contains(hit))),
+          cols: getComputedStyle(document.querySelector('.home-main')).gridTemplateColumns,
+          scrollable: screen.scrollHeight > screen.clientHeight
+        };
+      })()`);
+      must(home.landscapeMode, '塔防选关主页未进入横屏紧凑模式');
+      must(home.inView && home.hit, '塔防选关主页开始按钮在首屏不可见或被遮挡');
+      must(home.cols.split(' ').length >= 2, `塔防选关主页未切换双列布局：${home.cols}`);
+      const startedFromHome = await cdp.evaluate(`(() => {
+        const btn = document.getElementById('homeStartButton');
+        const r = btn.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        (hit && (hit.closest('button') || hit) || btn).click();
+        const a = window.__nailongTower;
+        return { homeHidden: !document.getElementById('homeScreen').classList.contains('visible'), state: a.game.state };
+      })()`);
+      must(startedFromHome.homeHidden && startedFromHome.state === 'running', '点击首屏开始按钮未能进入对局');
       const result = await cdp.evaluate(`(() => {
         const a = window.__nailongTower; a.game.sound = false; a.startLevel(1); a.game.custard = 500;
         const card = document.querySelector('.unit-card[data-type="egg"]');
@@ -397,6 +439,34 @@ async function main() {
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       noErrors(cdp, '塔防手机');
       return '自动横屏布局、点选种植成功、卡牌无裁切';
+    });
+
+    await step('塔防横屏矮视口（844×200）：选关主页可滚动、开始按钮可点', async () => {
+      await cdp.viewport(844, 200);
+      await cdp.navigate(`${base}/game.html`);
+      const scrolled = await cdp.evaluate(`(() => {
+        const screen = document.getElementById('homeScreen');
+        const before = { canScroll: screen.scrollHeight > screen.clientHeight + 1, top: 0 };
+        screen.scrollTop = 0;
+        screen.scrollTop = screen.scrollHeight;
+        const btn = document.getElementById('homeStartButton');
+        const r = btn.getBoundingClientRect();
+        const hit = r.width > 0 ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+        return {
+          before,
+          afterTop: screen.scrollTop,
+          landscapeMode: document.documentElement.classList.contains('landscape-mode'),
+          hit: !!(hit && (hit === btn || btn.contains(hit))),
+          overflowX: document.documentElement.scrollWidth > innerWidth + 1
+        };
+      })()`);
+      must(scrolled.landscapeMode, '塔防矮视口未进入横屏紧凑模式');
+      must(scrolled.before.canScroll, '矮视口下选关主页不可滚动');
+      must(scrolled.afterTop > scrolled.before.top, '选关主页滚动未生效');
+      must(scrolled.hit, '滚动后开始按钮仍不可点击');
+      must(!scrolled.overflowX, '矮视口选关主页出现横向溢出');
+      noErrors(cdp, '塔防矮视口');
+      return '矮视口可滚动，滚动后开始按钮可点';
     });
 
     await step('横版桌面：升级弹窗 Tab+空格选择、暂停 Esc 恢复', async () => {
@@ -449,6 +519,27 @@ async function main() {
       await sleep(350);
       const advanced = await cdp.evaluate(`window.__nailong.state.time`);
       must(advanced > portrait.time, '自动横屏后战场被冻结，时间未推进');
+      const portraitSettings = await cdp.evaluate(`(() => {
+        const a = window.__nailong;
+        const btn = document.getElementById('touchSettingsButton');
+        const visible = getComputedStyle(btn).display !== 'none';
+        btn.click();
+        const panel = document.getElementById('touchSettings');
+        const card = panel.querySelector('.touch-settings-card');
+        const r = card.getBoundingClientRect();
+        const opened = {
+          visible: panel.classList.contains('visible'),
+          paused: a.state.status === 'paused',
+          controlsHidden: getComputedStyle(document.getElementById('touchControls')).display === 'none',
+          fits: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1
+        };
+        document.getElementById('touchSettingsDone').click();
+        return { visible, opened, resumed: a.state.status === 'playing' };
+      })()`);
+      must(portraitSettings.visible, '触控界面未显示设置入口');
+      must(portraitSettings.opened.visible && portraitSettings.opened.paused && portraitSettings.opened.controlsHidden, '设置面板打开后未暂停或未隐藏触控按键');
+      must(portraitSettings.opened.fits, '旋转横屏下设置面板超出视口');
+      must(portraitSettings.resumed, '关闭设置面板后未恢复游戏');
       await cdp.viewport(844, 390);
       await sleep(300);
       const landscape = await cdp.evaluate(`(() => {
@@ -466,32 +557,103 @@ async function main() {
       must(!landscape.rotated, '真实横屏后旋转回退类未移除');
       must(landscape.touchUi && landscape.controls === 'flex', '横屏触控层未显示');
       must(landscape.moved, '触控右键未移动奶娃');
+      const settings = await cdp.evaluate(`(() => {
+        const a = window.__nailong;
+        document.getElementById('touchSettingsButton').click();
+        const panel = document.getElementById('touchSettings');
+        const opened = { visible: panel.classList.contains('visible'), paused: a.state.status === 'paused' };
+        const setRange = (key, value) => {
+          const input = document.querySelector('[data-ts="' + key + '"]');
+          input.value = String(value);
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        setRange('size', 150); setRange('opacity', 60); setRange('leftX', 25);
+        document.querySelector('[data-dir-mode="joystick"]').click();
+        const rootStyle = document.documentElement.style;
+        const applied = {
+          scale: rootStyle.getPropertyValue('--touch-scale'),
+          opacity: rootStyle.getPropertyValue('--touch-opacity'),
+          leftX: rootStyle.getPropertyValue('--touch-left-x'),
+          joystick: document.body.classList.contains('joystick-mode'),
+          joyOwnDisplay: getComputedStyle(document.getElementById('touchJoystick')).display,
+          arrowsHidden: getComputedStyle(document.querySelector('.touch-btn[data-touch="ArrowLeft"]')).display === 'none',
+          stored: JSON.parse(localStorage.getItem('nailong-action-touch-settings-v1') || 'null')
+        };
+        document.getElementById('touchSettingsDone').click();
+        applied.jumpWidth = Math.round(document.querySelector('.touch-btn[data-touch="Jump"]').getBoundingClientRect().width);
+        applied.joyShown = getComputedStyle(document.getElementById('touchJoystick')).display !== 'none' && applied.joyOwnDisplay !== 'none';
+        applied.attackOpacity = Number(getComputedStyle(document.querySelector('.touch-btn[data-touch="KeyJ"]')).opacity);
+        a.resetActionGame(); a.state.sound = false; a.state.spawnQueue = []; a.state.enemies = []; a.state.intermission = 9999;
+        const joy = document.getElementById('touchJoystick');
+        const r = joy.getBoundingClientRect();
+        const x0 = a.state.player.x;
+        joy.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 31, button: 0, clientX: r.left + 6, clientY: r.top + r.height / 2 }));
+        a.update(0.1);
+        const xLeft = a.state.player.x;
+        joy.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 31 }));
+        a.update(0.1);
+        const movedLeft = xLeft < x0;
+        const stopped = Math.abs(a.state.player.x - xLeft) < 1e-9;
+        a.setTouchSettings(a.DEFAULT_TOUCH_SETTINGS);
+        return { opened, applied, joyMovedLeft: movedLeft, joyStopped: stopped, statusAfter: a.state.status, joystickReset: !document.body.classList.contains('joystick-mode') };
+      })()`);
+      must(settings.opened.visible && settings.opened.paused, '横屏设置面板未打开或未暂停');
+      must(settings.applied.scale === '1.5' && settings.applied.opacity === '0.6', `大小/透明度未即时生效：${JSON.stringify(settings.applied)}`);
+      must(settings.applied.leftX === '25px', `左侧位置未即时生效：${settings.applied.leftX}`);
+      must(settings.applied.joystick && settings.applied.joyShown && settings.applied.arrowsHidden, '虚拟摇杆模式未切换显示');
+      must(settings.applied.jumpWidth >= 90, `按钮调大后尺寸未变化：${settings.applied.jumpWidth}`);
+      must(Math.abs(settings.applied.attackOpacity - 0.6) < 0.03, `透明度未应用到按钮：${settings.applied.attackOpacity}`);
+      must(settings.applied.stored && settings.applied.stored.size === 150 && settings.applied.stored.dirMode === 'joystick', '设置未持久化到 localStorage');
+      must(settings.joyMovedLeft && settings.joyStopped, '虚拟摇杆拖动未控制左右移动或松开未停止');
+      must(settings.statusAfter === 'playing' && settings.joystickReset, '关闭设置后未恢复游戏或未重置方向模式');
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       noErrors(cdp, '横版手机');
-      return '自动横屏不冻结/真实横屏触控移动通过';
+      return '自动横屏不冻结/触控移动/设置即改即用/摇杆移动通过';
     });
 
     await step('横版选关（390×844）与强化页（390×844）：自动横屏、渲染、无溢出', async () => {
       await cdp.viewport(390, 844);
       await cdp.navigate(`${base}/action-levels.html`);
-      const levels = await cdp.evaluate(`(() => ({
-        rotated: document.documentElement.classList.contains('force-landscape'),
-        cols: getComputedStyle(document.querySelector('.level-preview')).gridTemplateColumns,
-        cards: document.querySelectorAll('.level-card').length,
-        overflowX: document.documentElement.scrollWidth > innerWidth + 1
-      }))()`);
-      must(levels.rotated, '横版选关竖屏未自动应用横屏回退');
+      const levels = await cdp.evaluate(`(() => {
+        const btn = document.getElementById('startButton');
+        const r = btn.getBoundingClientRect();
+        const hit = r.width > 0 ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+        const lens = getComputedStyle(document.querySelector('.level-preview'));
+        return {
+          rotated: document.documentElement.classList.contains('force-landscape'),
+          landscapeMode: document.documentElement.classList.contains('landscape-mode'),
+          cols: lens.gridTemplateColumns,
+          cards: document.querySelectorAll('.level-card').length,
+          startInView: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight + 1 && r.left >= 0 && r.right <= innerWidth + 1,
+          startHit: !!(hit && (hit === btn || btn.contains(hit))),
+          overflowX: document.documentElement.scrollWidth > innerWidth + 1
+        };
+      })()`);
+      must(levels.rotated && levels.landscapeMode, '横版选关竖屏未自动应用横屏回退');
       must(/auto|px/.test(levels.cols), '横版选关预览未采用横屏双列布局');
       must(levels.cards > 0, '选关页未渲染关卡');
+      must(levels.startInView && levels.startHit, '横版选关开始按钮在首屏不可见或被遮挡');
       must(!levels.overflowX, '选关页出现横向溢出');
       noErrors(cdp, '横版选关');
       await cdp.navigate(`${base}/upgrade.html`);
-      const upgrade = await cdp.evaluate(`(() => ({ cards: document.querySelectorAll('.upgrade-card').length, overflowX: document.documentElement.scrollWidth > innerWidth + 1, hasBuy: !!document.querySelector('.upgrade-button, .card-maxed, .card-locked') }))()`);
+      const upgrade = await cdp.evaluate(`(() => {
+        const shell = document.querySelector('.upgrade-shell');
+        return {
+          rotated: document.documentElement.classList.contains('force-landscape'),
+          landscapeMode: document.documentElement.classList.contains('landscape-mode'),
+          cards: document.querySelectorAll('.upgrade-card').length,
+          overflowX: document.documentElement.scrollWidth > innerWidth + 1,
+          hasBuy: !!document.querySelector('.upgrade-button, .card-maxed, .card-locked'),
+          canScroll: document.body.scrollHeight > innerHeight || shell.scrollHeight > innerHeight
+        };
+      })()`);
+      must(upgrade.rotated && upgrade.landscapeMode, '强化页竖屏未自动应用横屏回退');
       must(upgrade.cards === 13, `强化页卡片数量异常：${upgrade.cards}`);
       must(!upgrade.overflowX, '强化页出现横向溢出');
       must(upgrade.hasBuy, '强化页未渲染购买/状态区');
+      must(upgrade.canScroll, '强化页在横屏下应可纵向滚动');
       noErrors(cdp, '强化页');
-      return `选关横屏 ${levels.cards} 张、强化 ${upgrade.cards} 张均无横向溢出`;
+      return `选关横屏 ${levels.cards} 张（开始按钮可点）、强化 ${upgrade.cards} 张（可滚动）均无横向溢出`;
     });
   } finally {
     try { await cdp.send('Browser.close'); } catch {}

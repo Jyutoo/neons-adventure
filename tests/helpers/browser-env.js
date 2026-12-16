@@ -17,8 +17,13 @@ function createNode() {
   const classes = new Set();
   const listeners = new Map();
   const attributes = new Map();
+  const styleProps = {};
   const self = {
-    style: { setProperty() {} },
+    style: {
+      _props: styleProps,
+      setProperty(name, value) { styleProps[name] = String(value); },
+      getPropertyValue(name) { return styleProps[name] || ''; }
+    },
     dataset: {},
     children: [],
     innerHTML: '',

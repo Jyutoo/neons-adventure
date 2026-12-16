@@ -74,6 +74,47 @@ button:focus-visible,a:focus-visible { outline:3px solid #527b37; outline-offset
  .mode-copy strong { font-size:23px; letter-spacing:0; } .mode-copy p { margin-top:5px; font-size:13px; line-height:1.65; } .mode-arrow { display:none; }
  .menu-footer { font-size:12px; padding:15px 2px 3px; } .modal-card { padding:28px 22px; } .help-grid { grid-template-columns:1fr; }
 }
+/* ---------- 手机横屏（真实横屏与 force-landscape 旋转回退共用） ----------
+   首页在 844×390 级别横屏里压缩为「顶栏 + 标题 + 两张模式卡」单屏可点，
+   不依赖滚动也能看到并点击两个模式入口；弹窗限制在逻辑视口内可滚动。 */
+html.landscape-mode .menu-bg { position: fixed; inset: 0; }
+html.landscape-mode .menu-shell { width: calc(100% - 20px); margin: 0 auto; padding: 6px 0 8px; }
+html.landscape-mode .site-header { min-height: 0; padding: 6px 12px; gap: 8px; border-radius: 12px; }
+html.landscape-mode .wordmark { font-size: 15px; gap: 5px; }
+html.landscape-mode .wordmark svg { width: 20px; height: 20px; }
+html.landscape-mode .header-actions { gap: 10px; }
+html.landscape-mode .milkcoin-balance { font-size: 12px; gap: 4px; }
+html.landscape-mode .milkcoin-balance svg { width: 18px; height: 20px; }
+html.landscape-mode .milkcoin-balance strong { font-size: 18px; }
+html.landscape-mode .text-button { padding: 4px 0; font-size: 12px; }
+html.landscape-mode .upgrade-entry { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+html.landscape-mode .upgrade-entry svg { width: 14px; height: 14px; }
+html.landscape-mode .hero { min-height: 0; padding: 6px 4px 8px; align-items: center; }
+html.landscape-mode .hero-copy { max-width: 100%; }
+html.landscape-mode .hero h1 { font-size: clamp(28px, 8.5vh, 38px); line-height: 1.08; letter-spacing: 0; }
+html.landscape-mode .subtitle { margin-top: 3px; font-size: 13px; letter-spacing: 2px; }
+html.landscape-mode .hero-description { margin-top: 4px; padding: 3px 7px; border-radius: 7px; background: rgba(246,255,233,.72); font-size: 11px; line-height: 1.45; }
+html.landscape-mode .mode-grid { gap: 10px; }
+html.landscape-mode .mode-card { min-height: 100px; padding: 8px 12px; gap: 10px; flex-wrap: nowrap; justify-content: flex-start; border-radius: 16px; }
+html.landscape-mode .mode-card img { flex: 0 0 50px; width: 50px; height: 62px; }
+html.landscape-mode .mode-copy { flex: 1; min-width: 0; text-align: left; }
+html.landscape-mode .mode-copy strong { font-size: 21px; letter-spacing: 0; }
+html.landscape-mode .mode-copy p { margin-top: 2px; font-size: 11px; line-height: 1.45; }
+html.landscape-mode .mode-arrow { display: grid; width: 30px; height: 30px; font-size: 20px; }
+html.landscape-mode .menu-footer { padding: 6px 4px 0; font-size: 10px; }
+html.landscape-mode .modal { padding: 6px; }
+html.landscape-mode .modal-card { width: min(600px, 96%); max-height: calc(var(--vl-height, 380px) - 12px); padding: 14px 16px; border-radius: 16px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html.landscape-mode .modal-card h2 { margin: 4px 0 8px; font-size: 20px; }
+html.landscape-mode .mode-options { gap: 7px; }
+html.landscape-mode .mode-option { padding: 9px 12px; gap: 2px; border-radius: 11px; }
+html.landscape-mode .mode-option strong { font-size: 15px; }
+html.landscape-mode .mode-option span { font-size: 11px; }
+html.landscape-mode .modal-card small { margin-top: 8px; font-size: 10px; line-height: 1.5; }
+html.landscape-mode .help-card { width: min(720px, 96%); }
+html.landscape-mode .help-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+html.landscape-mode .help-grid section { padding: 8px 9px; border-radius: 10px; }
+html.landscape-mode .help-grid h3 { margin-bottom: 3px; font-size: 13px; }
+html.landscape-mode .help-grid p { font-size: 10px; line-height: 1.5; }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
   .mode-card:hover, .mode-card:active, .mode-option:hover { transform:none; }

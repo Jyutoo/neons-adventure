@@ -1,5 +1,22 @@
 # 优化记录
 
+## 2026-12-16 移动端全站强制横屏、触控设置/摇杆与滚动点击修复（I 批次）
+
+**更新类型：** 移动端适配 / 新功能 / 缺陷修复
+
+**改动内容：**
+- **I-1 全站强制横屏与横屏适配**：`index.html`、`upgrade.html` 补齐 `viewport-fit=cover`、`screen-orientation` / `x5-orientation` / `x5-fullscreen` / `full-screen` / `browsermode` / `x5-page-mode` 声明并加载 `css/orientation.css` + `js/orientation.js`，`game.html`、`action.html`、`action-levels.html` 同步补齐 X5 全屏声明；`orientation.js` 输出 `landscape-mode` 与实测视口变量 `--ol-width/--ol-height`（旋转后 body 宽高）和 `--vl-width/--vl-height`（逻辑视口），监听 `resize` / `orientationchange` / `pageshow` / `visibilitychange` / `fullscreenchange` / `visualViewport.resize` 与屏幕方向变化；`orientation.css` 改用变量定位旋转后的 `body`（`left/width/height` 不再只靠 `100vh/100vw`），补 `overflow-y:auto`、`-webkit-overflow-scrolling:touch`、`touch-action:pan-y`。`menu.css` 新增 `html.landscape-mode` 首页单屏紧凑布局与可滚动弹窗；`styles.css` 新增塔防选关主页双列紧凑布局（左关卡/预览/开始按钮、右图鉴，开始按钮首屏可见可点）与横屏弹窗限高；`action-levels.css`、`upgrade.css` 新增横屏紧凑布局；`game.js` 的关卡轨道定位改为只横向 `scrollLeft/scrollTo`，不再用 `scrollIntoView` 把选关主页纵向滚走、裁掉顶栏或开始按钮。
+- **I-2 触控按键设置**：`action.html` 的 HUD 新增仅在触控界面显示的「设置」按钮（`#touchSettingsButton`），新增独立于缩放舞台的 `#touchSettings` 设置面板（`data-dir-mode` 分段按钮 + `data-ts` 滑杆与读数 + 恢复默认/完成）；`action.js` 新增 `getTouchSettings/setTouchSettings` 与 `nailong-action-touch-settings-v1` 本机持久化：默认按钮大小 125%（原 58/74px → 80/96px）、透明度 90%、位置偏移 0，可调大小 80%–160%、透明度 30%–100%、左右按键水平内移与上移 0–160px，`input` 事件即时写入 `--touch-scale`、`--touch-opacity`、`--touch-left-x/y`、`--touch-right-x/y` 并保存；面板经 `DialogA11y` 管理焦点与 Esc，打开时暂停并释放触控输入/隐藏触控层，关闭恢复；桌面端不显示设置按钮，玩法数值与键盘操作不变。
+- **I-3 方向键 / 虚拟摇杆切换**：`action.html` 新增 `#touchJoystick` 横向摇杆与滑块；`action.css` 定义 `body.joystick-mode` 显示摇杆并隐藏左右方向键的互斥规则；`action.js` 处理摇杆 Pointer 事件，经 `GameOrientation.rect/point` 兼容横屏旋转回退的坐标，按死区 0.28 驱动 `ArrowLeft/ArrowRight`，松手/取消/弹窗/设置打开时归零，支持与跳跃、冲刺、普攻、重击、音波多指并用。
+- **I-4 滚动与点击可用性**：旋转回退下 `body`、`.home-screen`、弹窗与设置面板均成为可滚动容器；首页模式卡、塔防选关主页「开始守护」、横版选关「开始闯关」在横屏首屏可见且通过 `elementFromPoint` 点击测试；矮视口下塔防选关主页可滚动后点击开始按钮进入对局。
+- **测试与文档**：新增 `tests/mobile-controls.test.js`；更新 `tests/helpers/browser-env.js` 记录 `style.setProperty`；扩展 `tools/browser-smoke.js` 至 8 个场景（首页/塔防/选关/强化强制横屏与可点击性、矮视口滚动、设置面板暂停与即时生效、摇杆拖动移动）；同步更新 `README.md`、`AGENTS.md` 移动端契约。
+
+**影响范围：** `src/js/orientation.js`、`src/css/orientation.css`、`src/js/action.js`、`src/css/action.css`、`src/js/game.js`、`src/css/styles.css`、`src/css/menu.css`、`src/css/upgrade.css`、`src/css/action-levels.css`、`src/index.html`、`src/upgrade.html`、`src/game.html`、`src/action.html`、`src/action-levels.html`、`tests/mobile-controls.test.js`（新增）、`tests/helpers/browser-env.js`、`tools/browser-smoke.js`、`README.md`、`AGENTS.md`、`CHANGELOG.md`。
+
+**验证：** 先写 `tests/mobile-controls.test.js` 失败用例再实现；所有修改的 JS 均通过 `node --check`，全量 `node --test tests/*.test.js` 通过；`node tools/browser-smoke.js` 全部场景通过（首页 390×844 旋转回退后模式卡首屏 `elementFromPoint` 命中并可点；塔防 390×844 主页开始按钮命中并进入对局；矮横屏 844×200 主页可滚动且滚动后按钮可点；横版 390×844 竖屏旋转下面板/设置适配并在 844×390 下实测滑杆 150% / 透明度 60% / 左移 25px 即时写入 CSS 变量、localStorage 持久化、摇杆拖动左移与松手停止；选关 390×844 开始按钮首屏命中；强化页可滚动；桌面 1280×900 场景保持通过）；无头 Chrome 截图目视检查首页、塔防选关、横版（方向键/摇杆/设置面板）、选关与强化页。**尚未在 iOS / Android 真机或微信内置浏览器实机验收**；iOS / 微信不支持网页脚本锁定系统方向时仍以 CSS 旋转回退呈现横屏布局。
+
+---
+
 ## 2026-12-16 手机端双模式自动横屏与方向保持（orientation）
 
 **更新类型：** 移动端适配 / 缺陷修复

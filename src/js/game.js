@@ -638,8 +638,19 @@ function renderLevelTrack() {
   }
   $('levelTrack').innerHTML = nodes.join('');
   requestAnimationFrame(() => {
-    const selectedNode = $('levelTrack').querySelector(`[data-level="${progress.selectedLevel}"]`);
-    if (selectedNode) selectedNode.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
+    // 只横向滚动关卡轨道，避免 scrollIntoView 连带把横屏主页纵向滚走、裁掉顶栏/开始按钮。
+    const track = $('levelTrack');
+    const selectedNode = track.querySelector(`[data-level="${progress.selectedLevel}"]`);
+    if (!selectedNode) return;
+    const nodeLeft = Number(selectedNode.offsetLeft) || 0;
+    const nodeWidth = Number(selectedNode.offsetWidth) || 0;
+    const viewWidth = Number(track.clientWidth) || 0;
+    const targetLeft = Math.max(0, nodeLeft - (viewWidth - nodeWidth) / 2);
+    if (typeof track.scrollTo === 'function') {
+      track.scrollTo({ left: targetLeft, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    } else {
+      track.scrollLeft = targetLeft;
+    }
   });
 }
 
