@@ -9,12 +9,12 @@ const COLS = 9;
 const TYPES = {
   egg: { name: '奶蛋', role: '奶黄生产', cost: 60, hp: 160, cooldown: 5, rate: 12, produce: 20, description: '每隔 12 秒生成 20 奶黄，需要更谨慎地规划阵容。' },
   rat: { name: '奶鼠', role: '远程投石', cost: 120, hp: 190, cooldown: 5, rate: 1.15, damage: 30, range: Infinity, projectile: 'rock', description: '向本行最近的敌人丢石头，稳定单体输出。' },
-  snake: { name: '奶蛇', role: '毒液持续伤害', cost: 90, hp: 160, cooldown: 7, rate: 1.7, damage: 16, range: Infinity, projectile: 'glob', description: '喷出毒液，命中后造成 4 秒持续毒伤。' },
+  snake: { name: '奶蛇', role: '毒液持续伤害', cardRole: '持续毒伤', cost: 90, hp: 160, cooldown: 7, rate: 1.7, damage: 16, range: Infinity, projectile: 'glob', description: '喷出毒液，命中后造成 4 秒持续毒伤。' },
   dragon: { name: '奶龙', role: '范围火焰', cost: 210, hp: 280, cooldown: 11, rate: 1.9, damage: 48, range: 330, projectile: 'fire', description: '喷出奶香火焰，对目标及附近敌人造成范围伤害，并让目标持续灼烧。' },
   rabbit: { name: '奶兔', role: '群体治疗', cost: 90, hp: 170, cooldown: 9, rate: 3, description: '每 3 秒治疗自身及周围八格的奶家人 24 点耐久。' },
   tiger: { name: '奶虎', role: '近战爆发', cost: 180, hp: 330, cooldown: 9, rate: .85, damage: 75, range: 100, description: '近距离猛击敌人，出手快、单次伤害高。' },
-  ox: { name: '奶牛', role: '高耐久防线', cost: 90, hp: 900, cooldown: 11, rate: 2.2, damage: 20, range: 90, description: '拥有 900 点耐久，能长时间挡住敌人并近身顶撞。' },
-  monkey: { name: '奶猴', role: '双目标攻击', cost: 150, hp: 200, cooldown: 8, rate: 1.4, damage: 24, range: Infinity, projectile: 'seed', description: '灵活投掷果核，本行有 2 个目标时同时各投 1 颗果核；本行只有 1 个目标时只投 1 颗。' },
+  ox: { name: '奶牛', role: '高耐久防线', cardRole: '肉盾防线', cost: 90, hp: 900, cooldown: 11, rate: 2.2, damage: 20, range: 90, description: '拥有 900 点耐久，能长时间挡住敌人并近身顶撞。' },
+  monkey: { name: '奶猴', role: '双目标攻击', cardRole: '双发果核', cost: 150, hp: 200, cooldown: 8, rate: 1.4, damage: 24, range: Infinity, projectile: 'seed', description: '灵活投掷果核，本行有 2 个目标时同时各投 1 颗果核；本行只有 1 个目标时只投 1 颗。' },
   goat: { name: '奶羊', role: '击退控制', cost: 150, hp: 250, cooldown: 9, rate: 2.2, damage: 38, range: 135, description: '用头槌造成伤害并击退敌人，击退后敌人会获得短暂抗性。' },
   horse: { name: '奶马', role: '冲锋突击', cost: 180, hp: 250, cooldown: 10, rate: 3.4, damage: 65, range: 310, description: '向远处敌人发起冲锋，造成高伤害并将其撞退，击退后有抗性窗口。' },
   rooster: { name: '奶鸡', role: '攻速增益', cost: 120, hp: 180, cooldown: 10, rate: 0, description: '晨鸣助威，使本行其他奶家人的攻击速度提高 25%。' },
@@ -290,7 +290,7 @@ function initCards() {
     card.innerHTML = `
       <img src="assets/${key}.png" alt="${type.name}" draggable="false">
       <span class="card-name">${type.name}</span>
-      <span class="card-role">${type.role}</span>
+      <span class="card-role">${type.cardRole || type.role}</span>
       <span class="card-cost">${type.cost}</span>
       <span class="cooldown-mask"></span>
       <span class="cooldown-text"></span>

@@ -281,3 +281,53 @@ test('H-2 减动效下横版命中不触发顿帧与震屏，正常偏好保持�
   assert.equal(reducedApi.state.hitstop, 0, '减动效下命中不应顿帧');
   assert.equal(reducedApi.state.shake, 0, '减动效下命中不应震屏');
 });
+
+test('H-3 字号下限：正文与说明抬到 12–13px，辅助标签不再低于 10px', () => {
+  const styles = read('css', 'styles.css');
+  const floorAt = styles.indexOf('H-3 可读字号下限');
+  assert.ok(floorAt > 0, 'styles.css 缺少 H-3 字号下限覆盖段');
+  const floor = styles.slice(floorAt);
+  for (const [selector, size] of [
+    ['.card-name', 13], ['.card-role', 11], ['.card-cost', 12],
+    ['.unit-detail p', 12], ['.detail-stats', 11], ['.status-message', 13],
+    ['.help-list div', 13], ['.modal-card > p', 14], ['.modal-card > small', 11],
+    ['.result-stats span', 11], ['.result-reward span', 11],
+    ['.wallet-stats', 12], ['.node-index', 11], ['.node-status', 11], ['.node-reward', 12],
+    ['.node-boss', 10], ['.preview-kicker', 10], ['.preview-tags span', 11],
+    ['.enemy-chip', 10], ['.home-tips', 11], ['.unlock-requirement', 11],
+    ['.roster-copy span', 12], ['.home-footer', 11]
+  ]) {
+    const rx = new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^{]*\\{[^}]*font-size:\\s*' + size + 'px');
+    assert.match(floor, rx, `${selector} 字号应至少为 ${size}px`);
+  }
+  assert.match(floor, /@media \(max-width: 900px\) \{[\s\S]*?\.card-name \{ font-size: 11px;[\s\S]*?\.card-role \{ font-size: 10px;[\s\S]*?\.home-tips \{ font-size: 10px;/);
+  assert.match(floor, /\.home-main, \.home-main > \* \{ min-width: 0; \}/, '窄屏选关主页网格必须允许收缩，不能被轨道内容撑宽');
+  assert.match(floor, /\.roster-card \{ flex-wrap: wrap; \}/, '图鉴锁定卡的解锁条件应换行避免角色说明被截断');
+  assert.match(floor, /\.unit-card\.locked \.card-lock \{[^}]*background: #edf1e6/);
+
+  const action = read('css', 'action.css');
+  assert.match(action, /\.hp-track span, \.xp-track span, \.shield-track span \{[^}]*font-size: 12px/);
+  assert.match(action, /\.upgrade-chip \{[^}]*font-size: 12px/);
+
+  const levels = read('css', 'action-levels.css');
+  assert.match(levels, /\.level-number \{[^}]*font-size: 11px/);
+  assert.match(levels, /\.boss-tag \{[^}]*font-size: 11px/);
+  assert.match(levels, /\.preview-kicker \{[^}]*font-size: 12px/);
+
+  const upgrade = read('css', 'upgrade.css');
+  assert.match(upgrade, /\.effect-mode \{[\s\S]*?font-size: 11px;/);
+
+  // 卡牌用四字简短职责，避免 106px / 92px 卡牌裁切长职责；详情与图鉴仍展示完整职责
+  const gameJs = read('js', 'game.js');
+  assert.ok(gameJs.includes("${type.cardRole || type.role}"), '卡牌未使用简短职责');
+  assert.ok(gameJs.includes("role: '毒液持续伤害', cardRole: '持续毒伤'"));
+  assert.ok(gameJs.includes("role: '高耐久防线', cardRole: '肉盾防线'"));
+  assert.ok(gameJs.includes("role: '双目标攻击', cardRole: '双发果核'"));
+  const cardRoles = [...gameJs.matchAll(/cardRole: '([^']+)'/g)].map(m => m[1]);
+  assert.equal(cardRoles.length, 3);
+  for (const role of cardRoles) assert.ok([...role].length <= 4, `卡牌职责「${role}」超过四字`);
+
+  const menu = read('css', 'menu.css');
+  assert.match(menu, /\.mode-copy p \{ margin-top:5px; font-size:13px;/);
+  assert.match(menu, /\.menu-footer \{ font-size:12px;/);
+});

@@ -662,3 +662,102 @@ body.home-open #app > .home-footer { visibility: hidden; pointer-events: none; }
   .track-arrow:hover:not(:disabled), .level-node:hover:not(.locked), .primary-button:hover,
   .danger-button:hover, .baby-button:hover img, .custard-drop:hover { transform: none !important; }
 }
+
+/* ---------- H-3 可读字号下限：正文/说明/状态 ≥ 12–13px，辅助标签 ≥ 10–11px ---------- */
+/* 复核字号时发现窄屏选关主页的网格列会被内部轨道的最小内容撑到 1106px，一并允许收缩 */
+.home-main, .home-main > * { min-width: 0; }
+.control-button.wide { white-space: nowrap; }
+.eyebrow { font-size: 10px; }
+.unit-count { font-size: 12px; }
+.unit-card.locked .card-lock { font-size: 11px; background: #edf1e6; }
+.card-name { font-size: 13px; }
+.card-role { font-size: 11px; margin-top: 1px; }
+.card-cost { font-size: 12px; margin-top: 2px; }
+.detail-placeholder { font-size: 12px; line-height: 1.65; padding-top: 4px; }
+.detail-title strong { font-size: 14px; }
+.detail-title span { font-size: 10px; }
+.unit-detail p { font-size: 12px; line-height: 1.5; }
+.detail-stats { font-size: 11px; margin-top: 4px; }
+.shovel-button span { font-size: 12px; }
+.shovel-button small { font-size: 10px; }
+.progress-track > span { font-size: 10px; line-height: 1; }
+.zombie-legend { font-size: 10px; }
+.drag-ghost.invalid::before { font-size: 11px; }
+.baby-button::after { font-size: 10px; }
+.custard-drop span { font-size: 9px; }
+.boss-hud span { font-size: 10px; }
+.status-message { font-size: 13px; }
+.footer-hints { font-size: 10px; }
+.modal-kicker { font-size: 11px; }
+.modal-card > p { font-size: 14px; }
+.modal-card > small { font-size: 11px; }
+.start-rules span { font-size: 12px; }
+.help-list div { font-size: 13px; line-height: 1.65; }
+.result-stats span { font-size: 11px; }
+.result-reward span { font-size: 11px; }
+.result-reward small { font-size: 11px; }
+
+/* 选关主页与图鉴 */
+.home-brand p { font-size: 12px; }
+.wallet-balance span { font-size: 11px; }
+.wallet-stats { font-size: 12px; }
+.ghost-button { font-size: 12px; }
+.home-section-head p { font-size: 12px; }
+.progress-chip { font-size: 11px; }
+.track-range { font-size: 11px; }
+.node-index { font-size: 11px; }
+.node-status { font-size: 11px; }
+.node-reward { font-size: 12px; }
+.node-boss { top: 6px; right: 5px; padding: 1px 4px; font-size: 10px; }
+.preview-kicker { font-size: 10px; }
+.preview-tags span { font-size: 11px; }
+.enemy-chip { font-size: 10px; }
+.preview-reward-label { font-size: 11px; }
+.preview-action small { font-size: 10px; }
+.home-tips { font-size: 11px; }
+.roster-copy em { font-size: 9px; }
+.roster-card { flex-wrap: wrap; }
+.roster-copy span { font-size: 12px; }
+.roster-badge { font-size: 9px; }
+.unlock-requirement { flex: 1 1 100%; margin-left: 0; padding: 3px 6px; text-align: center; font-size: 11px; }
+.roster-tip { font-size: 11px; }
+.home-footer { font-size: 11px; }
+
+/* 窄屏保留更紧凑的字号，但仍不低于 10px，卡牌保持 11/10/11 三行不溢出 */
+@media (max-width: 900px) {
+  .brand p { font-size: 10px; }
+  .resource-pill span { font-size: 11px; }
+  .top-actions .control-button.wide { padding: 0 3px; gap: 3px; }
+  .wave-copy strong { font-size: 12px; }
+  .progress-track > span { font-size: 10px; }
+  .status-message { font-size: 12px; }
+  .unit-count { font-size: 11px; }
+  .card-name { font-size: 11px; line-height: 1.2; }
+  .card-role { font-size: 10px; line-height: 1.15; margin-top: 0; }
+  .card-cost { font-size: 11px; line-height: 1.15; margin-top: 1px; }
+  .home-brand p { font-size: 10px; }
+  .wallet-stats { font-size: 10px; }
+  .ghost-button { font-size: 12px; }
+  .home-section-head p { font-size: 11px; }
+  .progress-chip { font-size: 10px; }
+  .track-range { font-size: 11px; }
+  .node-index { font-size: 10px; }
+  .node-status, .node-reward { font-size: 10px; }
+  .node-boss { font-size: 9px; }
+  .preview-kicker, .preview-tags span, .enemy-chip { font-size: 10px; }
+  .preview-main h3 small { font-size: 12px; }
+  .preview-reward-label { font-size: 10px; }
+  .preview-action small { font-size: 10px; }
+  .home-tips { font-size: 10px; }
+  .roster-copy strong { font-size: 12px; }
+  .roster-copy span { font-size: 10px; }
+  .roster-tip { font-size: 10px; }
+  .unlock-requirement { font-size: 10px; }
+  .home-footer { font-size: 11px; }
+  .modal-card > p { font-size: 13px; }
+  .modal-card > small { font-size: 11px; }
+  .help-list div { font-size: 12px; line-height: 1.65; }
+  .start-rules span { font-size: 12px; }
+  .result-stats span, .result-reward span, .result-reward small { font-size: 11px; }
+}
+

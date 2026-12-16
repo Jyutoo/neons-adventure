@@ -129,11 +129,11 @@ header {
 .level-card.locked::after { content: "\1F512"; position: absolute; top: 12px; right: 12px; font-size: 12px; opacity: .65; }
 .level-card.selected { background: #6b984b; border-color: #477a36; color: #fffef0; box-shadow: 0 4px 10px rgba(67, 106, 37, .14); }
 .level-card.selected::after { color: #fff3a9; }
-.level-number { font-size: 10px; font-weight: 800; letter-spacing: 1.5px; color: #64844f; }
+.level-number { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #64844f; }
 .level-title { font-size: 22px; font-weight: 800; white-space: nowrap; }
 .level-card.locked .level-number { color: #7c8770; }
 .level-card.selected .level-number { color: #edf7d8; }
-.boss-tag { position: absolute; bottom: 10px; right: 10px; padding: 3px 6px; border-radius: 5px; background: #ffe16b; color: #68501d; font-size: 9px; font-weight: 800; letter-spacing: .5px; }
+.boss-tag { position: absolute; bottom: 10px; right: 10px; padding: 3px 6px; border-radius: 5px; background: #ffe16b; color: #68501d; font-size: 11px; font-weight: 800; letter-spacing: .5px; }
 .level-preview {
   position: relative;
   min-height: 245px;
@@ -157,7 +157,7 @@ header {
   pointer-events: none;
 }
 .preview-main, .preview-action { position: relative; z-index: 1; min-width: 0; }
-.preview-kicker { display: inline-block; padding: 6px 11px; border-radius: 7px; background: #e5f0d4; color: #537b3c; font-size: 11px; font-weight: 800; letter-spacing: 1.5px; }
+.preview-kicker { display: inline-block; padding: 6px 11px; border-radius: 7px; background: #e5f0d4; color: #537b3c; font-size: 12px; font-weight: 800; letter-spacing: 1.5px; }
 .preview-main h3 { margin: 16px 0 10px; color: var(--ink); font-size: 42px; line-height: 1.15; font-weight: 900; }
 .preview-desc { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
 .preview-reward { margin: 8px 0 0; color: var(--ink); font-size: 14px; line-height: 1.7; }
@@ -195,13 +195,13 @@ header {
   header { padding: 20px; gap: 20px 12px; flex-wrap: wrap; border-radius: 18px; }
   .header-info { flex-basis: calc(100% - 128px); }
   .header-info h1 { font-size: 28px; }
-  .eyebrow { font-size: 11px; }
+  .eyebrow { font-size: 12px; }
   .header-stats { flex: 1 0 100%; order: 3; flex-direction: row; flex-wrap: wrap; gap: 8px 22px; padding-top: 16px; border-top: 1px solid #e0e9cf; font-size: 12px; }
   .ghost-button { padding: 10px 12px; font-size: 12px; }
   .level-track-wrap { margin-top: 0; gap: 7px; }
   .track-arrow { flex-basis: 32px; border-radius: 12px; }
   .level-track-shell { padding: 16px 10px 10px; border-radius: 16px; }
-  .track-range { margin-bottom: 10px; font-size: 11px; }
+  .track-range { margin-bottom: 10px; font-size: 12px; }
   .level-track { gap: 9px; }
   .level-card { flex-basis: 116px; min-height: 136px; padding: 20px 13px; border-radius: 13px; }
   .level-title { font-size: 21px; }
