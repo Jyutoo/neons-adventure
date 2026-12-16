@@ -193,3 +193,53 @@ test('Mode A dragon fire applies burn that scales with DoT upgrades', () => {
   closeTo(10000 - strongZombie.hp - strongDirect, 7, 0.01,
     '奶龙灼烧应吃 +持续伤害 倍率（floor(2 * 3.8) = 7）');
 });
+
+
+test('Mode A heals plants periodically instead of waiting for a laugh trigger', () => {
+  const { api, game } = bootTower({ goat: 1, horse: 1 });
+  const effects = api.applyModeAUpgrades();
+  assert.equal(effects.babyHealPerPulse, 20, '每级 +10HP，两角色各 1 级 = 20');
+  assert.equal(api.placeUnit('tiger', 0, 2), true);
+  const plant = game.plants.at(-1);
+  plant.hp = plant.maxHp - 100;
+
+  assert.equal(game.healTimer, 5, '开局首次周期治疗在 5 秒后');
+  api.updatePlants(4.9);
+  assert.equal(plant.hp, plant.maxHp - 100, '周期未到不应回血');
+
+  api.updatePlants(0.2);
+  assert.equal(plant.hp, plant.maxHp - 80, '5 秒到点应回复 20 点');
+
+  api.updatePlants(4);
+  assert.equal(plant.hp, plant.maxHp - 80, '下一周期前不应连续回血');
+  api.updatePlants(1.1);
+  assert.equal(plant.hp, plant.maxHp - 60, '再过 5 秒再次回复 20 点');
+
+  const plain = bootTower();
+  assert.equal(plain.api.applyModeAUpgrades().babyHealPerPulse, 0);
+  assert.equal(plain.api.placeUnit('tiger', 0, 2), true);
+  const plainPlant = plain.game.plants.at(-1);
+  plainPlant.hp = plainPlant.maxHp - 50;
+  plain.api.updatePlants(5.1);
+  assert.equal(plainPlant.hp, plainPlant.maxHp - 50, '无回血强化时不应回血');
+});
+
+
+test('Mode A shield from dog/pig is capped instead of stacking past its listed value', () => {
+  const { api, game } = bootTower({ dog: 1, pig: 1, egg: 1 });
+  assert.equal(api.applyModeAUpgrades().babyShieldPerUse, 40, '奶狗 1 + 奶猪 1 = 40 护盾上限');
+  assert.equal(api.placeUnit('egg', 0, 1), true);
+  const plant = game.plants.at(-1);
+  assert.equal(plant.shield || 0, 0);
+
+  api.spawnZombie('basic', 0);
+  const baby = game.babies[0];
+  baby.element.click();
+  assert.equal(plant.shield, 40, '奶娃大笑给同行植物套上 40 护盾');
+
+  game.time += 11;
+  api.spawnZombie('basic', 0);
+  api.render();
+  baby.element.click();
+  assert.equal(plant.shield, 40, '再次大笑不能无限叠加超过 40 上限（旧实现会到 80）');
+});

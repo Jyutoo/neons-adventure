@@ -35,6 +35,7 @@ const ZOMBIES = {
 
 const LAUGH_DAMAGE = { brute: 650, boss: 1400 };
 const DRAGON_BURN = { dps: 4, interval: .5, seconds: 3 };
+const HEAL_PULSE_INTERVAL = 5;
 const DEATH_DURATION = { basic: 850, cone: 850, bucket: 850, runner: 850, spitter: 850, jumper: 850, brute: 1050, boss: 1400 };
 
 const STARTING_UNITS = ProgressStore.STARTING_UNITS;
@@ -178,7 +179,7 @@ function applyModeAUpgrades() {
     babyDotMul: getUpgradeMultiplier(
       (upgrades.snake || 0) + (upgrades.dragon || 0), 20
     ),
-    babyHealPerUse: ((upgrades.horse || 0) + (upgrades.goat || 0)) * 10,
+    babyHealPerPulse: ((upgrades.horse || 0) + (upgrades.goat || 0)) * 10,
     babyShieldPerUse: ((upgrades.dog || 0) + (upgrades.pig || 0)) * 20,
     babyCooldownMul: 1 - Math.min(0.7,
       ((upgrades.rat || 0) + (upgrades.rabbit || 0) + (upgrades.rooster || 0)) * 0.1
@@ -236,7 +237,8 @@ const game = {
   collected: 0,
   placed: 0,
   wave: -1,
-  naturalTimer: 5
+  naturalTimer: 5,
+  healTimer: HEAL_PULSE_INTERVAL
 };
 
 function buildQueue(waves) {
@@ -585,7 +587,7 @@ function resetGame(autostart = false, level = progress.selectedLevel) {
     time: 0, custard: GameEconomy.START_CUSTARD, speed: 1,
     plants: [], zombies: [], projectiles: [], enemyProjectiles: [], custards: [], babies: [],
     selected: null, queue, spawned: 0, kills: 0,
-    collected: 0, placed: 0, wave: -1, naturalTimer: 5,
+    collected: 0, placed: 0, wave: -1, naturalTimer: 5, healTimer: HEAL_PULSE_INTERVAL,
     total: queue.length
   });
   Object.keys(game.cooldowns).forEach(key => game.cooldowns[key] = 0);
@@ -920,6 +922,20 @@ function attackRate(plant, base) {
   return base / (boosted ? 1.25 : 1);
 }
 
+function updateRowHealing(dt) {
+  game.healTimer -= dt;
+  if (game.healTimer > 0) return;
+  game.healTimer += HEAL_PULSE_INTERVAL;
+  const pulse = applyModeAUpgrades().babyHealPerPulse;
+  if (pulse <= 0) return;
+  game.plants.forEach(plant => {
+    const healed = Math.min(plant.maxHp - plant.hp, pulse);
+    if (healed <= 0) return;
+    plant.hp += healed;
+    spawnEffect(`+${healed}`, plant.x, plant.y - 25, 'combat-text heal');
+  });
+}
+
 function updatePlants(dt) {
   const plantsSnapshot = [...game.plants];
   const damageMul = applyModeAUpgrades().babyDamageMul;
@@ -1008,6 +1024,7 @@ function updatePlants(dt) {
     plant.timer += attackRate(plant, type.rate);
     animateEntity('plants', plant.id, 'attacking', 280);
   }
+  updateRowHealing(dt);
 }
 
 function updateProjectiles(dt) {
@@ -1397,22 +1414,14 @@ function triggerBaby(row, automatic) {
     }
   });
 
-  // Apply heal to same-row plants
-  if (upgradeEffects.babyHealPerUse > 0) {
-    game.plants.filter(p => p.row === row).forEach(plant => {
-      const healed = Math.min(plant.maxHp - plant.hp, upgradeEffects.babyHealPerUse);
-      if (healed > 0) {
-        plant.hp += healed;
-        spawnEffect(`+${healed}`, plant.x, plant.y - 25, 'combat-text heal');
-      }
-    });
-  }
-
   // Apply shield to same-row plants
-  if (upgradeEffects.babyShieldPerUse > 0) {
+  const shieldCap = upgradeEffects.babyShieldPerUse;
+  if (shieldCap > 0) {
     game.plants.filter(p => p.row === row).forEach(plant => {
-      plant.shield = (plant.shield || 0) + upgradeEffects.babyShieldPerUse;
-      spawnEffect(`+${upgradeEffects.babyShieldPerUse}盾`, plant.x, plant.y - 45, 'combat-text heal');
+      const before = plant.shield || 0;
+      const gained = Math.max(0, shieldCap - before);
+      plant.shield = Math.max(before, shieldCap);
+      if (gained > 0) spawnEffect(`+${gained}盾`, plant.x, plant.y - 45, 'combat-text heal');
     });
   }
 
@@ -1540,6 +1549,7 @@ function syncBabyButtons() {
 
 function render() {
   syncBabyButtons();
+  const shieldCap = Math.max(1, applyModeAUpgrades().babyShieldPerUse);
   syncCollection('plants', game.plants, plant => {
     const element = document.createElement('div');
     element.className = `entity plant ${plant.type}`;
@@ -1551,9 +1561,11 @@ function render() {
     const shieldTrack = element.querySelector('.shield-track');
     if (plant.shield && plant.shield > 0) {
       shieldTrack.style.display = '';
-      shieldTrack.querySelector('.shield-fill').style.width = `${Math.min(100, plant.shield / 100 * 100)}%`;
+      shieldTrack.querySelector('.shield-fill').style.width = `${Math.min(100, plant.shield / shieldCap * 100)}%`;
+      shieldTrack.title = `护盾 ${Math.min(Math.ceil(plant.shield), shieldCap)} / ${shieldCap}`;
     } else {
       shieldTrack.style.display = 'none';
+      shieldTrack.title = '';
     }
   });
 
