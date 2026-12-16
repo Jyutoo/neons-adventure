@@ -46,6 +46,7 @@
         const source = L.screens[i % L.screens.length];
         combat.push({ batches: source.batches.map(batch => growBatch(batch, extraEnemies)) });
       }
+      if (index >= 3) combat[combat.length - 1].batches.push(['spitter', 'basic']);
       const screens = combat.concat([{ boss: true }]);
       return {
         index,

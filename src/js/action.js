@@ -179,6 +179,7 @@
     ownedUpgrades: [],
     upgradeChoices: [],
     enemies: [],
+    enemyShots: [],
     shockwaves: [],
     boss: null,
     player: createPlayer(mode),
@@ -600,6 +601,7 @@
       resonanceTick: 0,
       healTimer: 0.5,
       healedUntil: 0,
+      throwUntil: 0,
       shield: 0,
       maxShield: 0,
       shieldTimer: 1.5,
@@ -876,6 +878,73 @@
     }
   }
 
+  function spawnEnemyShot(enemy, kind, damage, speed) {
+    const dir = state.player.x >= enemy.x ? 1 : -1;
+    const originX = enemy.x + dir * 46 * enemy.cfg.scale;
+    const originY = state.player.y - PLAYER_BODY_HEIGHT / 2;
+    const el = document.createElement('div');
+    el.className = `enemy-shot ${kind}`;
+    el.style.transform = `translate3d(${originX}px, ${originY}px, 0) translate(-50%, -50%)`;
+    enemyLayer.appendChild(el);
+    state.enemyShots.push({ id: state.nextId++, kind, x: originX, y: originY, dir, speed, damage, life: 3, el });
+    if (enemy.type === 'spitter') enemy.throwUntil = state.time + 0.55;
+    const caption = kind === 'orange' ? '橘子！' : kind === 'elite-shot' ? '远程射击！' : '降维子弹！';
+    spawnEffect(caption, enemy.x, enemy.y - enemyBodyHeight(enemy) - 20, 'combat-text enemy-shot');
+    sound('fire');
+  }
+
+  function updateEnemyShots(dt) {
+    if (!state.enemyShots.length) return;
+    const p = state.player;
+    const playerBox = { x: p.x - 27, y: p.y - PLAYER_BODY_HEIGHT, w: 54, h: PLAYER_BODY_HEIGHT };
+    state.enemyShots = state.enemyShots.filter(shot => {
+      shot.life -= dt;
+      shot.x += shot.dir * shot.speed * dt;
+      if (shot.el) shot.el.style.transform = `translate3d(${shot.x}px, ${shot.y}px, 0) translate(-50%, -50%)`;
+      const shotBox = { x: shot.x - 16, y: shot.y - 12, w: 32, h: 24 };
+      let remove = shot.life <= 0 || shot.x < -80 || shot.x > state.worldWidth + 80;
+      if (!remove && state.status === 'playing' && Logic.rectsOverlap(playerBox, shotBox)) {
+        hurtPlayer(shot.damage);
+        remove = true;
+      }
+      if (remove && shot.el) shot.el.remove();
+      return !remove;
+    });
+  }
+
+  function clearEnemyShots() {
+    state.enemyShots.forEach(shot => shot.el?.remove());
+    state.enemyShots = [];
+  }
+
+  function updateRangedEnemy(enemy, dt, dx) {
+    const ranged = enemy.cfg.ranged;
+    if (!ranged) return;
+    const dist = Math.abs(dx);
+    if (dist > ranged.range) {
+      enemy.state = 'walk';
+      enemy.x += Math.sign(dx) * enemy.cfg.speed * dt;
+      return;
+    }
+    if (enemy.state === 'windup') {
+      enemy.windup -= dt;
+      if (enemy.windup <= 0) {
+        const kind = enemy.type === 'elite' ? 'elite-shot' : 'orange';
+        spawnEnemyShot(enemy, kind, enemyDamage(enemy, enemy.cfg.damage * (ranged.damageMul || 1)), ranged.shotSpeed);
+        enemy.state = 'idle';
+        enemy.cooldown = ranged.interval;
+      }
+      return;
+    }
+    if (enemy.cooldown > 0) {
+      enemy.cooldown -= dt;
+      enemy.state = 'idle';
+      return;
+    }
+    enemy.state = 'windup';
+    enemy.windup = ranged.windup;
+  }
+
   function updateEnemy(enemy, dt) {
     if (enemy.hp <= 0) { enemy.dying = Math.max(0, enemy.dying - dt); return; }
     if (enemy.resonanceUntil > state.time && state.time >= enemy.resonanceTick) {
@@ -893,6 +962,7 @@
     }
     const p = state.player;
     const dx = p.x - enemy.x;
+    if (enemy.type === 'spitter') { updateRangedEnemy(enemy, dt, dx); return; }
     if (enemy.state === 'windup') {
       enemy.windup -= dt;
       if (enemy.windup <= 0) {
@@ -1022,6 +1092,7 @@
     state.hitstop = 0;
     state.status = 'playing';
     state.helpReturn = null;
+    clearEnemyShots();
     state.stats = { ...DATA.player.baseStats };
 
     state.player = createPlayer(state.mode);
@@ -1111,6 +1182,7 @@
       enemy.el.classList.toggle('resonating', enemy.resonanceUntil > state.time);
       enemy.el.classList.toggle('healed', enemy.healedUntil > state.time);
       enemy.el.classList.toggle('buffed', !enemy.dying && enemy.hp > 0 && isEnemyBuffed(enemy));
+      enemy.el.classList.toggle('throwing', enemy.throwUntil > state.time);
       enemy.el.classList.toggle('dying', enemy.dying > 0);
       enemy.el.style.opacity = enemy.dying > 0 ? String(Math.max(0, enemy.dying / 0.4)) : '1';
       enemy.el.querySelector('.enemy-hp > div').style.width = `${Math.max(0, enemy.hp / enemy.maxHp) * 100}%`;
@@ -1150,6 +1222,7 @@
     state.screenIndex = index;
     state.screenCleared = false;
     state.levelPhase = 'combat';
+    clearEnemyShots();
     state.spawnQueue = [];
     const screen = state.levelFlow.screens[index];
     const boundary = (index + 1) * DATA.level.screenWidth;
@@ -1179,6 +1252,7 @@
     state.intermission = 0;
     const cfg = Logic.waveConfig(wave, state.bossCount);
     const types = ['basic', 'cone', 'bucket', 'runner'];
+    if (wave >= 2) types.push('spitter');
     for (let i = 0; i < cfg.count; i++) {
       const type = types[Math.floor(Math.random() * types.length)];
       spawnEnemy(type, DATA.arena.width + 80 + i * 70, Logic.scaleEnemy(DATA.enemies[type], cfg));
@@ -1308,6 +1382,7 @@
     if (state.mode === 'level') updateLevelFlow();
     else updateEndless(dt);
     updateEnemySupport(dt);
+    updateEnemyShots(dt);
     for (const enemy of [...state.enemies]) {
       if (enemy.type === 'boss') updateBoss(enemy, dt);
       else updateEnemy(enemy, dt);

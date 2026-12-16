@@ -843,7 +843,7 @@ function spawnZombie(type, row = Math.floor(Math.random() * ROWS), summoned = fa
     poisonUntil: 0, poisonTick: 0, burnUntil: 0, burnTick: 0, slowUntil: 0,
     jumped: false, skillCount: 0, nextSkill: game.time + 5, enraged: false,
     healTimer: 0.5, healedUntil: 0,
-    shield: 0, maxShield: 0, shieldTimer: 1.5, shieldFlashUntil: 0,
+    shield: 0, maxShield: 0, shieldTimer: 1.5, shieldFlashUntil: 0, throwingUntil: 0,
     hasteUntil: 0, hasteMul: 1,
     knockbackGraceUntil: 0,
     dying: false, deathAt: 0, fallTilt: 0
@@ -1061,16 +1061,16 @@ function updateProjectiles(dt) {
   game.projectiles = game.projectiles.filter(projectile => active.has(projectile.id));
 }
 
-function spawnEnemyProjectile(zombie, target, kind = 'acid') {
+function spawnEnemyProjectile(zombie, target, kind = 'orange') {
   const bossShot = kind === 'boss-rock';
   const baseDamage = bossShot ? 80 : ZOMBIES.spitter.damage;
   game.enemyProjectiles.push({
     id: nextId++, kind, targetId: target.id,
     x: zombie.x - 25, y: zombie.y - 30,
-    speed: bossShot ? 230 : 280,
+    speed: bossShot ? 230 : 300,
     damage: Math.round(zombieDamage(zombie, baseDamage) * game.scaling.bite)
   });
-  spawnEffect(bossShot ? '巨石！' : '腐蚀液！', zombie.x, zombie.y - 65, 'combat-text damage');
+  spawnEffect(bossShot ? '巨石！' : '橘子！', zombie.x, zombie.y - 65, 'combat-text damage');
   sound(bossShot ? 'fire' : 'throw');
 }
 
@@ -1226,8 +1226,9 @@ function updateZombies(dt) {
     } else if (rangedTarget) {
       zombie.attackTimer -= dt;
       if (zombie.attackTimer <= 0) {
-        spawnEnemyProjectile(zombie, rangedTarget);
+        spawnEnemyProjectile(zombie, rangedTarget, 'orange');
         zombie.attackTimer += ZOMBIES.spitter.rate;
+        zombie.throwingUntil = game.time + .55;
       }
     } else if (blocker) {
       zombie.biteTimer -= dt;
@@ -1669,6 +1670,7 @@ function render() {
     element.classList.toggle('healed', zombie.healedUntil > game.time);
     element.classList.toggle('buffed', !zombie.dying && zombie.hp > 0 && isZombieBuffed(zombie));
     element.classList.toggle('shielded', zombie.shield > 0 && !zombie.dying);
+    element.classList.toggle('throwing', zombie.throwingUntil > game.time);
     const shieldBar = element.querySelector('.zombie-shield');
     if (shieldBar) {
       const hasShield = zombie.shield > 0 && !zombie.dying;
@@ -2046,6 +2048,7 @@ window.__nailongTower = {
   damageZombie,
   updatePlants,
   updateProjectiles,
+  updateEnemyProjectiles,
   updateZombies,
   spawnCustard,
   collectCustard,

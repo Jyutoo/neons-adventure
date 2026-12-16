@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 噜噜投掷橘子（两模式）
+
+**更新类型：** 敌方技能实现（E-5）
+
+**改动内容：** 模式A 噜噜弹体由绿色「腐蚀液」改为橙色「橘子」(`kind: 'orange'`)，命中显示 `橘子！`，投掷后 0.55 秒内头顶橘子隐藏（`throwingUntil` / `throwing`）；模式B 新增噜噜配置（`spitter`，`lulu.png`，72 生命 / 10 伤害 / 2.2 秒间隔 / 280 射程）并建立通用敌方弹体系统 `enemyShots`（水平飞行、矩形命中、3 秒后消失、可跳跃躲避、切屏/重开清理）；噜噜在模式B 第 3 关起与无尽第 2 波起编入，同步更新敌人素材契约测试。
+
+**影响范围：** `src/js/game.js`、`src/js/action.js`、`src/js/action-data.js`、`src/js/action-logic.js`、`src/css/styles.css`、`src/css/action.css`、`tests/enemy-skills.test.js`、`tests/enemy-art.test.js`。
+
+**验证：** 先新增两模式失败用例（模式A 橘子弹体 35 伤害与样式、模式B 第 3 关起编入/起手发射/弹体伤害 10 命中扣血 90、样式存在），再实现；全量 `node --test tests/*.test.js` 231 项通过，语法检查通过。
+
+---
+
 ## 2026-12-16 牛来范围护盾
 
 **更新类型：** 敌方技能实现（E-4）

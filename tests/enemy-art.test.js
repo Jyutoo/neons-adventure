@@ -86,7 +86,7 @@ test('模式A 渲染不再产出假护甲节点', () => {
 });
 
 test('模式B enemies 与 boss 都有 image、文件在磁盘上、名字不含"僵尸"', () => {
-  assert.deepEqual(Object.keys(DATA.enemies), ['basic', 'cone', 'bucket', 'runner', 'elite']);
+  assert.deepEqual(Object.keys(DATA.enemies), ['basic', 'cone', 'bucket', 'runner', 'spitter', 'elite']);
   const table = { ...DATA.enemies, boss: DATA.boss };
   for (const [type, cfg] of Object.entries(table)) {
     assert.ok(cfg.image, `${type} 缺 image 字段`);
@@ -108,7 +108,7 @@ test('模式B 渲染不再注入假护甲', () => {
   const boss = api.spawnBoss();
   api.update(0.016);   // update() 在 action.js:1187 调 syncEnemyElements()，走真实渲染路径
   const markup = [...spawned, boss].map(enemy => enemy.el.innerHTML).join('\n');
-  assert.equal([...spawned, boss].length, 6, '5 种杂兵 + Boss 应各一只');
+  assert.equal([...spawned, boss].length, Object.keys(DATA.enemies).length + 1, '全部杂兵种类 + Boss 应各一只');
   assert.ok(markup, '没有取到任何敌人 DOM，探针失效');
   for (const cls of ['armor', 'cone-armor', 'bucket-armor', 'boss-armor', 'boss-crown']) {
     assert.ok(!markup.includes(cls), `仍在渲染 .${cls} 节点`);

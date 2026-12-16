@@ -322,3 +322,64 @@ test('Mode B niulai shields nearby enemies, does not stack, and shields absorb p
   assert.match(css, /\.enemy\.bucket::before/);
   assert.match(css, /\.enemy-shield/);
 });
+
+test('Mode A lulu throws an orange projectile that damages the plant', () => {
+  const { api, game } = bootTower();
+  assert.equal(api.placeUnit('ox', 0, 4), true);
+  const plant = game.plants.at(-1);
+  const hpStart = plant.hp;
+  const lulu = addZombie(api, 'spitter', 0, plant.x + 200);
+  lulu.attackTimer = 0;
+
+  api.updateZombies(0.05);
+  assert.equal(game.enemyProjectiles.length, 1, '噜噜应投出一颗弹体');
+  const shot = game.enemyProjectiles[0];
+  assert.equal(shot.kind, 'orange', '弹体应为橘子而不是酸液');
+  assert.ok(lulu.throwingUntil > game.time, '投掷后橘子应短暂离手');
+  assert.equal(shot.damage, 35);
+
+  api.updateEnemyProjectiles(2);
+  assert.equal(plant.hp, hpStart - 35, '橘子命中应扣除植物生命');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/styles.css'), 'utf8');
+  assert.match(css, /\.enemy-projectile\.orange/);
+  assert.ok(!css.includes('.enemy-projectile.acid'), '不应保留酸液弹样式');
+  assert.match(css, /\.zombie\.spitter::after/);
+  assert.match(css, /\.zombie\.spitter\.throwing::after/);
+});
+
+test('Mode B lulu is wired into levels/endless and its orange hits a standing player', () => {
+  const DATA = require('../src/js/action-data.js');
+  const Logic = require('../src/js/action-logic.js');
+  assert.equal(DATA.enemies.spitter.name, '噜噜');
+  assert.equal(DATA.enemies.spitter.image, 'assets/enemies/lulu.png');
+  const level3 = Logic.levelConfig(3);
+  const types3 = level3.screens.flatMap(screen => (screen.batches || []).flat());
+  assert.ok(types3.includes('spitter'), '第 3 关起应编入噜噜');
+  const level2 = Logic.levelConfig(2);
+  const types2 = level2.screens.flatMap(screen => (screen.batches || []).flat());
+  assert.equal(types2.includes('spitter'), false, '第 1–2 关不应提前出现噜噜');
+
+  const { api, state } = bootAction();
+  state.player.x = 400;
+  state.player.hp = 100;
+  state.player.invulnUntil = 0;
+  const lulu = api.spawnEnemy('spitter', 600);
+  lulu.cooldown = 0;
+  lulu.state = 'idle';
+  api.update(0.05);
+  assert.equal(lulu.state, 'windup', '噜噜应原地起手');
+  api.update(lulu.cfg.ranged.windup + 0.02);
+  const shot = state.enemyShots.at(-1);
+  assert.ok(shot, '噜噜应发射敌方弹体');
+  assert.equal(shot.kind, 'orange');
+  assert.equal(shot.damage, DATA.enemies.spitter.damage);
+  assert.ok(lulu.throwUntil > state.time);
+
+  for (let i = 0; i < 80 && state.player.hp === 100; i++) api.update(0.05);
+  assert.equal(state.player.hp, 90, '站立的奶娃应被橘子命中一次扣 10');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/action.css'), 'utf8');
+  assert.match(css, /\.enemy-shot\.orange/);
+  assert.match(css, /\.enemy\.spitter::after/);
+});

@@ -204,7 +204,8 @@ body.is-card-dragging .cell.drop-invalid { cursor: not-allowed; }
 .projectile.fire { width: 3.8%; background: radial-gradient(circle at 65% 50%, #fff5a0 0 18%, #f6b632 35%, #e66b29 65%, transparent 70%); filter: drop-shadow(0 0 5px #ffaf2f); }
 .projectile.seed { width: 2.2%; border-radius: 58% 42% 52% 48%; background: radial-gradient(circle at 32% 28%, #d9b47a, #8a5a2b 58%, #5a3518 90%); box-shadow: 1px 2px 2px #3b2a1a66; }
 .enemy-projectile { position: absolute; width: 3.2%; aspect-ratio: 1; transform: translate(-50%,-50%); border-radius: 50%; }
-.enemy-projectile.acid { background: radial-gradient(circle at 35% 25%,#e2ff85,#699b32 65%,#385d24); box-shadow: 0 0 10px #a9e653; }
+.enemy-projectile.orange { background: radial-gradient(circle at 35% 28%, #ffe09a, #ff9f2f 55%, #b85a12 88%); border: 1.5px solid #7c3c0d; box-shadow: 0 0 10px rgba(255, 160, 52, .75); }
+.enemy-projectile.orange::after { content: ""; position: absolute; left: 58%; top: -18%; width: 26%; height: 26%; border-radius: 0 70% 0 70%; background: #5f9e3a; transform: rotate(18deg); }
 .enemy-projectile.boss-rock { width: 5%; background: radial-gradient(circle at 30% 25%,#b36a45,#4d3029 72%); border: 2px solid #e69b58; box-shadow: 0 0 13px #ce4f2d; }
 .custard-drop { position: absolute; width: 6.2%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; border: 0; padding: 0; background: radial-gradient(circle, rgba(255,250,183,.65), transparent 67%); border-radius: 50%; animation: custardPulse 1.4s ease-in-out infinite; }
 .custard-drop svg { width: 100%; height: 100%; color: #f6c335; filter: drop-shadow(0 4px 3px #9a702c50) drop-shadow(0 0 6px #fff5a5); }
@@ -217,6 +218,8 @@ body.is-card-dragging .cell.drop-invalid { cursor: not-allowed; }
 .combat-text.heal { color: #c8ffab; font-size: 14px; text-shadow: 0 2px 3px #2f6a25; }
 .combat-text.shield { color: #c8e9ff; font-size: 13px; text-shadow: 0 2px 3px #1f4a73; }
 .zombie.shielded > img { filter: drop-shadow(0 0 8px rgba(116, 196, 255, .95)) brightness(1.07); }
+.zombie.spitter::after { content: ""; position: absolute; left: 50%; top: -10%; width: 24%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe09a, #ff9f2f 58%, #b85a12); border: 1px solid #7c3c0d; box-shadow: 0 0 6px rgba(255, 160, 52, .7); pointer-events: none; }
+.zombie.spitter.throwing::after { display: none; }
 .zombie.bucket::before { content: ""; position: absolute; left: 50%; top: 54%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(124, 196, 255, .55); background: radial-gradient(ellipse, rgba(116, 190, 255, .12), transparent 68%); pointer-events: none; }
 .zombie-shield { position: absolute; left: 17%; right: 17%; bottom: -9px; height: 4px; border-radius: 999px; overflow: hidden; background: rgba(26, 52, 74, .4); z-index: 2; }
 .zombie-shield > div { height: 100%; width: 100%; background: linear-gradient(90deg, #8ed3ff, #dff4ff); transition: width .15s linear; }
