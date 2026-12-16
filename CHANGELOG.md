@@ -1,5 +1,21 @@
 # 优化记录
 
+## 2026-12-16 手机端双模式自动横屏与方向保持（orientation）
+
+**更新类型：** 移动端适配 / 缺陷修复
+
+**改动内容：**
+- 新增共享方向模块 `src/js/orientation.js` 与回退样式 `src/css/orientation.css`：触摸设备在首次手势（`pointerup`/`click`/`keydown`）后请求 `document.documentElement` 全屏并调用 `screen.orientation.lock('landscape')`（兼容旧版 `lockOrientation/mozLockOrientation/msLockOrientation` 前缀），锁定期间保持横屏；不支持或被拒时在竖屏视口给 `html`/`body` 加 `force-landscape`，用 `left:100vw; width:100vh; height:100vw; transform:rotate(90deg); transform-origin:0 0` 将整页顺时针旋转 90° 呈现横屏，真实横屏或原生锁定旋转视口后自动移除。模块在 `resize`/`orientationchange`/`pageshow`/`visibilitychange`/`fullscreenchange` 后重新同步，退出全屏后重新进入 CSS 横屏并等待下一次手势重新全屏锁定。
+- 接入范围：`game.html`、`action.html`、`action-levels.html` 增加横屏方向 meta（`screen-orientation`、`x5-orientation`）、`orientation.css` 与 `orientation.js`；`action-levels.html` 补齐 `viewport-fit=cover`。`action.html` 移除阻塞式 `#rotateHint` 提示层，`action.css` 删除 `rotate-blocked` 规则并新增 `html.force-landscape` 横屏 HUD / 弹窗放大副本（`vw` 限制换算为 `vh`）；`styles.css` 新增 `html.force-landscape` 塔防左棋盘 + 右 326px 卡牌栏与卡牌网格副本；`action-levels.css` 新增横屏单屏压缩布局及回退副本。
+- 逻辑接入：`action.js` 移除 `portraitBlocked` 冻结与竖屏释放逻辑，改用 `GameOrientation.viewport()` 的互换宽高计算舞台缩放与触控 UI（竖屏旋转后直接可玩，不暂停）；`game.js` 新增 `effectiveViewport/localPoint/localRect`，窄屏判断改用逻辑视口宽度，`cellFromPoint` 与拖动幽灵位置经 `GameOrientation.point/rect` 做逆旋转坐标换算，并导出 `cellFromPoint/isCompactViewport/syncOrientation` 供测试。
+- 文案与文档：`index.html` 与 `action.js` 帮助文案、`README.md` 手机亮点 / 操作表 / 移动端说明 / 项目结构 / 冒烟说明、`AGENTS.md` 移动端适配契约同步为「进入即横屏、保持横屏」；新增 `tests/orientation.test.js` 6 项，更新 `tests/mobile-layout.test.js` 与 `tools/browser-smoke.js` 场景，并为既有测试的启动文件列表补入 `orientation.js` 以保持与 HTML 加载顺序一致。
+
+**影响范围：** `src/js/orientation.js`、`src/css/orientation.css`（新增），`src/action.html`、`src/game.html`、`src/action-levels.html`、`src/index.html`，`src/js/action.js`、`src/js/game.js`，`src/css/action.css`、`styles.css`、`action-levels.css`，`tests/orientation.test.js`（新增）及其余测试启动列表、`tools/browser-smoke.js`、`README.md`、`AGENTS.md`、`CHANGELOG.md`。
+
+**验证：** `node --check` 检查 `orientation.js`/`action.js`/`game.js`/`browser-smoke.js` 通过；`node --test tests/*.test.js` 全量 287 项通过；`node tools/browser-smoke.js` 7/7 通过：塔防手机 390×844 自动 `force-landscape` 并切为左棋盘右 326px 卡牌栏、可点选种植且文字不裁切；横版手机 390×844 自动旋转回退、舞台按横屏缩放 `scale(0.541667)` 且时间继续推进不冻结、切 844×390 后移除回退类并可触控右移；横版选关 390×844 自动横屏双列无溢出。原生 `screen.orientation.lock` 全屏/拒绝/退出全屏分支由 `tests/orientation.test.js` 桩验证；**尚未在 iOS / Android 真机或微信内置浏览器逐项实机验收**。
+
+---
+
 ## 2026-12-16 重写 README 并合入 main 发布
 
 **更新类型：** 文档 / 发布

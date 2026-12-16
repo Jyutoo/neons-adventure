@@ -16,7 +16,7 @@ const V2 = ProgressStore.V2_SAVE_KEY;
 const V3 = ProgressStore.SAVE_KEY;
 
 function bootTower(save) {
-  const env = boot({ files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'], save });
+  const env = boot({ files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'orientation.js', 'game.js'], save });
   const api = env.global.__nailongTower;
   api.game.sound = false;
   return { env, api };

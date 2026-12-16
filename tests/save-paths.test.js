@@ -19,7 +19,7 @@ const OLD_SAVE = {
 };
 
 function bootTower(save) {
-  const env = boot({ files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'], save });
+  const env = boot({ files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'orientation.js', 'game.js'], save });
   const api = env.global.__nailongTower;
   api.game.sound = false;
   return { env, api };
@@ -27,7 +27,7 @@ function bootTower(save) {
 
 function bootAction(save, search = '?mode=endless') {
   const env = boot({
-    files: ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'],
     search,
     save
   });

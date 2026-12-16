@@ -26,7 +26,7 @@ function audioSpy() {
 
 function bootTower(spy) {
   const env = boot({
-    files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'],
+    files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'orientation.js', 'game.js'],
     save: createStorage(),
     globals: { Audio: spy.FakeAudio }
   });
@@ -35,7 +35,7 @@ function bootTower(spy) {
 
 function bootAction(spy) {
   const env = boot({
-    files: ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'],
     search: '?mode=level&level=1',
     save: createStorage(),
     globals: { Audio: spy.FakeAudio }

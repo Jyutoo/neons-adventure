@@ -1,0 +1,32 @@
+/* orientation.css — 竖屏设备的 CSS 横屏回退（与 js/orientation.js 配套）
+   orientation.js 在无法原生锁定横屏时给 html/body 加 force-landscape，
+   整页顺时针旋转 90°，页面局部宽度变为视口高度、局部高度变为视口宽度。 */
+html.force-landscape {
+  overflow: hidden;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+html.force-landscape body {
+  position: fixed;
+  top: 0;
+  left: 100vw;
+  width: 100vh;
+  height: 100vw;
+  min-height: 0;
+  margin: 0;
+  transform: rotate(90deg);
+  transform-origin: 0 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+@supports (width: 100dvh) {
+  html.force-landscape body {
+    left: 100dvw;
+    width: 100dvh;
+    height: 100dvw;
+  }
+}

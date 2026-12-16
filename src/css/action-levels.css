@@ -216,3 +216,53 @@ header {
   .level-card:hover:not(.locked), .primary-button:hover:not(:disabled) { transform: none; }
   .level-track { scroll-behavior: auto; }
 }
+
+/* ---------- 手机横屏：选关页压缩为横屏单屏布局（含 force-landscape 回退） ---------- */
+@media (max-width: 900px) and (orientation: landscape) {
+  .level-select-shell { width: calc(100% - 24px); padding: 8px 0 16px; gap: 8px; }
+  header { min-height: 0; padding: 8px 12px; gap: 10px; border-radius: 14px; }
+  .eyebrow { margin-bottom: 2px; font-size: 10px; letter-spacing: 2px; }
+  .header-info h1 { font-size: 22px; }
+  .header-stats { flex-direction: row; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; }
+  .ghost-button { min-height: 36px; padding: 8px 12px; font-size: 12px; border-radius: 10px; }
+  .unlock-guidance { padding: 8px 12px; border-radius: 12px; font-size: 11px; line-height: 1.55; }
+  .unlock-guidance p { margin: 0 0 2px; }
+  .level-track-wrap { margin-top: 0; gap: 8px; }
+  .track-arrow { flex: 0 0 36px; min-height: 36px; border-radius: 12px; font-size: 26px; }
+  .level-track-shell { padding: 10px 12px 8px; border-radius: 14px; }
+  .track-range { margin: 0 2px 6px; font-size: 10px; }
+  .level-track { gap: 8px; padding: 2px 2px 6px; }
+  .level-card { flex: 1 0 108px; min-height: 92px; padding: 10px 10px; gap: 4px; border-radius: 12px; }
+  .level-title { font-size: 18px; }
+  .boss-tag { bottom: 6px; right: 6px; }
+  .level-preview { min-height: 0; padding: 12px 16px; gap: 12px; border-radius: 16px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .preview-main h3 { margin: 6px 0 4px; font-size: 26px; }
+  .preview-desc { font-size: 12px; line-height: 1.5; }
+  .preview-reward { margin-top: 4px; font-size: 12px; }
+  .preview-action { min-width: 0; padding-left: 0; }
+  .primary-button { width: auto; min-width: 150px; min-height: 44px; padding: 10px 18px; font-size: 15px; border-radius: 12px; }
+}
+
+html.force-landscape .level-select-shell { width: calc(100% - 24px); padding: 8px 0 16px; gap: 8px; }
+html.force-landscape header { min-height: 0; padding: 8px 12px; gap: 10px; border-radius: 14px; flex-wrap: nowrap; }
+html.force-landscape .eyebrow { margin-bottom: 2px; font-size: 10px; letter-spacing: 2px; }
+html.force-landscape .header-info { flex: 1; min-width: 0; }
+html.force-landscape .header-info h1 { font-size: 22px; }
+html.force-landscape .header-stats { flex: 0 1 auto; flex-direction: row; flex-wrap: wrap; gap: 4px 14px; padding-top: 0; border-top: 0; font-size: 11px; }
+html.force-landscape .ghost-button { min-height: 36px; padding: 8px 12px; font-size: 12px; border-radius: 10px; }
+html.force-landscape .unlock-guidance { padding: 8px 12px; border-radius: 12px; font-size: 11px; line-height: 1.55; }
+html.force-landscape .unlock-guidance p { margin: 0 0 2px; }
+html.force-landscape .level-track-wrap { margin-top: 0; gap: 8px; }
+html.force-landscape .track-arrow { flex: 0 0 36px; min-height: 36px; border-radius: 12px; font-size: 26px; }
+html.force-landscape .level-track-shell { padding: 10px 12px 8px; border-radius: 14px; }
+html.force-landscape .track-range { margin: 0 2px 6px; font-size: 10px; }
+html.force-landscape .level-track { gap: 8px; padding: 2px 2px 6px; }
+html.force-landscape .level-card { flex: 1 0 108px; min-height: 92px; padding: 10px 10px; gap: 4px; border-radius: 12px; }
+html.force-landscape .level-title { font-size: 18px; }
+html.force-landscape .boss-tag { bottom: 6px; right: 6px; }
+html.force-landscape .level-preview { min-height: 0; padding: 12px 16px; gap: 12px; border-radius: 16px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+html.force-landscape .preview-main h3 { margin: 6px 0 4px; font-size: 26px; }
+html.force-landscape .preview-desc { font-size: 12px; line-height: 1.5; }
+html.force-landscape .preview-reward { margin-top: 4px; font-size: 12px; }
+html.force-landscape .preview-action { min-width: 0; padding-left: 0; }
+html.force-landscape .primary-button { width: auto; min-width: 150px; min-height: 44px; padding: 10px 18px; font-size: 15px; border-radius: 12px; }

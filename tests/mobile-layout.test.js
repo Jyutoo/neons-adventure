@@ -17,7 +17,7 @@ const styles = () => fs.readFileSync(path.join(SRC, 'css', 'styles.css'), 'utf8'
 const gameHtml = () => fs.readFileSync(path.join(SRC, 'game.html'), 'utf8');
 
 function towerBoot(save = createStorage()) {
-  return boot({ files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'], save });
+  return boot({ files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'orientation.js', 'game.js'], save });
 }
 
 test('G-1 塔防样式含窄屏与横屏断点，且窄屏解除 1024 最小宽度', () => {
@@ -51,34 +51,38 @@ test('G-1 窄屏点选卡牌的状态提示改为点击种植，桌面仍是拖�
   assert.equal(env.nodes.get('statusText').textContent, '已选择奶蛋，拖到草地或点击空格放置');
 });
 
-test('G-2 横版页去掉最小宽度并在竖屏冻结/横屏恢复', () => {
+test('G-2 横版页去掉最小宽度：竖屏自动旋转横屏布局且不冻结，横屏恢复', () => {
   const html = fs.readFileSync(path.join(SRC, 'action.html'), 'utf8');
   assert.ok(html.includes('viewport-fit=cover'));
-  assert.ok(html.includes('id="rotateHint"'));
+  assert.ok(html.includes('<script src="js/orientation.js"></script>'));
+  assert.ok(!html.includes('id="rotateHint"'), '横版页应移除阻塞式旋转提示');
   const css = fs.readFileSync(path.join(SRC, 'css', 'action.css'), 'utf8');
   assert.ok(!/body \{[^}]*min-width:\s*1024px/.test(css), '横版 body 仍保留 1024px 最小宽度');
-  assert.match(css, /body\.rotate-blocked \.rotate-hint \{[^}]*display: grid;/);
+  assert.ok(css.includes('html.force-landscape .hud-button'), '横版缺少竖屏回退的横屏布局规则');
 
   const env = boot({
-    files: ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'],
     search: '?mode=endless',
-    globals: { innerWidth: 390, innerHeight: 844 }
+    globals: { innerWidth: 390, innerHeight: 844, navigator: { userAgent: 'node', maxTouchPoints: 5 } }
   });
   const api = env.global.window.__nailong;
   api.resize();
-  assert.equal(api.isPortraitBlocked(), true);
-  assert.ok(env.document.body.classList.contains('rotate-blocked'));
+  assert.equal(api.effectiveViewport().rotated, true);
+  assert.ok(env.document.documentElement.classList.contains('force-landscape'));
+  assert.ok(env.document.body.classList.contains('force-landscape'));
+  assert.equal(api.state.status, 'playing', '竖屏自动横屏不应改成暂停状态');
   env.global.innerWidth = 844;
   env.global.innerHeight = 390;
   api.resize();
-  assert.equal(api.isPortraitBlocked(), false);
-  assert.ok(!env.document.body.classList.contains('rotate-blocked'));
-  assert.equal(api.state.status, 'playing', '竖屏冻结不应改成暂停状态');
+  assert.equal(api.effectiveViewport().rotated, false);
+  assert.ok(!env.document.documentElement.classList.contains('force-landscape'));
+  assert.ok(!env.document.body.classList.contains('force-landscape'));
+  assert.equal(api.state.status, 'playing');
 });
 
 function actionBoot(innerWidth, innerHeight) {
   return boot({
-    files: ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'],
     search: '?mode=endless',
     globals: { innerWidth, innerHeight }
   });
@@ -176,16 +180,16 @@ test('G-3 触控键支持移动/跳跃/技能/按住普攻连招，弹窗与竖�
   env.global.innerWidth = 390;
   env.global.innerHeight = 844;
   api.resize();
-  assert.equal(api.isPortraitBlocked(), true);
-  assert.ok(env.document.body.classList.contains('rotate-blocked'));
-  const xBlocked = api.state.player.x;
+  assert.equal(api.effectiveViewport().rotated, true);
+  assert.ok(env.document.documentElement.classList.contains('force-landscape'));
+  const xAuto = api.state.player.x;
   api.update(0.1);
-  assert.equal(api.state.player.x, xBlocked, '竖屏冻结期间不应响应触控移动');
+  assert.ok(api.state.player.x > xAuto, '自动旋转横屏后应继续响应触控移动');
   api.releaseTouch(8);
   env.global.innerWidth = 844;
   env.global.innerHeight = 390;
   api.resize();
-  assert.equal(api.isPortraitBlocked(), false);
+  assert.equal(api.effectiveViewport().rotated, false);
 
   api.resetActionGame();
   api.state.sound = false;
@@ -222,11 +226,11 @@ test('G-4 横屏 HUD/弹窗放大、塔防窄屏弹窗与触控帮助文案', ()
   api.state.sound = false;
   api.showHelp();
   const overlay = env.nodes.get('overlay').innerHTML;
-  assert.ok(overlay.includes('手机请横屏游玩'));
+  assert.ok(overlay.includes('手机进入对局会自动切换并保持横屏'));
   assert.ok(overlay.includes('按住普攻可自动连招'));
   assert.ok(env.document.body.classList.contains('overlay-open'));
 
   const index = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
-  assert.ok(index.includes('手机横屏可用触控按键'));
+  assert.ok(index.includes('手机进入对局自动横屏'));
   assert.ok(index.includes('点选卡牌再点空草地即可种植'));
 });

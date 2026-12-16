@@ -21,8 +21,8 @@ const { boot, createStorage } = require('./helpers/browser-env');
 const SRC = path.resolve(__dirname, '..', 'src');
 const read = (...parts) => fs.readFileSync(path.join(SRC, ...parts), 'utf8');
 
-const TOWER_FILES = ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'];
-const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'];
+const TOWER_FILES = ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'orientation.js', 'game.js'];
+const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'];
 
 function seedSave(overrides = {}) {
   return createStorage({

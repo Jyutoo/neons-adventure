@@ -359,12 +359,22 @@ async function main() {
       return '选关主页/种植/帮助 Esc 恢复通过';
     });
 
-    await step('塔防窄屏（390×844）：单列、点选种植、卡牌文字不裁切', async () => {
+    await step('塔防手机（390×844）：自动旋转横屏布局、点选种植、卡牌文字不裁切', async () => {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await cdp.viewport(390, 844);
       await cdp.navigate(`${base}/game.html`);
-      await noHorizontalOverflow(cdp, '塔防窄屏主页');
-      const panelWidth = await cdp.evaluate(`Math.round(document.querySelector('.home-level-panel').getBoundingClientRect().width)`);
-      must(panelWidth <= 390, `选关主页面板被撑宽：${panelWidth}px`);
+      const orientation = await cdp.evaluate(`(() => {
+        const layout = document.querySelector('.game-layout');
+        return {
+          rotated: document.documentElement.classList.contains('force-landscape') && document.body.classList.contains('force-landscape'),
+          transform: getComputedStyle(document.body).transform,
+          cols: getComputedStyle(layout).gridTemplateColumns
+        };
+      })()`);
+      must(orientation.rotated, '塔防竖屏未自动应用横屏旋转回退');
+      must(orientation.transform !== 'none', '塔防横屏回退未旋转 body');
+      must(/326px/.test(orientation.cols), `塔防横屏未切换左棋盘右卡牌栏：${orientation.cols}`);
+      await noHorizontalOverflow(cdp, '塔防手机横屏回退');
       const result = await cdp.evaluate(`(() => {
         const a = window.__nailongTower; a.game.sound = false; a.startLevel(1); a.game.custard = 500;
         const card = document.querySelector('.unit-card[data-type="egg"]');
@@ -379,13 +389,14 @@ async function main() {
           });
         }).map(item => item.dataset.type);
         document.querySelectorAll('#grid .cell')[4 * 9 + 8].click();
-        return { selected: card.classList.contains('selected') || true, plants: a.game.plants.length, clipped, overflowX: document.documentElement.scrollWidth > innerWidth + 1 };
+        return { plants: a.game.plants.length, clipped, overflowX: document.documentElement.scrollWidth > innerWidth + 1 };
       })()`);
-      must(result.plants === 1, '窄屏点选种植失败');
+      must(result.plants === 1, '横屏回退下点选种植失败');
       must(result.clipped.length === 0, `卡牌文字被裁切：${result.clipped.join(',')}`);
-      must(!result.overflowX, '塔防窄屏战斗出现横向溢出');
-      noErrors(cdp, '塔防窄屏');
-      return '主页 374px 内、点选种植成功、卡牌无裁切';
+      must(!result.overflowX, '塔防手机出现横向溢出');
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      noErrors(cdp, '塔防手机');
+      return '自动横屏布局、点选种植成功、卡牌无裁切';
     });
 
     await step('横版桌面：升级弹窗 Tab+空格选择、暂停 Esc 恢复', async () => {
@@ -417,19 +428,27 @@ async function main() {
       return '升级空格选择与暂停 Esc 恢复通过';
     });
 
-    await step('横版手机（390×844 竖屏 → 844×390 横屏）：旋转提示、触控按键与移动', async () => {
+    await step('横版手机（390×844 → 844×390）：自动横屏回退、不冻结、触控按键与移动', async () => {
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await cdp.viewport(390, 844);
       await cdp.navigate(`${base}/action.html?mode=endless`);
       const portrait = await cdp.evaluate(`(() => {
         const a = window.__nailong; a.state.sound = false;
-        const hint = document.getElementById('rotateHint');
-        return { blocked: a.isPortraitBlocked(), body: document.body.classList.contains('rotate-blocked'), display: getComputedStyle(hint).display, before: a.state.time };
+        return {
+          rotated: document.documentElement.classList.contains('force-landscape') && document.body.classList.contains('force-landscape'),
+          transform: getComputedStyle(document.body).transform,
+          scale: document.getElementById('stage').style.transform,
+          touchUi: document.body.classList.contains('touch-ui'),
+          time: a.state.time,
+          status: a.state.status
+        };
       })()`);
-      must(portrait.blocked && portrait.body && portrait.display === 'grid', '竖屏未显示旋转提示并冻结战场');
-      await sleep(320);
-      const frozen = await cdp.evaluate(`window.__nailong.state.time`);
-      must(frozen === portrait.before, '竖屏冻结期间战场时间仍推进');
+      must(portrait.rotated && portrait.transform !== 'none', '横版竖屏未自动应用横屏旋转回退');
+      must(/scale\(0\.54166/.test(portrait.scale), `竖屏回退舞台未按横屏缩放：${portrait.scale}`);
+      must(portrait.touchUi && portrait.status === 'playing', '自动横屏后触控层或状态机异常');
+      await sleep(350);
+      const advanced = await cdp.evaluate(`window.__nailong.state.time`);
+      must(advanced > portrait.time, '自动横屏后战场被冻结，时间未推进');
       await cdp.viewport(844, 390);
       await sleep(300);
       const landscape = await cdp.evaluate(`(() => {
@@ -437,20 +456,32 @@ async function main() {
         const controls = document.getElementById('touchControls');
         const x0 = a.state.player.x;
         a.pressTouch('ArrowRight', 1); a.update(0.1); const x1 = a.state.player.x; a.releaseTouch(1);
-        return { blocked: a.isPortraitBlocked(), touchUi: document.body.classList.contains('touch-ui'), controls: getComputedStyle(controls).display, moved: x1 > x0 };
+        return {
+          rotated: document.documentElement.classList.contains('force-landscape'),
+          touchUi: document.body.classList.contains('touch-ui'),
+          controls: getComputedStyle(controls).display,
+          moved: x1 > x0
+        };
       })()`);
-      must(!landscape.blocked, '横屏后旋转锁定未解除');
+      must(!landscape.rotated, '真实横屏后旋转回退类未移除');
       must(landscape.touchUi && landscape.controls === 'flex', '横屏触控层未显示');
       must(landscape.moved, '触控右键未移动奶娃');
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       noErrors(cdp, '横版手机');
-      return '竖屏冻结/横屏触控移动通过';
+      return '自动横屏不冻结/真实横屏触控移动通过';
     });
 
-    await step('横版选关（390×844）与强化页（390×844）：渲染、无溢出', async () => {
+    await step('横版选关（390×844）与强化页（390×844）：自动横屏、渲染、无溢出', async () => {
       await cdp.viewport(390, 844);
       await cdp.navigate(`${base}/action-levels.html`);
-      const levels = await cdp.evaluate(`(() => ({ cards: document.querySelectorAll('.level-card').length, overflowX: document.documentElement.scrollWidth > innerWidth + 1 }))()`);
+      const levels = await cdp.evaluate(`(() => ({
+        rotated: document.documentElement.classList.contains('force-landscape'),
+        cols: getComputedStyle(document.querySelector('.level-preview')).gridTemplateColumns,
+        cards: document.querySelectorAll('.level-card').length,
+        overflowX: document.documentElement.scrollWidth > innerWidth + 1
+      }))()`);
+      must(levels.rotated, '横版选关竖屏未自动应用横屏回退');
+      must(/auto|px/.test(levels.cols), '横版选关预览未采用横屏双列布局');
       must(levels.cards > 0, '选关页未渲染关卡');
       must(!levels.overflowX, '选关页出现横向溢出');
       noErrors(cdp, '横版选关');
@@ -460,7 +491,7 @@ async function main() {
       must(!upgrade.overflowX, '强化页出现横向溢出');
       must(upgrade.hasBuy, '强化页未渲染购买/状态区');
       noErrors(cdp, '强化页');
-      return `选关 ${levels.cards} 张、强化 ${upgrade.cards} 张均无横向溢出`;
+      return `选关横屏 ${levels.cards} 张、强化 ${upgrade.cards} 张均无横向溢出`;
     });
   } finally {
     try { await cdp.send('Browser.close'); } catch {}

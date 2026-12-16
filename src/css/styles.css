@@ -761,3 +761,38 @@ body.home-open #app > .home-footer { visibility: hidden; pointer-events: none; }
   .result-stats span, .result-reward span, .result-reward small { font-size: 11px; }
 }
 
+
+/* ---------- 竖屏设备的 CSS 横屏回退（orientation.js force-landscape） ----------
+   旋转后页面局部视口等于真实横屏尺寸；orientation 媒体查询仍为 portrait，
+   因此用 html.force-landscape 前缀复现上面的横屏布局，视口高度单位改为 vw。 */
+html.force-landscape #app { margin: 0 auto; }
+html.force-landscape .topbar { padding: 5px 9px; gap: 8px; border-radius: 14px; }
+html.force-landscape .brand-badge { width: 36px; height: 36px; border-radius: 10px; }
+html.force-landscape .brand-badge img { width: 32px; height: 32px; }
+html.force-landscape .brand h1 { font-size: 16px; }
+html.force-landscape .brand p { font-size: 9px; }
+html.force-landscape .resource-pill { height: 34px; }
+html.force-landscape .resource-pill .custard-icon { width: 22px; height: 22px; }
+html.force-landscape .resource-pill strong { font-size: 17px; }
+html.force-landscape .icon-button, html.force-landscape .control-button { height: 34px; border-radius: 10px; }
+html.force-landscape .icon-button { width: 34px; }
+html.force-landscape .control-button { min-width: 34px; }
+html.force-landscape .game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 326px; gap: 8px; margin-top: 4px; align-items: start; }
+html.force-landscape .play-column { order: 1; }
+html.force-landscape .deck-panel { order: 2; align-self: start; padding: 7px 8px; border-radius: 14px; max-height: calc(100vw - 56px); display: flex; flex-direction: column; }
+html.force-landscape .level-strip { min-height: 34px; margin-bottom: 6px; padding: 4px 9px; gap: 8px; border-radius: 12px; }
+html.force-landscape .wave-copy { min-width: 68px; }
+html.force-landscape .wave-copy strong { font-size: 11px; }
+html.force-landscape .progress-track { height: 10px; min-width: 60px; }
+html.force-landscape .board-footer { min-height: 28px; margin-top: 5px; padding: 3px 9px; border-radius: 11px; }
+html.force-landscape .board-frame { padding: 4px; border-radius: 14px; }
+html.force-landscape .board { border-radius: 10px; }
+html.force-landscape .panel-heading { padding-bottom: 4px; }
+html.force-landscape .panel-heading h2 { font-size: 13px; }
+html.force-landscape .card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; overflow-x: hidden; overflow-y: auto; max-height: 198px; padding: 1px 1px 4px; touch-action: pan-y; }
+html.force-landscape .unit-card { height: 52px; padding: 4px 3px 4px 35px; border-radius: 11px; touch-action: pan-y; }
+html.force-landscape .unit-card img { left: 0; bottom: 1px; width: 31px; height: 40px; }
+html.force-landscape .card-name { font-size: 10px; }
+html.force-landscape .card-role { display: none; }
+html.force-landscape .card-cost { font-size: 9px; margin-top: 1px; }
+html.force-landscape .shovel-button { height: 30px; margin-top: 4px; padding: 0 7px; flex: 0 0 auto; }

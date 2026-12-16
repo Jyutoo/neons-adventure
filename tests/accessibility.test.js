@@ -199,7 +199,7 @@ test('H-1 页面接入：三页加载 dialog.js、静态弹窗带 dialog 语义'
 });
 
 test('H-1 塔防真实弹窗接入 DialogA11y：打开写入语义、关闭还原 aria-hidden', () => {
-  const env = boot({ files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'] });
+  const env = boot({ files: ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'orientation.js', 'game.js'] });
   const api = env.global.__nailongTower;
   api.game.sound = false;
   api.startLevel(1);
@@ -245,7 +245,7 @@ test('H-2 五个样式表均完整降级动效：动画/过渡关闭并保留静
 
 test('H-2 减动效下横版命中不触发顿帧与震屏，正常偏好保持原反馈', () => {
   const makeEnv = reduced => boot({
-    files: ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'],
     search: '?mode=endless',
     globals: {
       matchMedia: query => ({

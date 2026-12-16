@@ -7,7 +7,7 @@ const ProgressStore = require('../src/js/progress');
 
 function bootLevels(progress = {}) {
   return boot({
-    files: ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action-levels.js'],
+    files: ['progress.js', 'economy.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action-levels.js'],
     save: createStorage({ [ProgressStore.SAVE_KEY]: JSON.stringify(progress) })
   });
 }
@@ -63,7 +63,7 @@ test('level select restores the last chosen level instead of always starting at 
   const save = createStorage({
     [ProgressStore.SAVE_KEY]: JSON.stringify({ endlessBest: { wave: 9 }, actionHighestCleared: 0 })
   });
-  const files = ['progress.js', 'economy.js', 'action-data.js', 'action-logic.js', 'action-levels.js'];
+  const files = ['progress.js', 'economy.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action-levels.js'];
   const first = boot({ files, save });
   assert.match(first.nodes.get('levelPreview').innerHTML, /<h3>第 1 关<\/h3>/);
 

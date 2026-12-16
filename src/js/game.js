@@ -1,4 +1,5 @@
 const TowerLogic = window.TowerLogic;
+const Orientation = window.GameOrientation;
 const {
   BOARD_W, BOARD_H, GRID_LEFT, COL_W, ROW_H, ROWS, COLS,
   levelWaveCount, levelWaveConfig, levelWaves, levelScaling, enemyTypesForLevel,
@@ -194,8 +195,32 @@ function applyCardLocks() {
   $('unitCount').textContent = `可用 ${progress.unlocked.length} / ${Object.keys(TYPES).length}`;
 }
 
+function effectiveViewport() {
+  if (Orientation && typeof Orientation.viewport === 'function') return Orientation.viewport();
+  return { width: window.innerWidth || 0, height: window.innerHeight || 0, rotated: false };
+}
+
 function isCompactViewport() {
-  return typeof window.innerWidth === 'number' && window.innerWidth <= 900;
+  return effectiveViewport().width <= 900;
+}
+
+function localPoint(clientX, clientY) {
+  if (Orientation && typeof Orientation.point === 'function') return Orientation.point(clientX, clientY);
+  return { x: clientX, y: clientY };
+}
+
+function localRect(rect) {
+  if (Orientation && typeof Orientation.rect === 'function') return Orientation.rect(rect);
+  const width = Number(rect?.width) || 0;
+  const height = Number(rect?.height) || 0;
+  const left = Number(rect?.left) || 0;
+  const top = Number(rect?.top) || 0;
+  return {
+    left, top,
+    right: Number.isFinite(rect?.right) ? rect.right : left + width,
+    bottom: Number.isFinite(rect?.bottom) ? rect.bottom : top + height,
+    width, height
+  };
 }
 
 function beginCardPress(event, key, card) {
@@ -225,10 +250,11 @@ function startCardDrag(event) {
 
 function cellFromPoint(clientX, clientY) {
   const grid = $('grid');
-  const rect = grid.getBoundingClientRect();
-  if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
-  const col = Math.min(COLS - 1, Math.max(0, Math.floor((clientX - rect.left) / rect.width * COLS)));
-  const row = Math.min(ROWS - 1, Math.max(0, Math.floor((clientY - rect.top) / rect.height * ROWS)));
+  const point = localPoint(clientX, clientY);
+  const rect = localRect(grid.getBoundingClientRect());
+  if (point.x < rect.left || point.x > rect.right || point.y < rect.top || point.y > rect.bottom) return null;
+  const col = Math.min(COLS - 1, Math.max(0, Math.floor((point.x - rect.left) / rect.width * COLS)));
+  const row = Math.min(ROWS - 1, Math.max(0, Math.floor((point.y - rect.top) / rect.height * ROWS)));
   return { row, col, cell: grid.children[row * COLS + col] };
 }
 
@@ -240,8 +266,9 @@ function clearDropHighlights() {
 
 function updateCardDrag(event) {
   if (!dragState) return;
-  dragState.ghost.style.left = `${event.clientX}px`;
-  dragState.ghost.style.top = `${event.clientY}px`;
+  const ghostPoint = localPoint(event.clientX, event.clientY);
+  dragState.ghost.style.left = `${ghostPoint.x}px`;
+  dragState.ghost.style.top = `${ghostPoint.y}px`;
   const target = cellFromPoint(event.clientX, event.clientY);
   clearDropHighlights();
   dragState.cell = target?.cell || null;
@@ -1991,6 +2018,12 @@ window.__nailongTower = {
   getUpgradeMultiplier,
   applyModeAUpgrades,
   isUnlocked,
+  cellFromPoint,
+  isCompactViewport,
+  syncOrientation: () => {
+    if (Orientation && typeof Orientation.sync === 'function') return Orientation.sync();
+    return false;
+  },
   saveProgress,
   showHelp
 };

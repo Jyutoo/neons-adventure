@@ -1,6 +1,7 @@
 (function () {
   const DATA = window.ACTION_DATA;
   const Logic = window.ActionLogic;
+  const Orientation = window.GameOrientation;
 
   const PLAYER_BODY_HEIGHT = 128;
   const ENEMY_BODY_HEIGHT = 118;
@@ -208,7 +209,6 @@
   const TOUCH_TIP = '左下移动/跳跃/冲刺 · 右下普攻/重击/音波';
 
   function pressTouch(code, pointerId) {
-    if (portraitBlocked) return;
     if (!touchPointers.has(pointerId)) touchPointers.set(pointerId, code);
     touchHeld.set(code, (touchHeld.get(code) || 0) + 1);
     if (code === 'ArrowLeft' || code === 'ArrowRight') keys.add(code);
@@ -244,32 +244,25 @@
   playerEl.innerHTML = '<img src="assets/baby-glance.png" alt="奶娃">';
   playerLayer.appendChild(playerEl);
 
-  let portraitBlocked = false;
-  function syncOrientationLock() {
-    // 手机竖屏（窄且高）时冻结战场，提示旋转；横屏后恢复原状态机，不算暂停。
-    const blocked = window.innerWidth <= 900 && window.innerHeight > window.innerWidth;
-    if (blocked === portraitBlocked) return;
-    portraitBlocked = blocked;
-    document.body.classList.toggle('rotate-blocked', blocked);
-    document.getElementById('rotateHint')?.setAttribute('aria-hidden', String(!blocked));
-    if (blocked) {
-      keys.clear();
-      releaseTouchInputs();
-    }
+  function effectiveViewport() {
+    if (Orientation && typeof Orientation.viewport === 'function') return Orientation.viewport();
+    return { width: window.innerWidth, height: window.innerHeight, rotated: false };
   }
 
   function syncTouchUi() {
     const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-    const enabled = coarse || window.innerWidth <= 900;
+    const viewport = effectiveViewport();
+    const enabled = coarse || viewport.rotated || viewport.width <= 900;
     document.body.classList.toggle('touch-ui', enabled);
     const tip = document.getElementById('tipBar');
     if (tip) tip.textContent = enabled ? TOUCH_TIP : KEYBOARD_TIP;
   }
 
   function resize() {
-    const scale = Math.min(window.innerWidth / DATA.arena.width, window.innerHeight / DATA.arena.height);
+    if (Orientation && typeof Orientation.sync === 'function') Orientation.sync();
+    const viewport = effectiveViewport();
+    const scale = Math.min(viewport.width / DATA.arena.width, viewport.height / DATA.arena.height);
     stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
-    syncOrientationLock();
     syncTouchUi();
   }
 
@@ -1525,7 +1518,7 @@
       renderHud();
       return;
     }
-    if (state.status === 'playing' && !portraitBlocked && touchHeld.get('KeyJ')) tryAttack();
+    if (state.status === 'playing' && touchHeld.get('KeyJ')) tryAttack();
     updatePlayer(dt);
     // Auto heal from egg upgrade
     if (state.player.autoHealPerSec > 0 && state.status === 'playing') {
@@ -1595,7 +1588,7 @@
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    if (!portraitBlocked && state.status === 'playing') update(dt);
+    if (state.status === 'playing') update(dt);
     render();
     requestAnimationFrame(frame);
   }
@@ -1648,7 +1641,7 @@
         <span class="eyebrow">玩法说明</span>
         <h2>奶家人的奇妙冒险</h2>
         <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 普攻三连，空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
-        <p>手机请横屏游玩：竖屏会提示旋转并暂停战场；横屏后左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。</p>
+        <p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。</p>
         <p>击杀敌人获得经验，升级时三选一强化。闯关模式逐段清怪后挑战奶康；无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
         <p>敌方机制：豆脚被近战击倒会减速奶娃（远程击杀不触发）；奶豆治疗、肥嘟嘟加攻、牛来套盾附近敌人；噜噜投掷橘子；唐包降智光环持续扣血且无视受击无敌帧；咕咕嘎嘎半血后转近战狂暴；奶康发射降维子弹（可起跳躲避）并召唤援军。</p>
         <p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p>
@@ -1717,8 +1710,10 @@
   });
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => {
+    if (Orientation && typeof Orientation.sync === 'function') Orientation.sync();
     resize();
     setTimeout(resize, 160);
+    setTimeout(resize, 360);
   });
   window.addEventListener('blur', () => {
     keys.clear();
@@ -1748,7 +1743,7 @@
   window.__nailong = {
     state, spawnEnemy, spawnBoss, damageEnemy, update, updateLevelFlow,
     startScreen, hurtPlayer, gainXp, winLevel, finishEndless, resetActionGame,
-    resize, isPortraitBlocked: () => portraitBlocked, pressTouch, releaseTouch, syncTouchUi,
+    resize, pressTouch, releaseTouch, syncTouchUi, effectiveViewport,
     applyModeBUpgrades, getUpgradeMultiplier, tryHeavy, tryFire, tryDash, showHelp
   };
 })();

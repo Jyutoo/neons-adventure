@@ -11,7 +11,7 @@ function enter(search, wave = 0) {
     [ProgressStore.SAVE_KEY]: JSON.stringify({ endlessBest: { wave } })
   });
   const page = boot({
-    files: ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'],
     search, save,
     globals: { requestAnimationFrame() { frames++; return frames; } }
   });
