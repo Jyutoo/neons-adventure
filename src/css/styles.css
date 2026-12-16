@@ -592,42 +592,6 @@ body.home-open #app > .home-footer { visibility: hidden; pointer-events: none; }
   .home-brand { flex: 1 1 100%; }
 }
 
-/* 手机横屏（高度很短）：塔防改为左棋盘 + 右卡牌栏，保证棋盘和选卡同屏可见 */
-@media (max-width: 900px) and (orientation: landscape) {
-  #app { margin: 0 auto; }
-  .topbar { padding: 5px 9px; gap: 8px; border-radius: 14px; }
-  .brand-badge { width: 36px; height: 36px; border-radius: 10px; }
-  .brand-badge img { width: 32px; height: 32px; }
-  .brand h1 { font-size: 16px; }
-  .brand p { font-size: 9px; }
-  .resource-pill { height: 34px; }
-  .resource-pill .custard-icon { width: 22px; height: 22px; }
-  .resource-pill strong { font-size: 17px; }
-  .icon-button, .control-button { height: 34px; border-radius: 10px; }
-  .icon-button { width: 34px; }
-  .control-button { min-width: 34px; }
-  .game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 326px; gap: 8px; margin-top: 4px; align-items: start; }
-  .play-column { order: 1; }
-  .deck-panel { order: 2; align-self: start; padding: 7px 8px; border-radius: 14px; max-height: calc(100vh - 56px); display: flex; flex-direction: column; }
-  .level-strip { min-height: 34px; margin-bottom: 6px; padding: 4px 9px; gap: 8px; border-radius: 12px; }
-  .wave-copy { min-width: 68px; }
-  .wave-copy strong { font-size: 11px; }
-  .progress-track { height: 10px; min-width: 60px; }
-  .board-footer { min-height: 28px; margin-top: 5px; padding: 3px 9px; border-radius: 11px; }
-  .board-frame { padding: 4px; border-radius: 14px; }
-  .board { border-radius: 10px; }
-  .panel-heading { padding-bottom: 4px; }
-  .panel-heading h2 { font-size: 13px; }
-  .card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; overflow-x: hidden; overflow-y: auto; max-height: 198px; padding: 1px 1px 4px; touch-action: pan-y; }
-  .unit-card { height: 52px; padding: 4px 3px 4px 35px; border-radius: 11px; touch-action: pan-y; }
-  .unit-card img { left: 0; bottom: 1px; width: 31px; height: 40px; }
-  .card-name { font-size: 10px; }
-  .card-role { display: none; }
-  .card-cost { font-size: 9px; margin-top: 1px; }
-  .shovel-button { height: 30px; margin-top: 4px; padding: 0 7px; flex: 0 0 auto; }
-}
-
-
 /* 窄屏弹窗（G-4）：帮助/结算/重置弹窗适配手机宽度 */
 @media (max-width: 560px) {
   .modal { padding: 10px; }
@@ -762,40 +726,65 @@ body.home-open #app > .home-footer { visibility: hidden; pointer-events: none; }
 }
 
 
-/* ---------- 竖屏设备的 CSS 横屏回退（orientation.js force-landscape） ----------
-   旋转后页面局部视口等于真实横屏尺寸；orientation 媒体查询仍为 portrait，
-   因此用 html.force-landscape 前缀复现上面的横屏布局，视口高度单位改为 vw。 */
-html.force-landscape #app { margin: 0 auto; }
-html.force-landscape .topbar { padding: 5px 9px; gap: 8px; border-radius: 14px; }
-html.force-landscape .brand-badge { width: 36px; height: 36px; border-radius: 10px; }
-html.force-landscape .brand-badge img { width: 32px; height: 32px; }
-html.force-landscape .brand h1 { font-size: 16px; }
-html.force-landscape .brand p { font-size: 9px; }
-html.force-landscape .resource-pill { height: 34px; }
-html.force-landscape .resource-pill .custard-icon { width: 22px; height: 22px; }
-html.force-landscape .resource-pill strong { font-size: 17px; }
-html.force-landscape .icon-button, html.force-landscape .control-button { height: 34px; border-radius: 10px; }
-html.force-landscape .icon-button { width: 34px; }
-html.force-landscape .control-button { min-width: 34px; }
-html.force-landscape .game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 326px; gap: 8px; margin-top: 4px; align-items: start; }
-html.force-landscape .play-column { order: 1; }
-html.force-landscape .deck-panel { order: 2; align-self: start; padding: 7px 8px; border-radius: 14px; max-height: calc(100vw - 56px); display: flex; flex-direction: column; }
-html.force-landscape .level-strip { min-height: 34px; margin-bottom: 6px; padding: 4px 9px; gap: 8px; border-radius: 12px; }
-html.force-landscape .wave-copy { min-width: 68px; }
-html.force-landscape .wave-copy strong { font-size: 11px; }
-html.force-landscape .progress-track { height: 10px; min-width: 60px; }
-html.force-landscape .board-footer { min-height: 28px; margin-top: 5px; padding: 3px 9px; border-radius: 11px; }
-html.force-landscape .board-frame { padding: 4px; border-radius: 14px; }
-html.force-landscape .board { border-radius: 10px; }
-html.force-landscape .panel-heading { padding-bottom: 4px; }
-html.force-landscape .panel-heading h2 { font-size: 13px; }
-html.force-landscape .card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; overflow-x: hidden; overflow-y: auto; max-height: 198px; padding: 1px 1px 4px; touch-action: pan-y; }
-html.force-landscape .unit-card { height: 52px; padding: 4px 3px 4px 35px; border-radius: 11px; touch-action: pan-y; }
-html.force-landscape .unit-card img { left: 0; bottom: 1px; width: 31px; height: 40px; }
-html.force-landscape .card-name { font-size: 10px; }
-html.force-landscape .card-role { display: none; }
-html.force-landscape .card-cost { font-size: 9px; margin-top: 1px; }
-html.force-landscape .shovel-button { height: 30px; margin-top: 4px; padding: 0 7px; flex: 0 0 auto; }
+/* ---------- 手机横屏塔防对局（真实横屏与 force-landscape 旋转回退共用）----------
+   不能依赖 @media orientation：竖屏 CSS 旋转回退时媒体宽度仍是竖屏宽度，
+   会被 max-width:560 的规则把顶栏拆成三行并挤掉棋盘第 5 行。这里统一用
+   html.landscape-mode 提高优先级，同时覆盖窄屏泄漏到旋转回退里的规则。
+   布局与 PC 一致：奶家人卡牌栏在左（两列、可纵向滚动），棋盘在右；
+   棋盘宽度由 game.js 的 fitTowerBoard() 按剩余高度等比约束，五条行同屏可见。 */
+html.landscape-mode body { min-width: 0; overflow: hidden; }
+html.landscape-mode #app { width: calc(100% - 8px); height: var(--vl-height, 100dvh); margin: 0 auto; padding: 3px 0 4px; display: flex; flex-direction: column; gap: 3px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+html.landscape-mode .topbar { flex: 0 0 auto; flex-wrap: nowrap; height: 34px; min-height: 0; padding: 3px 7px; gap: 6px; border-radius: 11px; align-items: center; }
+html.landscape-mode .brand { flex: 0 1 auto; min-width: 0; gap: 6px; }
+html.landscape-mode .brand-badge { flex: 0 0 auto; width: 27px; height: 27px; border-radius: 8px; }
+html.landscape-mode .brand-badge img { width: 24px; height: 24px; }
+html.landscape-mode .brand h1 { margin: 0; font-size: 13px; line-height: 1.15; letter-spacing: 0; white-space: nowrap; }
+html.landscape-mode .brand p { display: none; }
+html.landscape-mode .top-actions { display: flex; flex-wrap: nowrap; width: auto; margin-left: auto; gap: 4px; align-items: center; }
+html.landscape-mode .resource-pill { grid-column: auto; justify-content: flex-start; height: 27px; min-width: 0; padding: 0 7px 0 4px; gap: 4px; border-radius: 8px; }
+html.landscape-mode .resource-pill .custard-icon { width: 19px; height: 19px; }
+html.landscape-mode .resource-pill strong { font-size: 15px; }
+html.landscape-mode .resource-pill span { font-size: 10px; }
+html.landscape-mode .icon-button, html.landscape-mode .control-button { height: 27px; border-radius: 8px; }
+html.landscape-mode .top-actions .icon-button, html.landscape-mode .top-actions .control-button { width: 27px; min-width: 0; padding: 0; }
+html.landscape-mode .icon-button svg { width: 15px; height: 15px; }
+html.landscape-mode .top-actions .control-button { width: auto; min-width: 30px; padding: 0 6px; font-size: 11px; }
+html.landscape-mode .top-actions .control-button.wide { padding: 0 7px; gap: 3px; }
+html.landscape-mode .control-button.wide svg { width: 13px; height: 13px; }
+html.landscape-mode .game-layout { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: clamp(156px, 20vw, 210px) minmax(0, 1fr); gap: 6px; margin-top: 0; align-items: stretch; }
+html.landscape-mode .deck-panel { order: 1; align-self: stretch; width: auto; min-width: 0; min-height: 0; max-height: 100%; display: flex; flex-direction: column; padding: 5px 6px; border-radius: 12px; overflow: hidden; }
+html.landscape-mode .panel-heading { flex: 0 0 auto; padding: 0 1px 3px; gap: 4px; }
+html.landscape-mode .panel-heading .eyebrow { display: none; }
+html.landscape-mode .panel-heading h2 { font-size: 12px; line-height: 1.2; white-space: nowrap; }
+html.landscape-mode .unit-count { flex: 0 0 auto; font-size: 9px; padding: 2px 5px; border-radius: 7px; white-space: nowrap; }
+html.landscape-mode .card-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; overflow-x: hidden; overflow-y: auto; max-height: none; padding: 1px 1px 3px; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+html.landscape-mode .unit-card { flex: initial; width: auto; height: 42px; padding: 3px 2px 3px 28px; border-radius: 9px; touch-action: pan-y; }
+html.landscape-mode .unit-card:hover { transform: none; }
+html.landscape-mode .unit-card img { left: 0; bottom: 1px; width: 26px; height: 32px; }
+html.landscape-mode .card-name { font-size: 10px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+html.landscape-mode .card-role { display: none; }
+html.landscape-mode .card-cost { font-size: 9px; line-height: 1.1; margin-top: 1px; }
+html.landscape-mode .unit-card.locked .card-lock { font-size: 9px; gap: 2px; }
+html.landscape-mode .unit-card.locked .card-lock svg { width: 11px; height: 11px; }
+html.landscape-mode .unit-detail { display: none; }
+html.landscape-mode .shovel-button { flex: 0 0 auto; height: 26px; margin-top: 4px; padding: 0 6px; gap: 4px; border-radius: 8px; }
+html.landscape-mode .shovel-button svg { width: 14px; height: 14px; }
+html.landscape-mode .shovel-button span { font-size: 10px; }
+html.landscape-mode .shovel-button small { display: none; }
+html.landscape-mode .play-column { order: 2; width: auto; min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 3px; }
+html.landscape-mode .level-strip { flex: 0 0 auto; height: 26px; min-height: 0; margin-bottom: 0; padding: 3px 8px; gap: 8px; border-radius: 10px; }
+html.landscape-mode .wave-copy { min-width: 62px; }
+html.landscape-mode .wave-copy .eyebrow { display: none; }
+html.landscape-mode .wave-copy strong { font-size: 11px; line-height: 1.1; white-space: nowrap; }
+html.landscape-mode .progress-track { height: 11px; min-width: 60px; }
+html.landscape-mode .progress-track > span { font-size: 9px; line-height: 1; }
+html.landscape-mode .zombie-legend { display: none; }
+html.landscape-mode .board-frame { flex: 0 0 auto; width: 100%; max-width: 100%; margin: auto; padding: 3px; border-radius: 12px; }
+html.landscape-mode .board { border-radius: 9px; }
+html.landscape-mode .board-footer { flex: 0 0 auto; min-height: 24px; margin-top: 0; padding: 3px 8px; border-radius: 10px; }
+html.landscape-mode .status-message { font-size: 10px; gap: 5px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.landscape-mode .status-dot { flex: 0 0 auto; width: 6px; height: 6px; }
+html.landscape-mode .footer-hints { display: none; }
 
 /* ---------- 手机横屏（真实横屏与 force-landscape 旋转回退共用）----------
    塔防选关主页在 844×390 逻辑视口内改为双列紧凑布局：左侧关卡/预览/开始按钮，

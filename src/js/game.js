@@ -561,6 +561,36 @@ function showHome() {
 function hideHome() {
   $('homeScreen').classList.remove('visible');
   document.body.classList.remove('home-open');
+  fitTowerBoard();
+}
+
+// 手机横屏对局：棋盘保持 1080:550 比例，并按视口剩余高度约束宽度，
+// 保证五条行与底部状态栏都在同一屏内；极端矮视口下由 #app 纵向滚动兜底。
+function fitTowerBoard() {
+  const root = document.documentElement;
+  const frame = document.querySelector('.board-frame');
+  const play = document.querySelector('.play-column');
+  if (!frame || !play) return;
+  if (!root.classList || !root.classList.contains('landscape-mode')) {
+    frame.style.width = '';
+    return;
+  }
+  if (typeof window.getComputedStyle !== 'function') return;
+  const cs = window.getComputedStyle(frame);
+  const playH = Number(play.clientHeight) || 0;
+  const playW = Number(play.clientWidth) || 0;
+  if (!playH || !playW) return;
+  const strip = document.querySelector('.level-strip');
+  const footer = document.querySelector('.board-footer');
+  const gap = 3;
+  const border = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+  const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const chromeH = border + pad || 8;
+  const availH = playH - (strip ? strip.offsetHeight : 0) - (footer ? footer.offsetHeight : 0) - gap * 2;
+  const ratio = 1080 / 550;
+  const byHeight = (availH - chromeH) * ratio + chromeH;
+  const width = Math.max(150, Math.min(playW, Math.floor(byHeight)));
+  frame.style.width = `${width}px`;
 }
 
 function leaveToHome() {
@@ -1996,6 +2026,25 @@ initGrid();
 initCards();
 resetGame(false);
 requestAnimationFrame(frame);
+fitTowerBoard();
+if (typeof window.addEventListener === 'function') {
+  window.addEventListener('resize', () => {
+    fitTowerBoard();
+    setTimeout(fitTowerBoard, 120);
+  });
+  window.addEventListener('orientationchange', () => {
+    if (Orientation && typeof Orientation.sync === 'function') Orientation.sync();
+    fitTowerBoard();
+    setTimeout(fitTowerBoard, 160);
+    setTimeout(fitTowerBoard, 360);
+  });
+  window.addEventListener('load', fitTowerBoard);
+}
+if (typeof document.addEventListener === 'function') {
+  document.addEventListener('DOMContentLoaded', fitTowerBoard);
+}
+setTimeout(fitTowerBoard, 60);
+setTimeout(fitTowerBoard, 320);
 
 window.__nailongTower = {
   get progress() { return progress; },
@@ -2032,9 +2081,12 @@ window.__nailongTower = {
   cellFromPoint,
   isCompactViewport,
   syncOrientation: () => {
-    if (Orientation && typeof Orientation.sync === 'function') return Orientation.sync();
-    return false;
+    let result = false;
+    if (Orientation && typeof Orientation.sync === 'function') result = Orientation.sync();
+    fitTowerBoard();
+    return result;
   },
+  fitTowerBoard,
   saveProgress,
   showHelp
 };

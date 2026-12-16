@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 手机端塔防横屏布局修复 + 横版操控设置自由拖动/按按钮调参（N 批次）
+
+**更新类型：** 移动端布局修复 / 交互重构 / 测试与文档
+
+**改动内容：**
+- **N-1 塔防手机横屏五条行完整可见**：`src/css/styles.css` 移除旧的 `@media (max-width:900px) and (orientation:landscape)` 与 `html.force-landscape` 两套右 326px 卡牌栏规则，改为统一的 `html.landscape-mode` 塔防对局布局：顶栏固定单行 34px、字号与按钮紧凑（覆盖 `max-width:560px` 泄漏到 CSS 旋转回退里的顶栏换行/全宽规则），`.game-layout` 为 `clamp(156px,20vw,210px) minmax(0,1fr)`，`.deck-panel` 置左（`order:1`）且 `.card-grid` 固定两列、卡牌区可纵向滚动，`.play-column` 置右（`order:2`）；`#app` 高度锁定 `var(--vl-height, 100dvh)` 并保留 `overflow-y:auto` 纵向滚动兜底。`src/js/game.js` 新增 `fitTowerBoard()`：按右侧剩余高度与 1080:550 比例计算并在 150px–列宽内约束 `.board-frame` 宽度，横向居中；在 `hideHome()`、`resize/orientationchange/load/DOMContentLoaded` 与 `syncOrientation()` 时重新计算，暴露 `__nailongTower.fitTowerBoard`。390×844 旋转回退（逻辑 844×390）下顶栏由 129px 恢复单行，棋盘底边 355/390，第五行完整可见且可点选种植；真实横屏 844×390、568×320、667×375、915×412 等尺寸均验证五条行同屏。
+- **N-2 横版触控按键改为每按钮独立自由布局**：`src/action.html` 的 `#touchControls` 去掉 `.touch-cluster` 网格，7 个 `[data-touch]` 按钮与 `#touchJoystick` 平铺；`src/css/action.css` 以 `left/top: var(--ctrl-x/y)` + `translate(-50%,-50%)` 绝对定位，每按钮尺寸/字号/透明度由 `--ctrl-w/h/font/opacity` 独立控制，默认布局与旧版 844×390 完全一致（80px 普通键、96px 普攻、170×88 摇杆）。`src/js/action.js` 将触控设置升级为 v2：`{ dirMode, buttons: { 8 个控件: { x, y, size, opacity } } }`，`x/y` 存逻辑视口比例（`null`=默认布局），每个控件尺寸 80%–160%、透明度 30%–100%；`applyTouchSettings` 写入 `:root` 的 `--touch-<控件>-x/y/scale/opacity` 与元素 `--ctrl-*` 变量，`resize()` 时按新视口重算与钳制；持久化键 `nailong-action-touch-settings-v2`，读取旧 v1 时自动迁移方向模式与全局大小/透明度并写入 v2（旧位移偏移弃用），`setTouchSettings` 兼容旧顶层 `size/opacity` 并让 `buttons` 内 patch 覆盖。
+- **N-3 操控设置改为全屏拖动编辑 + 选中后调该按钮参数**：`#touchSettings` 改为全屏编辑层（遮罩 + 顶部 `#touchBars` 浮动工具栏，`.touch-controls` 在编辑时显示于遮罩上方、工具栏 `z-index:90` 高于按钮）：直接按住任意按钮拖动即可自由摆放，落点按 `Orientation.point` 换算局部坐标并钳制在工具栏下方与视口内，写回比例并保存；点按/拖动即选中该按钮（`.layout-selected` 高亮），工具栏显示 `当前按钮：xx`，`#tsSizeInput` / `#tsOpacityInput`（`data-ts="size|opacity"`）仅在选中后启用并只修改该按钮，显示 `#tsSizeOut` / `#tsOpacityOut`；移除旧的位置偏移滑杆（`leftX/leftY/rightX/rightY`）与 `data-ts-out` 四键。支持方向键/摇杆切换（隐藏的选中控件自动取消）、`#touchSettingsReset` 恢复默认、`#touchSettingsDone` 关闭并恢复对局；摇杆同样可选中拖动并单独调大小/透明度。编辑模式不触发 `pressTouch`，关闭后布局保留且输入正常；新增导出 `selectTouchControl/getSelectedTouchControl/beginTouchDrag/moveTouchDrag/endTouchDrag/getTouchControlLayout/resetTouchSettings`。
+- **N-4 测试与文档**：`tests/mobile-controls.test.js` 重写 N-1 测试（默认布局、每按钮独立变量与持久化、范围收敛、v1→v2 迁移、选中/拖动/边界钳制/只改选中按钮/隐藏控件取消选中/关闭保留/恢复默认）；`tests/mobile-layout.test.js`、`tests/orientation.test.js` 同步新样式契约；`tools/browser-smoke.js` 塔防手机场景改为验证五条行完整可见、左两列卡牌可滚动、第五行 `elementFromPoint` 可点种植（旋转回退与真实横屏），横版手机场景以真实指针事件验证拖动、点选、滑杆只改所选按钮、摇杆拖动与调参、刷新持久化与恢复默认；同步 `README.md`、`AGENTS.md`。验证：`node --check` 全部通过，`node --test tests/*.test.js` 312 项全部通过，`node tools/browser-smoke.js` 9/9 通过，无头 Chrome 截图目检塔防旋转回退与横版设置编辑界面。
+
+**影响范围：** 修改 `src/css/styles.css`、`src/js/game.js`、`src/action.html`、`src/css/action.css`、`src/js/action.js`、`tests/mobile-controls.test.js`、`tests/mobile-layout.test.js`、`tests/orientation.test.js`、`tools/browser-smoke.js`、`README.md`、`AGENTS.md`、`CHANGELOG.md`。不改玩法数值、碰撞、关卡、素材与桌面端布局；旧版触控设置 v1 本机数据自动迁移。
+
 ## 2026-12-16 修复桌面端被误判为手机横屏/触控版（设备识别）
 
 **更新类型：** 设备兼容修复 / 测试

@@ -376,21 +376,35 @@ async function main() {
       return '选关主页/种植/帮助 Esc 恢复通过';
     });
 
-    await step('塔防手机（390×844）：自动旋转横屏布局、点选种植、卡牌文字不裁切', async () => {
+    await step('塔防手机（390×844 → 844×390）：五条行完整可见、左侧两列奶家人、点选第五行种植', async () => {
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await cdp.viewport(390, 844);
       await cdp.navigate(`${base}/game.html`);
       const orientation = await cdp.evaluate(`(() => {
+        const o = window.GameOrientation;
+        const logical = sel => { const el = document.querySelector(sel); if (!el) return null; const r = o.rect(el.getBoundingClientRect()); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
         const layout = document.querySelector('.game-layout');
+        const cardGrid = document.querySelector('.card-grid');
         return {
           rotated: document.documentElement.classList.contains('force-landscape') && document.body.classList.contains('force-landscape'),
           transform: getComputedStyle(document.body).transform,
-          cols: getComputedStyle(layout).gridTemplateColumns
+          cols: getComputedStyle(layout).gridTemplateColumns,
+          vp: o.viewport(),
+          deck: logical('.deck-panel'), play: logical('.play-column'), topbar: logical('.topbar'),
+          cardCols: getComputedStyle(cardGrid).gridTemplateColumns,
+          cardOverflow: getComputedStyle(cardGrid).overflowY,
+          appScrollable: getComputedStyle(document.getElementById('app')).overflowY
         };
       })()`);
       must(orientation.rotated, '塔防竖屏未自动应用横屏旋转回退');
       must(orientation.transform !== 'none', '塔防横屏回退未旋转 body');
-      must(/326px/.test(orientation.cols), `塔防横屏未切换左棋盘右卡牌栏：${orientation.cols}`);
+      const colTokens = orientation.cols.trim().split(/\s+/);
+      must(colTokens.length === 2 && parseFloat(colTokens[0]) <= 220, `塔防横屏应为左卡牌栏 + 右棋盘：${orientation.cols}`);
+      must(orientation.deck.right <= orientation.play.left + 1, `奶家人卡牌栏应在左侧：deck=${JSON.stringify(orientation.deck)} play=${JSON.stringify(orientation.play)}`);
+      must(orientation.cardCols.trim().split(/\s+/).length === 2, `奶家人卡牌应为两列：${orientation.cardCols}`);
+      must(orientation.cardOverflow === 'auto', '卡牌栏应可纵向滚动');
+      must(orientation.topbar.height <= 44, `手机横屏顶栏应保持单行紧凑：${orientation.topbar.height}`);
+      must(orientation.appScrollable === 'auto', '对局容器应保留纵向滚动兜底');
       await noHorizontalOverflow(cdp, '塔防手机横屏回退');
       const home = await cdp.evaluate(`(() => {
         const screen = document.getElementById('homeScreen');
@@ -417,10 +431,19 @@ async function main() {
         return { homeHidden: !document.getElementById('homeScreen').classList.contains('visible'), state: a.game.state };
       })()`);
       must(startedFromHome.homeHidden && startedFromHome.state === 'running', '点击首屏开始按钮未能进入对局');
+      await sleep(250);
       const result = await cdp.evaluate(`(() => {
         const a = window.__nailongTower; a.game.sound = false; a.startLevel(1); a.game.custard = 500;
+        const o = window.GameOrientation; const vp = o.viewport();
+        const cell = document.querySelectorAll('#grid .cell')[4 * 9 + 8];
+        const cr = o.rect(cell.getBoundingClientRect());
+        const boardRect = o.rect(document.querySelector('.board').getBoundingClientRect());
+        const raw = cell.getBoundingClientRect();
+        const hit = document.elementFromPoint(raw.left + raw.width / 2, raw.top + raw.height / 2);
+        const cellHit = !!(hit && (hit === cell || cell.contains(hit)));
         const card = document.querySelector('.unit-card[data-type="egg"]');
         card.click();
+        cell.click();
         const cards = [...document.querySelectorAll('.unit-card')];
         const clipped = cards.filter(item => {
           const r = item.getBoundingClientRect();
@@ -430,15 +453,42 @@ async function main() {
             return b.right > r.right + 0.5 || b.bottom > r.bottom + 0.5;
           });
         }).map(item => item.dataset.type);
-        document.querySelectorAll('#grid .cell')[4 * 9 + 8].click();
-        return { plants: a.game.plants.length, clipped, overflowX: document.documentElement.scrollWidth > innerWidth + 1 };
+        return {
+          plants: a.game.plants.length, clipped, cellHit,
+          cellVisible: cr.left >= 0 && cr.top >= 0 && cr.right <= vp.width + 0.5 && cr.bottom <= vp.height + 0.5,
+          boardVisible: boardRect.left >= 0 && boardRect.top >= 0 && boardRect.right <= vp.width + 0.5 && boardRect.bottom <= vp.height + 0.5,
+          cell5: cr, vp, storedEllipsis: cards.length,
+          overflowX: document.documentElement.scrollWidth > innerWidth + 1
+        };
       })()`);
-      must(result.plants === 1, '横屏回退下点选种植失败');
+      must(result.plants === 1 && result.cellHit, '第五行最右格不可见或被遮挡，无法点选种植');
+      must(result.cellVisible && result.boardVisible, `横屏回退下棋盘五条行未完整显示：cell5=${JSON.stringify(result.cell5)} vp=${JSON.stringify(result.vp)}`);
       must(result.clipped.length === 0, `卡牌文字被裁切：${result.clipped.join(',')}`);
       must(!result.overflowX, '塔防手机出现横向溢出');
+      // 真实横屏 844×390 同样应用左卡牌两列 + 右棋盘，第五行完整可见可点
+      await cdp.viewport(844, 390);
+      await sleep(300);
+      const realLandscape = await cdp.evaluate(`(() => {
+        const o = window.GameOrientation; const vp = o.viewport();
+        const logical = sel => { const el = document.querySelector(sel); const r = o.rect(el.getBoundingClientRect()); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
+        const cell = document.querySelectorAll('#grid .cell')[4 * 9 + 8];
+        const cr = o.rect(cell.getBoundingClientRect());
+        const raw = cell.getBoundingClientRect();
+        const hit = document.elementFromPoint(raw.left + raw.width / 2, raw.top + raw.height / 2);
+        return {
+          rotated: document.documentElement.classList.contains('force-landscape'),
+          vp, deck: logical('.deck-panel'), play: logical('.play-column'), cell5: cr,
+          cardCols: getComputedStyle(document.querySelector('.card-grid')).gridTemplateColumns,
+          cellHit: !!(hit && (hit === cell || cell.contains(hit))),
+          boardVisible: (() => { const b = o.rect(document.querySelector('.board').getBoundingClientRect()); return b.left >= 0 && b.top >= 0 && b.right <= vp.width + 0.5 && b.bottom <= vp.height + 0.5; })()
+        };
+      })()`);
+      must(!realLandscape.rotated, '真实横屏不应保留旋转回退');
+      must(realLandscape.deck.right <= realLandscape.play.left + 1 && realLandscape.cardCols.trim().split(/\s+/).length === 2, '真实横屏未按左两列卡牌 + 右棋盘布局');
+      must(realLandscape.cell5.bottom <= realLandscape.vp.height + 0.5 && realLandscape.boardVisible && realLandscape.cellHit, `真实横屏第五行未完整显示或不可点击：cell5=${JSON.stringify(realLandscape.cell5)}`);
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       noErrors(cdp, '塔防手机');
-      return '自动横屏布局、点选种植成功、卡牌无裁切';
+      return `竖屏回退五条行可见（底边 ${Math.round(result.cell5.bottom)}/${result.vp.height}），左卡牌两列可滚动，点选第五行种植成功`;
     });
 
     await step('塔防横屏矮视口（844×200）：选关主页可滚动、开始按钮可点', async () => {
@@ -636,7 +686,7 @@ async function main() {
       return '关键帧加载对齐、待机浮动/战斗待机、跑动四相帧与位移同步、挥拳与踢腿同帧命中、敌人受击与倒地姿态通过';
     });
 
-    await step('横版手机（390×844 → 844×390）：自动横屏回退、不冻结、触控按键与移动', async () => {
+    await step('横版手机（390×844 → 844×390）：自动横屏、自由拖动按键、选中调大小/透明度、摇杆与持久化', async () => {
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await cdp.viewport(390, 844);
       await cdp.navigate(`${base}/action.html?mode=endless`);
@@ -657,27 +707,34 @@ async function main() {
       await sleep(350);
       const advanced = await cdp.evaluate(`window.__nailong.state.time`);
       must(advanced > portrait.time, '自动横屏后战场被冻结，时间未推进');
+
       const portraitSettings = await cdp.evaluate(`(() => {
         const a = window.__nailong;
         const btn = document.getElementById('touchSettingsButton');
         const visible = getComputedStyle(btn).display !== 'none';
         btn.click();
         const panel = document.getElementById('touchSettings');
-        const card = panel.querySelector('.touch-settings-card');
-        const r = card.getBoundingClientRect();
+        const controls = document.getElementById('touchControls');
+        const o = window.GameOrientation; const vp = o.viewport();
+        const bars = o.rect(document.getElementById('touchBars').getBoundingClientRect());
         const opened = {
           visible: panel.classList.contains('visible'),
           paused: a.state.status === 'paused',
-          controlsHidden: getComputedStyle(document.getElementById('touchControls')).display === 'none',
-          fits: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1
+          controlsShown: getComputedStyle(controls).display === 'block' && getComputedStyle(controls).zIndex === '85',
+          barsFit: bars.left >= -1 && bars.top >= -1 && bars.right <= vp.width + 1 && bars.bottom <= vp.height + 1,
+          sizeDisabled: document.getElementById('tsSizeInput').disabled,
+          opacityDisabled: document.getElementById('tsOpacityInput').disabled,
+          name: document.getElementById('tsSelectedName').textContent
         };
         document.getElementById('touchSettingsDone').click();
         return { visible, opened, resumed: a.state.status === 'playing' };
       })()`);
       must(portraitSettings.visible, '触控界面未显示设置入口');
-      must(portraitSettings.opened.visible && portraitSettings.opened.paused && portraitSettings.opened.controlsHidden, '设置面板打开后未暂停或未隐藏触控按键');
-      must(portraitSettings.opened.fits, '旋转横屏下设置面板超出视口');
+      must(portraitSettings.opened.visible && portraitSettings.opened.paused && portraitSettings.opened.controlsShown, '设置打开后未暂停或未在原位显示可拖动按钮');
+      must(portraitSettings.opened.barsFit, '旋转横屏下设置工具栏超出视口');
+      must(portraitSettings.opened.sizeDisabled && portraitSettings.opened.opacityDisabled && portraitSettings.opened.name === '未选择', '未选中按钮时大小/透明度滑杆应禁用');
       must(portraitSettings.resumed, '关闭设置面板后未恢复游戏');
+
       await cdp.viewport(844, 390);
       await sleep(300);
       const landscape = await cdp.evaluate(`(() => {
@@ -693,60 +750,212 @@ async function main() {
         };
       })()`);
       must(!landscape.rotated, '真实横屏后旋转回退类未移除');
-      must(landscape.touchUi && landscape.controls === 'flex', '横屏触控层未显示');
+      must(landscape.touchUi && landscape.controls === 'block', '横屏触控层未显示');
       must(landscape.moved, '触控右键未移动奶娃');
-      const settings = await cdp.evaluate(`(() => {
-        const a = window.__nailong;
+
+      const dragLogical = async (from, to, steps = 7) => {
+        const view = await cdp.evaluate(`({ rotated: window.GameOrientation.isRotated(), w: innerWidth, h: innerHeight })`);
+        const toScreen = (p) => (view.rotated ? { x: view.w - p.y, y: p.x } : { x: p.x, y: p.y });
+        const a = toScreen(from);
+        const b = toScreen(to);
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: a.x, y: a.y, button: 'left', buttons: 1, clickCount: 1 });
+        for (let i = 1; i <= steps; i += 1) {
+          await cdp.send('Input.dispatchMouseEvent', {
+            type: 'mouseMoved', button: 'left', buttons: 1,
+            x: a.x + (b.x - a.x) * i / steps, y: a.y + (b.y - a.y) * i / steps
+          });
+          await sleep(12);
+        }
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: b.x, y: b.y, button: 'left', buttons: 0, clickCount: 1 });
+        await sleep(140);
+      };
+
+      const startEdit = await cdp.evaluate(`(() => {
+        const a = window.__nailong; a.resetTouchSettings();
         document.getElementById('touchSettingsButton').click();
-        const panel = document.getElementById('touchSettings');
-        const opened = { visible: panel.classList.contains('visible'), paused: a.state.status === 'paused' };
-        const setRange = (key, value) => {
-          const input = document.querySelector('[data-ts="' + key + '"]');
-          input.value = String(value);
-          input.dispatchEvent(new Event('input', { bubbles: true }));
+        return { open: document.getElementById('touchSettings').classList.contains('visible'), layout: a.getTouchControlLayout() };
+      })()`);
+      must(startEdit.open, '横屏设置编辑层未打开');
+      const keyJ0 = startEdit.layout.KeyJ;
+      must(Math.round(keyJ0.centerX) === 782 && Math.round(keyJ0.centerY) === 330 && Math.round(keyJ0.width) === 96, `普攻默认位置/尺寸异常：${JSON.stringify(keyJ0)}`);
+      // 1) 直接拖动普攻按钮到 (430, 250)
+      await dragLogical({ x: keyJ0.centerX, y: keyJ0.centerY }, { x: 430, y: 250 });
+      const afterDrag = await cdp.evaluate(`(() => {
+        const a = window.__nailong;
+        const el = document.querySelector('.touch-btn[data-touch="KeyJ"]');
+        const l = a.getTouchControlLayout();
+        return {
+          keyJ: l.KeyJ, jump: l.Jump,
+          selected: a.getSelectedTouchControl(),
+          selectedClass: el.classList.contains('layout-selected'),
+          name: document.getElementById('tsSelectedName').textContent,
+          sizeDisabled: document.getElementById('tsSizeInput').disabled,
+          sizeValue: document.getElementById('tsSizeInput').value,
+          opacityValue: document.getElementById('tsOpacityInput').value,
+          stored: JSON.parse(localStorage.getItem('nailong-action-touch-settings-v2') || 'null')
         };
-        setRange('size', 150); setRange('opacity', 60); setRange('leftX', 25);
+      })()`);
+      must(Math.abs(afterDrag.keyJ.centerX - 430) < 1 && Math.abs(afterDrag.keyJ.centerY - 250) < 1, `拖动未跟随指针：${JSON.stringify(afterDrag.keyJ)}`);
+      must(Math.abs(afterDrag.keyJ.x - 0.5095) < 1e-3 && Math.abs(afterDrag.keyJ.y - 0.641) < 1e-3, `拖动落点比例异常：${JSON.stringify(afterDrag.keyJ)}`);
+      must(afterDrag.selected === 'KeyJ' && afterDrag.selectedClass && afterDrag.name === '普攻', '拖动后应自动选中该按钮');
+      must(!afterDrag.sizeDisabled && afterDrag.sizeValue === '125' && afterDrag.opacityValue === '90', '选中后大小/透明度滑杆应启用并显示该按钮数值');
+      must(afterDrag.jump.x === null && afterDrag.stored && afterDrag.stored.buttons.KeyJ.x === afterDrag.keyJ.x, '拖动结果未仅写入被拖按钮或未持久化');
+
+      // 2) 选中按钮后调整大小与透明度（只影响该按钮）
+      const adjust = await cdp.evaluate(`(() => {
+        const setRange = (id, value) => { const input = document.getElementById(id); input.value = String(value); input.dispatchEvent(new Event('input', { bubbles: true })); };
+        setRange('tsSizeInput', 150); setRange('tsOpacityInput', 55);
+        const a = window.__nailong;
+        return {
+          keyJ: a.getTouchControlLayout().KeyJ, jump: a.getTouchControlLayout().Jump,
+          outputs: [document.getElementById('tsSizeOut').textContent, document.getElementById('tsOpacityOut').textContent],
+          inputValues: [document.getElementById('tsSizeInput').value, document.getElementById('tsOpacityInput').value],
+          stored: JSON.parse(localStorage.getItem('nailong-action-touch-settings-v2') || 'null')
+        };
+      })()`);
+      await sleep(220);
+      const computed = await cdp.evaluate(`(() => {
+        const j = document.querySelector('.touch-btn[data-touch="KeyJ"]');
+        const k = document.querySelector('.touch-btn[data-touch="Jump"]');
+        return {
+          jw: Math.round(j.getBoundingClientRect().width), jh: Math.round(j.getBoundingClientRect().height),
+          kw: Math.round(k.getBoundingClientRect().width), kh: Math.round(k.getBoundingClientRect().height),
+          jo: Number(getComputedStyle(j).opacity), ko: Number(getComputedStyle(k).opacity)
+        };
+      })()`);
+      must(Math.round(adjust.keyJ.width) === 115 && adjust.keyJ.opacity === 55 && adjust.jump.size === 125 && adjust.jump.opacity === 90, `大小/透明度应只作用于选中按钮：${JSON.stringify(adjust)}`);
+      must(computed.jw === 115 && computed.jh === 115 && computed.kw === 80 && computed.kh === 80, `按钮实际尺寸未分别生效：${JSON.stringify(computed)}`);
+      must(Math.abs(computed.jo - 0.55) < 0.03 && Math.abs(computed.ko - 0.9) < 0.03, `按钮实际透明度未分别生效：${JSON.stringify(computed)}`);
+      must(adjust.outputs[0] === '150%' && adjust.outputs[1] === '55%' && adjust.stored.buttons.KeyJ.size === 150 && adjust.stored.buttons.KeyJ.opacity === 55, '滑杆读数或持久化异常');
+
+      // 3) 点按（不移动）选中左移按钮：只切换选中，不改位置
+      await dragLogical({ x: 54, y: 338 }, { x: 54, y: 338 }, 0);
+      const afterTap = await cdp.evaluate(`(() => {
+        const a = window.__nailong;
+        return {
+          selected: a.getSelectedTouchControl(), name: document.getElementById('tsSelectedName').textContent,
+          left: a.getTouchControlLayout().ArrowLeft,
+          values: [document.getElementById('tsSizeInput').value, document.getElementById('tsOpacityInput').value]
+        };
+      })()`);
+      must(afterTap.selected === 'ArrowLeft' && afterTap.name === '左移' && afterTap.left.x === null, '点按按钮应只选中并保持默认位置');
+      must(afterTap.values[0] === '125' && afterTap.values[1] === '90', '切换选中后滑杆应显示该按钮自己的数值');
+
+      // 4) 拖出屏幕左上角：钳制在视口内且不进入顶部工具栏
+      const keyJpos = await cdp.evaluate(`window.__nailong.getTouchControlLayout().KeyJ`);
+      await dragLogical({ x: keyJpos.centerX, y: keyJpos.centerY }, { x: 2, y: 2 });
+      const clamped = await cdp.evaluate(`(() => {
+        const a = window.__nailong; const o = window.GameOrientation; const vp = o.viewport();
+        const keyJ = a.getTouchControlLayout().KeyJ;
+        const bars = o.rect(document.getElementById('touchBars').getBoundingClientRect());
+        return { keyJ, jump: a.getTouchControlLayout().Jump, barsBottom: bars.bottom, vp };
+      })()`);
+      must(clamped.keyJ.centerX >= clamped.keyJ.width / 2 + 4 - 0.6 && clamped.keyJ.centerY >= clamped.barsBottom + clamped.keyJ.height / 2 + 4 - 1, `按钮未钳制在工具栏下方与视口内：${JSON.stringify(clamped)}`);
+      must(clamped.keyJ.centerX <= clamped.vp.width - clamped.keyJ.width / 2 - 4 + 0.6 && clamped.keyJ.centerY <= clamped.vp.height - clamped.keyJ.height / 2 - 4 + 0.6, '按钮超出视口右下边界');
+      must(clamped.jump.x === null && clamped.jump.y === null, '拖动一个按钮不应移动其他按钮');
+
+      // 5) 切换虚拟摇杆：先点选方向键，隐藏后应自动取消选中；摇杆同样可拖动、调大小与透明度
+      await dragLogical({ x: 54, y: 338 }, { x: 54, y: 338 }, 0);
+      const toJoy = await cdp.evaluate(`(() => {
         document.querySelector('[data-dir-mode="joystick"]').click();
-        const rootStyle = document.documentElement.style;
-        const applied = {
-          scale: rootStyle.getPropertyValue('--touch-scale'),
-          opacity: rootStyle.getPropertyValue('--touch-opacity'),
-          leftX: rootStyle.getPropertyValue('--touch-left-x'),
-          joystick: document.body.classList.contains('joystick-mode'),
-          joyOwnDisplay: getComputedStyle(document.getElementById('touchJoystick')).display,
-          arrowsHidden: getComputedStyle(document.querySelector('.touch-btn[data-touch="ArrowLeft"]')).display === 'none',
-          stored: JSON.parse(localStorage.getItem('nailong-action-touch-settings-v1') || 'null')
-        };
-        document.getElementById('touchSettingsDone').click();
-        applied.jumpWidth = Math.round(document.querySelector('.touch-btn[data-touch="Jump"]').getBoundingClientRect().width);
-        applied.joyShown = getComputedStyle(document.getElementById('touchJoystick')).display !== 'none' && applied.joyOwnDisplay !== 'none';
-        applied.attackOpacity = Number(getComputedStyle(document.querySelector('.touch-btn[data-touch="KeyJ"]')).opacity);
-        a.resetActionGame(); a.state.sound = false; a.state.spawnQueue = []; a.state.enemies = []; a.state.intermission = 9999;
+        const a = window.__nailong; const o = window.GameOrientation;
         const joy = document.getElementById('touchJoystick');
-        const r = joy.getBoundingClientRect();
+        const left = document.querySelector('.touch-btn[data-touch="ArrowLeft"]');
+        const jr = o.rect(joy.getBoundingClientRect());
+        return {
+          joystickMode: document.body.classList.contains('joystick-mode'),
+          joyDisplay: getComputedStyle(joy).display, arrowDisplay: getComputedStyle(left).display,
+          selected: a.getSelectedTouchControl(), sizeDisabled: document.getElementById('tsSizeInput').disabled,
+          joyRect: jr, layout: a.getTouchControlLayout().Joystick
+        };
+      })()`);
+      must(toJoy.joystickMode && toJoy.joyDisplay !== 'none' && toJoy.arrowDisplay === 'none', '虚拟摇杆模式未切换显示');
+      must(toJoy.selected === null && toJoy.sizeDisabled, '切换摇杆后应取消被隐藏方向键的选中');
+      must(Math.round(toJoy.layout.centerX) === 99 && Math.round(toJoy.layout.centerY) === 334 && Math.round(toJoy.joyRect.width) === 170 && Math.round(toJoy.joyRect.height) === 88, `摇杆默认位置/尺寸异常：${JSON.stringify(toJoy.layout)} rect=${JSON.stringify(toJoy.joyRect)}`);
+      await dragLogical({ x: toJoy.layout.centerX, y: toJoy.layout.centerY }, { x: 300, y: 225 });
+      const joyDragged = await cdp.evaluate(`(() => {
+        const a = window.__nailong; const l = a.getTouchControlLayout().Joystick;
+        return { joy: l, selected: a.getSelectedTouchControl(), name: document.getElementById('tsSelectedName').textContent, disabled: document.getElementById('tsSizeInput').disabled, values: [document.getElementById('tsSizeInput').value, document.getElementById('tsOpacityInput').value] };
+      })()`);
+      must(Math.abs(joyDragged.joy.centerX - 300) < 1 && Math.abs(joyDragged.joy.centerY - 225) < 1, `摇杆拖动未跟随指针：${JSON.stringify(joyDragged.joy)}`);
+      must(joyDragged.selected === 'Joystick' && joyDragged.name === '虚拟摇杆' && !joyDragged.disabled && joyDragged.values[0] === '125' && joyDragged.values[1] === '90', '拖动摇杆后应选中并显示其滑杆');
+      await cdp.evaluate(`(() => { const setRange = (id, value) => { const input = document.getElementById(id); input.value = String(value); input.dispatchEvent(new Event('input', { bubbles: true })); }; setRange('tsSizeInput', 140); setRange('tsOpacityInput', 70); })()`);
+      await sleep(220);
+      const joyAdjusted = await cdp.evaluate(`(() => {
+        const a = window.__nailong;
+        const joy = document.getElementById('touchJoystick');
+        const key = document.querySelector('.touch-btn[data-touch="KeyJ"]');
+        const jr = joy.getBoundingClientRect(); const kr = key.getBoundingClientRect();
+        return { layout: a.getTouchControlLayout(), joyW: Math.round(jr.width), joyH: Math.round(jr.height), joyOpacity: Number(getComputedStyle(joy).opacity), keyW: Math.round(kr.width), keyOpacity: Number(getComputedStyle(key).opacity), outputs: [document.getElementById('tsSizeOut').textContent, document.getElementById('tsOpacityOut').textContent] };
+      })()`);
+      must(joyAdjusted.joyW === 190 && joyAdjusted.joyH === 99 && Math.abs(joyAdjusted.joyOpacity - 0.7) < 0.03, `摇杆大小/透明度未生效：${JSON.stringify(joyAdjusted)}`);
+      must(joyAdjusted.keyW === 115 && Math.abs(joyAdjusted.keyOpacity - 0.55) < 0.03 && joyAdjusted.outputs[0] === '140%' && joyAdjusted.outputs[1] === '70%', '调整摇杆不应影响普攻按钮');
+
+      // 6) 关闭设置：恢复对局并保留布局
+      const closed = await cdp.evaluate(`(() => {
+        document.getElementById('touchSettingsDone').click();
+        const a = window.__nailong;
+        return {
+          open: document.getElementById('touchSettings').classList.contains('visible'),
+          status: a.state.status, selected: a.getSelectedTouchControl(), sizeDisabled: document.getElementById('tsSizeInput').disabled,
+          controlsDisplay: getComputedStyle(document.getElementById('touchControls')).display,
+          layout: a.getTouchControlLayout(),
+          stored: JSON.parse(localStorage.getItem('nailong-action-touch-settings-v2') || 'null')
+        };
+      })()`);
+      must(!closed.open && closed.status === 'playing' && closed.selected === null && closed.sizeDisabled && closed.controlsDisplay === 'block', '关闭设置后未恢复对局或未清除选中');
+      must(closed.stored.dirMode === 'joystick' && closed.stored.buttons.KeyJ.size === 150 && closed.stored.buttons.KeyJ.opacity === 55 && closed.stored.buttons.KeyJ.x !== null, '普攻设置未持久化');
+      must(closed.stored.buttons.Joystick.size === 140 && closed.stored.buttons.Joystick.opacity === 70 && closed.stored.buttons.Joystick.y !== null && closed.stored.buttons.Jump.x === null && closed.stored.buttons.Jump.size === 125, '摇杆/跳跃设置持久化异常');
+      must(Math.abs(closed.layout.Joystick.centerX - 300) < 1 && Math.abs(closed.layout.Joystick.centerY - 225) < 1 && Math.round(closed.layout.KeyJ.width) === 115, '关闭设置后布局未保留');
+
+      // 7) 移动并放大后的摇杆仍能控制左右移动、松手回中
+      const joyMoved = await cdp.evaluate(`(() => {
+        const a = window.__nailong; a.resetActionGame(); a.state.sound = false; a.state.spawnQueue = []; a.state.enemies = []; a.state.intermission = 9999;
+        const joy = document.getElementById('touchJoystick'); const r = joy.getBoundingClientRect();
         const x0 = a.state.player.x;
         joy.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 31, button: 0, clientX: r.left + 6, clientY: r.top + r.height / 2 }));
-        a.update(0.1);
-        const xLeft = a.state.player.x;
+        a.update(0.1); const xLeft = a.state.player.x;
         joy.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 31 }));
         a.update(0.1);
-        const movedLeft = xLeft < x0;
-        const stopped = Math.abs(a.state.player.x - xLeft) < 1e-9;
-        a.setTouchSettings(a.DEFAULT_TOUCH_SETTINGS);
-        return { opened, applied, joyMovedLeft: movedLeft, joyStopped: stopped, statusAfter: a.state.status, joystickReset: !document.body.classList.contains('joystick-mode') };
+        return { movedLeft: xLeft < x0, stopped: Math.abs(a.state.player.x - xLeft) < 1e-9, status: a.state.status };
       })()`);
-      must(settings.opened.visible && settings.opened.paused, '横屏设置面板未打开或未暂停');
-      must(settings.applied.scale === '1.5' && settings.applied.opacity === '0.6', `大小/透明度未即时生效：${JSON.stringify(settings.applied)}`);
-      must(settings.applied.leftX === '25px', `左侧位置未即时生效：${settings.applied.leftX}`);
-      must(settings.applied.joystick && settings.applied.joyShown && settings.applied.arrowsHidden, '虚拟摇杆模式未切换显示');
-      must(settings.applied.jumpWidth >= 90, `按钮调大后尺寸未变化：${settings.applied.jumpWidth}`);
-      must(Math.abs(settings.applied.attackOpacity - 0.6) < 0.03, `透明度未应用到按钮：${settings.applied.attackOpacity}`);
-      must(settings.applied.stored && settings.applied.stored.size === 150 && settings.applied.stored.dirMode === 'joystick', '设置未持久化到 localStorage');
-      must(settings.joyMovedLeft && settings.joyStopped, '虚拟摇杆拖动未控制左右移动或松开未停止');
-      must(settings.statusAfter === 'playing' && settings.joystickReset, '关闭设置后未恢复游戏或未重置方向模式');
+      must(joyMoved.movedLeft && joyMoved.stopped && joyMoved.status === 'playing', '移动后的虚拟摇杆未能控制左右移动或松开未停止');
+
+      // 8) 刷新页面后每按钮位置/大小/透明度与方向模式仍保留
+      await cdp.navigate(`${base}/action.html?mode=endless`);
+      const persisted = await cdp.evaluate(`(() => {
+        const a = window.__nailong; const l = a.getTouchControlLayout();
+        return {
+          keyJ: l.KeyJ, joystick: l.Joystick, jump: l.Jump,
+          joystickMode: document.body.classList.contains('joystick-mode'),
+          joyDisplay: getComputedStyle(document.getElementById('touchJoystick')).display,
+          arrowDisplay: getComputedStyle(document.querySelector('.touch-btn[data-touch="ArrowLeft"]')).display
+        };
+      })()`);
+      must(persisted.joystickMode && persisted.joyDisplay !== 'none' && persisted.arrowDisplay === 'none', '刷新后未恢复虚拟摇杆模式');
+      must(persisted.keyJ.size === 150 && persisted.keyJ.opacity === 55 && Math.round(persisted.keyJ.width) === 115 && persisted.keyJ.x !== null, '刷新后普攻的位置/大小/透明度未保留');
+      must(persisted.joystick.size === 140 && persisted.joystick.opacity === 70 && Math.round(persisted.joystick.width) === 190 && Math.abs(persisted.joystick.centerX - 300) < 1, '刷新后摇杆的位置/大小/透明度未保留');
+      must(persisted.jump.x === null && persisted.jump.size === 125, '未修改的按钮应保持默认');
+
+      // 9) 恢复默认：清空每按钮布局、尺寸、透明度与方向模式
+      const restored = await cdp.evaluate(`(() => {
+        const a = window.__nailong;
+        document.getElementById('touchSettingsButton').click();
+        document.getElementById('touchSettingsReset').click();
+        document.getElementById('touchSettingsDone').click();
+        const l = a.getTouchControlLayout();
+        return {
+          dirMode: a.getTouchSettings().dirMode, joystickMode: document.body.classList.contains('joystick-mode'),
+          keyJ: l.KeyJ, joystick: l.Joystick,
+          stored: JSON.parse(localStorage.getItem('nailong-action-touch-settings-v2') || 'null')
+        };
+      })()`);
+      must(restored.dirMode === 'dpad' && !restored.joystickMode, '恢复默认未重置方向模式');
+      must(restored.keyJ.x === null && restored.keyJ.size === 125 && restored.keyJ.opacity === 90 && Math.round(restored.keyJ.centerX) === 782 && Math.round(restored.keyJ.centerY) === 330 && Math.round(restored.keyJ.width) === 96, `恢复默认后普攻布局异常：${JSON.stringify(restored.keyJ)}`);
+      must(restored.joystick.x === null && restored.joystick.size === 125 && restored.stored.dirMode === 'dpad', '恢复默认后摇杆或持久化异常');
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       noErrors(cdp, '横版手机');
-      return '自动横屏不冻结/触控移动/设置即改即用/摇杆移动通过';
+      return '自动横屏不冻结 / 自由拖动与边界钳制 / 按选中按钮调大小与透明度（仅该按钮）/ 摇杆模式与拖动 / 持久化与恢复默认通过';
     });
 
     await step('横版选关（390×844）与强化页（390×844）：自动横屏、渲染、无溢出', async () => {

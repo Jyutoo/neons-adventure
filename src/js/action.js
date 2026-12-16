@@ -220,14 +220,35 @@
   const KEYBOARD_TIP = 'A/D 移动 · 空格跳跃 · J 挥拳 · K 重击 · L 音波 · Shift 冲刺';
   const TOUCH_TIP = '左下移动/跳跃/冲刺 · 右下普攻/重击/音波';
 
-  // ---------- 触控设置（I-2 / I-3）：仅作用于触控按键，不影响键盘与玩法 ----------
-  const TOUCH_SETTINGS_KEY = 'nailong-action-touch-settings-v1';
-  const DEFAULT_TOUCH_SETTINGS = Object.freeze({
-    dirMode: 'dpad', size: 125, opacity: 90, leftX: 0, leftY: 0, rightX: 0, rightY: 0
+  // ---------- 触控布局与设置（N-1）：每个按钮可拖动自由摆放，选中后调大小/透明度 ----------
+  // 仅作用于触控按键的视觉层，不改变键盘、玩法数值与输入逻辑。
+  const TOUCH_SETTINGS_KEY = 'nailong-action-touch-settings-v2';
+  const TOUCH_SETTINGS_LEGACY_KEY = 'nailong-action-touch-settings-v1';
+  const TOUCH_DEFAULT_SIZE = 125;
+  const TOUCH_DEFAULT_OPACITY = 90;
+  const TOUCH_CONTROL_IDS = Object.freeze(['ArrowLeft', 'ArrowRight', 'Jump', 'Dash', 'KeyJ', 'KeyK', 'KeyL', 'Joystick']);
+  const TOUCH_CONTROL_LABELS = Object.freeze({
+    ArrowLeft: '左移', ArrowRight: '右移', Jump: '跳跃', Dash: '冲刺',
+    KeyJ: '普攻', KeyK: '重击', KeyL: '音波', Joystick: '虚拟摇杆'
+  });
+  // 100% 大小时的基准像素尺寸与字号；默认 125% 对应历史 80px / 96px 按钮与 170×88 摇杆
+  const TOUCH_CONTROL_BASES = Object.freeze({
+    ArrowLeft: { w: 64, h: 64, font: 20 },
+    ArrowRight: { w: 64, h: 64, font: 20 },
+    Jump: { w: 64, h: 64, font: 13 },
+    Dash: { w: 64, h: 64, font: 11 },
+    KeyJ: { w: 76.8, h: 76.8, font: 17 },
+    KeyK: { w: 64, h: 64, font: 11 },
+    KeyL: { w: 64, h: 64, font: 11 },
+    Joystick: { w: 136, h: 70.4, font: 0 }
   });
   const JOY_DEADZONE = 0.28;
   const joystickState = { pointerId: null, axis: 0, left: false, right: false };
+  const touchButtonEls = {};
+  document.querySelectorAll('[data-touch]').forEach(button => { touchButtonEls[button.dataset.touch] = button; });
   let settingsReturnStatus = null;
+  let selectedControlId = null;
+  let controlDrag = null;
 
   function clampSetting(value, min, max, fallback) {
     const num = Number(value);
@@ -235,39 +256,186 @@
     return Math.max(min, Math.min(max, Math.round(num)));
   }
 
+  function sanitizeFraction(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const num = Number(value);
+    if (!Number.isFinite(num)) return null;
+    return Math.max(0, Math.min(1, Math.round(num * 10000) / 10000));
+  }
+
+  function defaultButtonSetting() {
+    return { x: null, y: null, size: TOUCH_DEFAULT_SIZE, opacity: TOUCH_DEFAULT_OPACITY };
+  }
+
+  function defaultTouchSettings() {
+    const buttons = {};
+    for (const id of TOUCH_CONTROL_IDS) buttons[id] = defaultButtonSetting();
+    return { dirMode: 'dpad', buttons };
+  }
+
+  const DEFAULT_TOUCH_SETTINGS = defaultTouchSettings();
+
+  function sanitizeButtonSetting(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    return {
+      x: sanitizeFraction(src.x),
+      y: sanitizeFraction(src.y),
+      size: clampSetting(src.size, 80, 160, TOUCH_DEFAULT_SIZE),
+      opacity: clampSetting(src.opacity, 30, 100, TOUCH_DEFAULT_OPACITY)
+    };
+  }
+
   function sanitizeTouchSettings(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
-    return {
-      dirMode: source.dirMode === 'joystick' ? 'joystick' : 'dpad',
-      size: clampSetting(source.size, 80, 160, DEFAULT_TOUCH_SETTINGS.size),
-      opacity: clampSetting(source.opacity, 30, 100, DEFAULT_TOUCH_SETTINGS.opacity),
-      leftX: clampSetting(source.leftX, 0, 160, 0),
-      leftY: clampSetting(source.leftY, 0, 160, 0),
-      rightX: clampSetting(source.rightX, 0, 160, 0),
-      rightY: clampSetting(source.rightY, 0, 160, 0)
-    };
+    const hasButtons = Boolean(source.buttons && typeof source.buttons === 'object');
+    const out = { dirMode: source.dirMode === 'joystick' ? 'joystick' : 'dpad', buttons: {} };
+    for (const id of TOUCH_CONTROL_IDS) {
+      const src = hasButtons && source.buttons[id] ? source.buttons[id] : null;
+      const btn = sanitizeButtonSetting(src);
+      // 旧版 v1 只有全局 size/opacity，迁移为每个按钮的初始大小与透明度（旧偏移不再使用）
+      if (!hasButtons) {
+        if (source.size !== undefined && source.size !== null) btn.size = clampSetting(source.size, 80, 160, TOUCH_DEFAULT_SIZE);
+        if (source.opacity !== undefined && source.opacity !== null) btn.opacity = clampSetting(source.opacity, 30, 100, TOUCH_DEFAULT_OPACITY);
+      }
+      out.buttons[id] = btn;
+    }
+    return out;
+  }
+
+  function cloneTouchSettings(settings = touchSettings) {
+    const buttons = {};
+    for (const id of TOUCH_CONTROL_IDS) buttons[id] = { ...settings.buttons[id] };
+    return { dirMode: settings.dirMode, buttons };
   }
 
   function readTouchSettings() {
     try {
       const storage = window.localStorage;
-      const raw = storage && typeof storage.getItem === 'function' ? storage.getItem(TOUCH_SETTINGS_KEY) : null;
-      return sanitizeTouchSettings(raw ? JSON.parse(raw) : null);
+      const read = key => storage && typeof storage.getItem === 'function' ? storage.getItem(key) : null;
+      const rawV2 = read(TOUCH_SETTINGS_KEY);
+      if (rawV2) return sanitizeTouchSettings(JSON.parse(rawV2));
+      const legacy = read(TOUCH_SETTINGS_LEGACY_KEY);
+      if (legacy) {
+        // v1 旧设置（全局大小/透明度 + 集群偏移）迁移为 v2 每按钮设置并落盘
+        const migrated = sanitizeTouchSettings(JSON.parse(legacy));
+        if (storage && typeof storage.setItem === 'function') {
+          storage.setItem(TOUCH_SETTINGS_KEY, JSON.stringify(migrated));
+        }
+        return migrated;
+      }
+      return defaultTouchSettings();
     } catch {
-      return { ...DEFAULT_TOUCH_SETTINGS };
+      return defaultTouchSettings();
+    }
+  }
+
+  function storeTouchSettings() {
+    try {
+      if (window.localStorage && typeof window.localStorage.setItem === 'function') {
+        window.localStorage.setItem(TOUCH_SETTINGS_KEY, JSON.stringify(touchSettings));
+      }
+    } catch {}
+  }
+
+  function touchViewport() {
+    const vp = effectiveViewport();
+    return {
+      width: Math.max(1, Number(vp.width) || 1),
+      height: Math.max(1, Number(vp.height) || 1)
+    };
+  }
+
+  function controlElement(id) {
+    if (id === 'Joystick') return joystickEl || null;
+    return touchButtonEls[id] || null;
+  }
+
+  function controlPixelSize(id, sizePct) {
+    const base = TOUCH_CONTROL_BASES[id] || TOUCH_CONTROL_BASES.Jump;
+    const scale = clampSetting(sizePct, 80, 160, TOUCH_DEFAULT_SIZE) / 100;
+    return { w: base.w * scale, h: base.h * scale, font: base.font * scale };
+  }
+
+  function defaultControlCenter(id, vw, vh) {
+    const u = 64 * (TOUCH_DEFAULT_SIZE / 100);
+    const gap = 8 * (TOUCH_DEFAULT_SIZE / 100);
+    const padX = 14;
+    const padY = 12;
+    const topRowY = vh - padY - (2 * u + gap) + u / 2;
+    const bottomRowY = vh - padY - u / 2;
+    const leftCol1 = padX + u / 2;
+    const leftCol2 = padX + u + gap + u / 2;
+    const rightEdge = vw - padX;
+    const attack = u * 1.2;
+    switch (id) {
+      case 'ArrowLeft': return { x: leftCol1, y: bottomRowY };
+      case 'ArrowRight': return { x: leftCol2, y: bottomRowY };
+      case 'Jump': return { x: leftCol2, y: topRowY };
+      case 'Dash': return { x: leftCol1, y: topRowY };
+      case 'KeyJ': return { x: rightEdge - attack / 2, y: vh - padY - attack / 2 };
+      case 'KeyK': return { x: rightEdge - attack - gap - u / 2, y: topRowY };
+      case 'KeyL': return { x: rightEdge - attack - gap - u / 2, y: bottomRowY };
+      case 'Joystick': return { x: padX + (2 * u + gap) / 2, y: vh - padY - (70.4 * (TOUCH_DEFAULT_SIZE / 100)) / 2 };
+      default: return { x: vw / 2, y: vh / 2 };
+    }
+  }
+
+  function resolveControl(id, btn, vp, topInset = 0) {
+    const dims = vp || touchViewport();
+    const size = controlPixelSize(id, btn.size);
+    let cx;
+    let cy;
+    if (btn.x !== null && btn.x !== undefined && btn.y !== null && btn.y !== undefined) {
+      cx = btn.x * dims.width;
+      cy = btn.y * dims.height;
+    } else {
+      const d = defaultControlCenter(id, dims.width, dims.height);
+      cx = d.x;
+      cy = d.y;
+    }
+    const halfW = size.w / 2;
+    const halfH = size.h / 2;
+    const minX = halfW + 4;
+    const maxX = dims.width - halfW - 4;
+    const minY = Math.max(0, Number(topInset) || 0) + halfH + 4;
+    const maxY = dims.height - halfH - 4;
+    if (minX > maxX) cx = dims.width / 2;
+    else cx = Math.max(minX, Math.min(maxX, cx));
+    if (minY > maxY) cy = dims.height / 2;
+    else cy = Math.max(minY, Math.min(maxY, cy));
+    return { x: cx, y: cy, w: size.w, h: size.h, font: size.font };
+  }
+
+  function isControlVisible(id) {
+    if (touchSettings.dirMode === 'joystick') return id !== 'ArrowLeft' && id !== 'ArrowRight';
+    return id !== 'Joystick';
+  }
+
+  function applySelectionClasses() {
+    for (const id of TOUCH_CONTROL_IDS) {
+      const el = controlElement(id);
+      if (el && el.classList) el.classList.toggle('layout-selected', selectedControlId === id);
     }
   }
 
   function syncTouchSettingsControls() {
-    document.querySelectorAll('[data-ts]').forEach(input => {
-      const key = input.dataset.ts;
-      if (Object.prototype.hasOwnProperty.call(touchSettings, key)) input.value = String(touchSettings[key]);
-    });
-    document.querySelectorAll('[data-ts-out]').forEach(output => {
-      const key = output.dataset.tsOut;
-      const value = touchSettings[key];
-      output.textContent = key === 'size' || key === 'opacity' ? `${value}%` : String(value);
-    });
+    const btn = selectedControlId ? touchSettings.buttons[selectedControlId] : null;
+    const nameEl = document.getElementById('tsSelectedName');
+    if (nameEl) nameEl.textContent = selectedControlId ? (TOUCH_CONTROL_LABELS[selectedControlId] || selectedControlId) : '未选择';
+    const sizeInput = document.getElementById('tsSizeInput');
+    const sizeOut = document.getElementById('tsSizeOut');
+    const opacityInput = document.getElementById('tsOpacityInput');
+    const opacityOut = document.getElementById('tsOpacityOut');
+    if (sizeInput) {
+      sizeInput.disabled = !btn;
+      if (btn) sizeInput.value = String(btn.size);
+    }
+    if (sizeOut) sizeOut.textContent = btn ? `${btn.size}%` : '--';
+    if (opacityInput) {
+      opacityInput.disabled = !btn;
+      if (btn) opacityInput.value = String(btn.opacity);
+    }
+    if (opacityOut) opacityOut.textContent = btn ? `${btn.opacity}%` : '--';
     document.querySelectorAll('[data-dir-mode]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.dirMode === touchSettings.dirMode));
     });
@@ -275,32 +443,72 @@
 
   function applyTouchSettings(next) {
     touchSettings = sanitizeTouchSettings(next);
-    const style = document.documentElement && document.documentElement.style;
-    if (style && typeof style.setProperty === 'function') {
-      style.setProperty('--touch-scale', String(touchSettings.size / 100));
-      style.setProperty('--touch-opacity', String(touchSettings.opacity / 100));
-      style.setProperty('--touch-left-x', `${touchSettings.leftX}px`);
-      style.setProperty('--touch-left-y', `${-touchSettings.leftY}px`);
-      style.setProperty('--touch-right-x', `${-touchSettings.rightX}px`);
-      style.setProperty('--touch-right-y', `${-touchSettings.rightY}px`);
-    }
+    if (selectedControlId && !touchSettings.buttons[selectedControlId]) selectedControlId = null;
     if (document.body && document.body.classList) {
       document.body.classList.toggle('joystick-mode', touchSettings.dirMode === 'joystick');
     }
+    const vp = touchViewport();
+    const topInset = isTouchEditing() ? selectorTopInset() : 0;
+    const rootStyle = document.documentElement && document.documentElement.style;
+    for (const id of TOUCH_CONTROL_IDS) {
+      const btn = touchSettings.buttons[id];
+      const resolved = resolveControl(id, btn, vp, topInset);
+      const key = id.toLowerCase();
+      const xPct = ((resolved.x / vp.width) * 100).toFixed(2);
+      const yPct = ((resolved.y / vp.height) * 100).toFixed(2);
+      if (rootStyle && typeof rootStyle.setProperty === 'function') {
+        rootStyle.setProperty(`--touch-${key}-x`, `${xPct}%`);
+        rootStyle.setProperty(`--touch-${key}-y`, `${yPct}%`);
+        rootStyle.setProperty(`--touch-${key}-scale`, String(btn.size / 100));
+        rootStyle.setProperty(`--touch-${key}-opacity`, String(btn.opacity / 100));
+      }
+      const el = controlElement(id);
+      if (el && el.style && typeof el.style.setProperty === 'function') {
+        el.style.setProperty('--ctrl-x', `${xPct}%`);
+        el.style.setProperty('--ctrl-y', `${yPct}%`);
+        el.style.setProperty('--ctrl-w', `${resolved.w.toFixed(1)}px`);
+        el.style.setProperty('--ctrl-h', `${resolved.h.toFixed(1)}px`);
+        el.style.setProperty('--ctrl-font', `${Math.max(9, resolved.font).toFixed(1)}px`);
+        el.style.setProperty('--ctrl-opacity', String(btn.opacity / 100));
+      }
+    }
+    applySelectionClasses();
     return touchSettings;
+  }
+
+  function mergeTouchSettings(base, patch) {
+    const next = cloneTouchSettings(base);
+    if (!patch || typeof patch !== 'object') return next;
+    if (patch.dirMode === 'joystick' || patch.dirMode === 'dpad') next.dirMode = patch.dirMode;
+    // 兼容旧调用：顶层 size / opacity 视为所有按钮的统一调整
+    for (const id of TOUCH_CONTROL_IDS) {
+      if (patch.size !== undefined && patch.size !== null) next.buttons[id].size = patch.size;
+      if (patch.opacity !== undefined && patch.opacity !== null) next.buttons[id].opacity = patch.opacity;
+    }
+    if (patch.buttons && typeof patch.buttons === 'object') {
+      for (const id of TOUCH_CONTROL_IDS) {
+        const item = patch.buttons[id];
+        if (item && typeof item === 'object') next.buttons[id] = { ...next.buttons[id], ...item };
+      }
+    }
+    return next;
   }
 
   function saveTouchSettings(patch) {
     const previousMode = touchSettings.dirMode;
-    applyTouchSettings({ ...touchSettings, ...(patch || {}) });
+    applyTouchSettings(mergeTouchSettings(touchSettings, patch));
     if (previousMode === 'joystick' && touchSettings.dirMode !== 'joystick') resetJoystick();
-    try {
-      if (window.localStorage && typeof window.localStorage.setItem === 'function') {
-        window.localStorage.setItem(TOUCH_SETTINGS_KEY, JSON.stringify(touchSettings));
-      }
-    } catch {}
+    if (selectedControlId && !isControlVisible(selectedControlId)) selectedControlId = null;
+    applySelectionClasses();
+    storeTouchSettings();
     syncTouchSettingsControls();
-    return { ...touchSettings };
+    return cloneTouchSettings(touchSettings);
+  }
+
+  function resetTouchSettings() {
+    selectedControlId = null;
+    const settings = defaultTouchSettings();
+    return saveTouchSettings(settings);
   }
 
   function setJoystickAxis(axis, active = true) {
@@ -321,7 +529,8 @@
       joystickEl.classList.toggle('left', left);
       joystickEl.classList.toggle('right', right);
       if (joystickEl.style && typeof joystickEl.style.setProperty === 'function') {
-        const offset = Math.round(32 * (touchSettings.size / 100));
+        const heightPx = Number(TOUCH_CONTROL_BASES.Joystick.h) * (touchSettings.buttons.Joystick.size / 100);
+        const offset = heightPx * 0.45;
         joystickEl.style.setProperty('--joy-x', `${value * offset}px`);
       }
     }
@@ -348,6 +557,97 @@
     return Math.max(-1, Math.min(1, (point.x - center) / max));
   }
 
+  function touchLocalPoint(clientX, clientY) {
+    if (Orientation && typeof Orientation.point === 'function') return Orientation.point(clientX, clientY);
+    return { x: clientX, y: clientY };
+  }
+
+  function touchLocalRect(rect) {
+    if (Orientation && typeof Orientation.rect === 'function' && rect) return Orientation.rect(rect);
+    return rect || { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  }
+
+  function isTouchEditing() {
+    return Boolean(touchSettingsPanel && touchSettingsPanel.classList.contains('visible'));
+  }
+
+  function selectorTopInset() {
+    if (!isTouchEditing()) return 0;
+    const vp = touchViewport();
+    const fallback = Math.min(92, vp.height * 0.34);
+    const bars = document.getElementById('touchBars');
+    if (!bars || typeof bars.getBoundingClientRect !== 'function') return fallback;
+    const rect = touchLocalRect(bars.getBoundingClientRect());
+    const height = Number(rect.height) || 0;
+    if (!(height > 0) || height > vp.height * 0.6) return fallback;
+    return Math.max(0, Number(rect.bottom) || height) + 4;
+  }
+
+  function selectTouchControl(id) {
+    const valid = id && touchSettings.buttons[id] && isControlVisible(id);
+    selectedControlId = valid ? id : null;
+    applySelectionClasses();
+    syncTouchSettingsControls();
+    return selectedControlId;
+  }
+
+  function beginTouchDrag(id, clientX, clientY, pointerId) {
+    if (!touchSettings.buttons[id] || !isControlVisible(id)) return false;
+    selectTouchControl(id);
+    const vp = touchViewport();
+    const resolved = resolveControl(id, touchSettings.buttons[id], vp, isTouchEditing() ? selectorTopInset() : 0);
+    const point = touchLocalPoint(clientX, clientY);
+    controlDrag = {
+      id,
+      pointerId: pointerId === undefined ? null : pointerId,
+      offsetX: resolved.x - point.x,
+      offsetY: resolved.y - point.y,
+      moved: false
+    };
+    const el = controlElement(id);
+    if (el && el.classList) el.classList.add('layout-dragging');
+    return true;
+  }
+
+  function moveTouchDrag(clientX, clientY, pointerId) {
+    if (!controlDrag) return null;
+    if (pointerId !== undefined && controlDrag.pointerId !== null && controlDrag.pointerId !== pointerId) return null;
+    const vp = touchViewport();
+    const btn = touchSettings.buttons[controlDrag.id];
+    const size = controlPixelSize(controlDrag.id, btn.size);
+    const point = touchLocalPoint(clientX, clientY);
+    const halfW = size.w / 2;
+    const halfH = size.h / 2;
+    const top = selectorTopInset();
+    const minX = halfW + 4;
+    const maxX = vp.width - halfW - 4;
+    const minY = top + halfH + 4;
+    const maxY = vp.height - halfH - 4;
+    let cx = point.x + controlDrag.offsetX;
+    let cy = point.y + controlDrag.offsetY;
+    if (minX > maxX) cx = vp.width / 2;
+    else cx = Math.max(minX, Math.min(maxX, cx));
+    if (minY > maxY) cy = (minY + maxY) / 2;
+    else cy = Math.max(minY, Math.min(maxY, cy));
+    btn.x = Math.max(0, Math.min(1, Math.round((cx / vp.width) * 10000) / 10000));
+    btn.y = Math.max(0, Math.min(1, Math.round((cy / vp.height) * 10000) / 10000));
+    controlDrag.moved = true;
+    applyTouchSettings(touchSettings);
+    storeTouchSettings();
+    syncTouchSettingsControls();
+    const saved = touchSettings.buttons[controlDrag.id];
+    return { id: controlDrag.id, x: saved.x, y: saved.y };
+  }
+
+  function endTouchDrag(pointerId) {
+    if (!controlDrag) return false;
+    if (pointerId !== undefined && controlDrag.pointerId !== null && controlDrag.pointerId !== pointerId) return false;
+    const el = controlElement(controlDrag.id);
+    if (el && el.classList) el.classList.remove('layout-dragging');
+    controlDrag = null;
+    return true;
+  }
+
   function openTouchSettings() {
     if (!touchSettingsPanel) return;
     if (state.status === 'playing') {
@@ -358,15 +658,22 @@
     }
     keys.clear();
     releaseTouchInputs();
+    selectedControlId = null;
+    controlDrag = null;
     document.body.classList.add('touch-settings-open');
     syncTouchSettingsControls();
     DialogA11y.open(touchSettingsPanel, { onEscape: closeTouchSettings });
+    applyTouchSettings(touchSettings);
   }
 
   function closeTouchSettings() {
     if (!touchSettingsPanel) return;
+    controlDrag = null;
+    selectedControlId = null;
     if (touchSettingsPanel.classList.contains('visible')) DialogA11y.close(touchSettingsPanel);
     document.body.classList.remove('touch-settings-open');
+    applyTouchSettings(touchSettings);
+    syncTouchSettingsControls();
     if (settingsReturnStatus === 'playing' && state.status === 'paused') state.status = 'playing';
     settingsReturnStatus = null;
   }
@@ -476,6 +783,7 @@
     const scale = Math.min(viewport.width / DATA.arena.width, viewport.height / DATA.arena.height);
     stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
     syncTouchUi();
+    if (touchSettings) applyTouchSettings(touchSettings);
   }
 
   function clampPlayerX() {
@@ -1973,7 +2281,7 @@
         <span class="eyebrow">玩法说明</span>
         <h2>奶家人的奇妙冒险</h2>
         <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 挥拳三连（普攻），空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
-        <p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。点右上角「设置」可在方向键与虚拟摇杆之间切换，并调节按钮大小、透明度与位置。</p>
+        <p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。点右上角「设置」可在方向键与虚拟摇杆之间切换；设置中直接拖动按钮即可自由摆放位置，点选某个按钮后可单独调节它的大小与透明度。</p>
         <p>击杀敌人获得经验，升级时三选一强化。闯关模式逐段清怪后挑战奶康；无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
         <p>敌方机制：豆脚被近战击倒会减速奶娃（远程击杀不触发）；奶豆治疗、肥嘟嘟加攻、牛来套盾附近敌人；噜噜投掷橘子；唐包降智光环持续扣血且无视受击无敌帧；咕咕嘎嘎半血后转近战狂暴；奶康发射降维子弹（可起跳躲避）并召唤援军。</p>
         <p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p>
@@ -2030,14 +2338,22 @@
     button.addEventListener('pointerdown', event => {
       if (event.button !== undefined && event.button !== 0) return;
       event.preventDefault();
-      initAudio();
       if (typeof button.setPointerCapture === 'function') {
         try { button.setPointerCapture(event.pointerId); } catch {}
       }
+      if (isTouchEditing()) {
+        beginTouchDrag(code, event.clientX, event.clientY, event.pointerId);
+        return;
+      }
+      initAudio();
       button.classList.add('pressed');
       pressTouch(code, event.pointerId);
     });
     const end = event => {
+      if (controlDrag && controlDrag.id === code && (controlDrag.pointerId === null || controlDrag.pointerId === event.pointerId)) {
+        endTouchDrag(event.pointerId);
+        return;
+      }
       if (touchPointers.get(event.pointerId) !== code) return;
       button.classList.remove('pressed');
       releaseTouch(event.pointerId);
@@ -2050,22 +2366,35 @@
 
   if (joystickEl) {
     const moveJoystick = event => {
+      if (controlDrag && controlDrag.id === 'Joystick' && (controlDrag.pointerId === null || controlDrag.pointerId === event.pointerId)) {
+        event.preventDefault();
+        moveTouchDrag(event.clientX, event.clientY, event.pointerId);
+        return;
+      }
       if (joystickState.pointerId !== event.pointerId) return;
       event.preventDefault();
       setJoystickAxis(joystickAxisFromEvent(event), true);
     };
     const endJoystick = event => {
+      if (controlDrag && controlDrag.id === 'Joystick' && (controlDrag.pointerId === null || controlDrag.pointerId === event.pointerId)) {
+        endTouchDrag(event.pointerId);
+        return;
+      }
       if (joystickState.pointerId !== event.pointerId) return;
       resetJoystick();
     };
     joystickEl.addEventListener('pointerdown', event => {
       if (event.button !== undefined && event.button !== 0) return;
       event.preventDefault();
-      initAudio();
-      joystickState.pointerId = event.pointerId;
       if (typeof joystickEl.setPointerCapture === 'function') {
         try { joystickEl.setPointerCapture(event.pointerId); } catch {}
       }
+      if (isTouchEditing()) {
+        beginTouchDrag('Joystick', event.clientX, event.clientY, event.pointerId);
+        return;
+      }
+      initAudio();
+      joystickState.pointerId = event.pointerId;
       setJoystickAxis(joystickAxisFromEvent(event), true);
     });
     joystickEl.addEventListener('pointermove', moveJoystick);
@@ -2075,22 +2404,39 @@
     joystickEl.addEventListener('contextmenu', event => event.preventDefault());
   }
 
+  // 拖拽中指针离开按钮（或未成功捕获）时仍可在窗口层继续拖动并收尾。
+  window.addEventListener('pointermove', event => {
+    if (!controlDrag || controlDrag.pointerId === null || controlDrag.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    moveTouchDrag(event.clientX, event.clientY, event.pointerId);
+  }, { passive: false });
+  window.addEventListener('pointerup', event => {
+    if (controlDrag && controlDrag.pointerId === event.pointerId) endTouchDrag(event.pointerId);
+  });
+  window.addEventListener('pointercancel', event => {
+    if (controlDrag && controlDrag.pointerId === event.pointerId) endTouchDrag(event.pointerId);
+  });
+
   if (touchSettingsPanel) {
     touchSettingsPanel.addEventListener('click', event => {
-      if (event.target === touchSettingsPanel) closeTouchSettings();
+      // 点击遮罩空白处取消选中（不关闭编辑模式，避免拖动时误退出）
+      if (event.target === touchSettingsPanel) selectTouchControl(null);
     });
   }
   document.getElementById('touchSettingsButton')?.addEventListener('click', openTouchSettings);
   document.getElementById('touchSettingsDone')?.addEventListener('click', closeTouchSettings);
   document.getElementById('touchSettingsReset')?.addEventListener('click', () => {
-    saveTouchSettings({ ...DEFAULT_TOUCH_SETTINGS });
+    resetTouchSettings();
   });
   document.querySelectorAll('[data-dir-mode]').forEach(button => {
     button.addEventListener('click', () => saveTouchSettings({ dirMode: button.dataset.dirMode }));
   });
   document.querySelectorAll('[data-ts]').forEach(input => {
     const key = input.dataset.ts;
-    const update = () => saveTouchSettings({ [key]: Number(input.value) });
+    const update = () => {
+      if (!selectedControlId) return;
+      saveTouchSettings({ buttons: { [selectedControlId]: { [key]: Number(input.value) } } });
+    };
     input.addEventListener('input', update);
     input.addEventListener('change', update);
   });
@@ -2131,8 +2477,27 @@
     state, spawnEnemy, spawnBoss, damageEnemy, update, updateLevelFlow,
     startScreen, hurtPlayer, gainXp, winLevel, finishEndless, resetActionGame,
     resize, pressTouch, releaseTouch, syncTouchUi, effectiveViewport,
-    setTouchSettings: saveTouchSettings, getTouchSettings: () => ({ ...touchSettings }),
-    DEFAULT_TOUCH_SETTINGS: { ...DEFAULT_TOUCH_SETTINGS }, TOUCH_SETTINGS_KEY,
+    setTouchSettings: saveTouchSettings, getTouchSettings: () => cloneTouchSettings(),
+    resetTouchSettings, selectTouchControl, getSelectedTouchControl: () => selectedControlId,
+    beginTouchDrag, moveTouchDrag, endTouchDrag,
+    getTouchControlLayout: () => {
+      const vp = touchViewport();
+      const topInset = isTouchEditing() ? selectorTopInset() : 0;
+      const layout = {};
+      for (const id of TOUCH_CONTROL_IDS) {
+        const btn = touchSettings.buttons[id];
+        const r = resolveControl(id, btn, vp, topInset);
+        layout[id] = {
+          ...btn,
+          centerX: r.x, centerY: r.y, width: r.w, height: r.h,
+          xPct: Number(((r.x / vp.width) * 100).toFixed(2)),
+          yPct: Number(((r.y / vp.height) * 100).toFixed(2))
+        };
+      }
+      return layout;
+    },
+    DEFAULT_TOUCH_SETTINGS: cloneTouchSettings(DEFAULT_TOUCH_SETTINGS),
+    TOUCH_SETTINGS_KEY, TOUCH_SETTINGS_LEGACY_KEY, TOUCH_CONTROL_IDS: [...TOUCH_CONTROL_IDS],
     setJoystickAxis, openTouchSettings, closeTouchSettings, joystickAxisFromEvent,
     applyModeBUpgrades, getUpgradeMultiplier, tryHeavy, tryFire, tryDash, showHelp,
     tryAttack, renderFrame: render, getPlayerSpriteSrc: () => playerSprite.src

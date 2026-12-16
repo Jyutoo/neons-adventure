@@ -57,7 +57,7 @@ test('游戏页面均加载方向配置与共享脚本，且横版页不再显�
   assert.ok(!actionCss.includes('rotate-blocked'), '横版样式仍有 rotate-blocked 死规则');
   assert.match(actionCss, /html\.force-landscape \.hud-button \{[^}]*height: 64px/);
   const towerCss = read('css', 'styles.css');
-  assert.match(towerCss, /html\.force-landscape \.game-layout \{[^}]*grid-template-columns: minmax\(0, 1fr\) 326px/);
+  assert.match(towerCss, /html\.landscape-mode \.game-layout \{[^}]*grid-template-columns: clamp\(156px, 20vw, 210px\) minmax\(0, 1fr\)/);
   const levelsCss = read('css', 'action-levels.css');
   assert.match(levelsCss, /html\.force-landscape \.level-preview \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto/);
 });

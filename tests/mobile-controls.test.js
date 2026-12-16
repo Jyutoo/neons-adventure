@@ -117,79 +117,211 @@ test('I-1 首页/强化页/塔防选关横屏紧凑适配与可滚动容器', ()
   assert.match(levels, /html\.landscape-mode \.level-preview \{/);
 });
 
-test('I-2/I-3 横版页包含操控设置面板、虚拟摇杆与设置入口', () => {
+test('N-1 横版页：平铺触控键 + 全屏操控设置（拖动摆放 + 选中后调大小/透明度）', () => {
   const html = read('action.html');
   assert.ok(html.includes('id="touchSettingsButton"'), '缺少设置按钮');
   assert.ok(html.includes('id="touchSettings"'), '缺少操控设置面板');
   assert.ok(html.includes('id="touchJoystick"'), '缺少虚拟摇杆');
-  for (const key of ['size', 'opacity', 'leftX', 'leftY', 'rightX', 'rightY']) {
-    assert.ok(html.includes(`data-ts="${key}"`), `缺少设置滑杆 ${key}`);
-    assert.ok(html.includes(`data-ts-out="${key}"`), `缺少设置读数 ${key}`);
-  }
+  assert.ok(html.includes('id="touchBars"'), '缺少设置浮动工具栏');
+  assert.ok(html.includes('id="tsSizeInput"'), '缺少选中按钮大小滑杆');
+  assert.ok(html.includes('id="tsOpacityInput"'), '缺少选中按钮透明度滑杆');
+  assert.ok(html.includes('id="tsSelectedName"'), '缺少当前按钮名称');
+  assert.ok(html.includes('data-ts="size"') && html.includes('data-ts="opacity"'));
+  assert.ok(!html.includes('data-ts="leftX"') && !html.includes('data-ts="rightY"'), '旧的位置偏移滑杆应移除');
   assert.ok(html.includes('data-dir-mode="dpad"'));
   assert.ok(html.includes('data-dir-mode="joystick"'));
   assert.ok(html.includes('id="touchSettingsReset"'));
   assert.ok(html.includes('id="touchSettingsDone"'));
+  assert.ok(!html.includes('touch-cluster'), '触控键应改为独立自由定位，不再受集群网格约束');
 
   const css = read('css', 'action.css');
-  assert.match(css, /--touch-scale:/);
-  assert.match(css, /--touch-opacity:/);
-  assert.match(css, /\.touch-cluster \{[^}]*var\(--touch-scale\)/);
-  assert.match(css, /\.touch-move \{[^}]*translate\(var\(--touch-left-x\), var\(--touch-left-y\)\)/);
-  assert.match(css, /\.touch-actions \{[^}]*translate\(calc\(-1 \* var\(--touch-right-x\)\), calc\(-1 \* var\(--touch-right-y\)\)\)/);
+  assert.match(css, /\.touch-btn, \.touch-joystick \{ position: absolute; left: var\(--ctrl-x, 50%\); top: var\(--ctrl-y, 50%\); transform: translate\(-50%, -50%\); \}/);
+  assert.match(css, /\.touch-btn \{[^}]*width: var\(--ctrl-w, 80px\);[^}]*height: var\(--ctrl-h, 80px\);[^}]*opacity: var\(--ctrl-opacity, \.9\);/);
+  assert.match(css, /\.touch-joystick \{[^}]*width: var\(--ctrl-w, 170px\);[^}]*height: var\(--ctrl-h, 88px\);/);
   assert.match(css, /body\.joystick-mode \.touch-joystick \{ display: block; \}/);
   assert.match(css, /body\.joystick-mode \.touch-btn\[data-touch="ArrowLeft"\][^{]*\{ display: none; \}/);
-  assert.match(css, /body\.touch-ui\.touch-settings-open \.touch-controls \{[^}]*display: none;/);
-  assert.match(css, /\.touch-settings \{[^}]*position: fixed;/);
-  assert.match(css, /\.touch-settings\.visible \{ display: flex; \}/);
+  assert.match(css, /body\.touch-ui\.touch-settings-open \.touch-controls \{[^}]*display: block; z-index: 85;/);
+  assert.match(css, /\.touch-settings \{[^}]*position: fixed;[^}]*display: none;/);
+  assert.match(css, /\.touch-settings\.visible \{ display: block; \}/);
+  assert.match(css, /\.ts-bars \{[^}]*position: fixed;[^}]*z-index: 90;/);
+  assert.match(css, /body\.touch-settings-open \.touch-btn\.layout-selected, body\.touch-settings-open \.touch-joystick\.layout-selected \{[^}]*outline:/);
   assert.match(css, /\.hud-button\.hud-settings-button \{ display: none; \}/);
   assert.match(css, /body\.touch-ui \.hud-button\.hud-settings-button \{ display: inline-flex; \}/);
 });
 
-test('I-2 触控设置默认更大、即时写入变量与类、持久化并做范围收敛', () => {
+const plain = value => JSON.parse(JSON.stringify(value));
+
+test('N-1 默认布局与旧版一致；每按钮独立变量、持久化与范围收敛', () => {
   const save = createStorage();
   const env = actionBoot(844, 390, save);
   const api = env.global.window.__nailong;
   const style = env.document.documentElement.style._props;
 
-  assert.deepEqual(JSON.parse(JSON.stringify(api.getTouchSettings())), {
-    dirMode: 'dpad', size: 125, opacity: 90, leftX: 0, leftY: 0, rightX: 0, rightY: 0
-  });
-  assert.equal(style['--touch-scale'], '1.25');
-  assert.equal(style['--touch-opacity'], '0.9');
-  assert.equal(style['--touch-left-x'], '0px');
-  assert.equal(style['--touch-left-y'], '0px');
+  const defaults = api.getTouchSettings();
+  assert.equal(defaults.dirMode, 'dpad');
+  for (const id of api.TOUCH_CONTROL_IDS) {
+    assert.deepEqual(plain(defaults.buttons[id]), { x: null, y: null, size: 125, opacity: 90 }, `${id} 默认设置异常`);
+  }
+  assert.equal(api.TOUCH_SETTINGS_KEY, 'nailong-action-touch-settings-v2');
   assert.ok(!env.document.body.classList.contains('joystick-mode'));
+  // 默认位置：左下移动/跳跃/冲刺，右下普攻/重击/音波，与历史 844×390 布局一致
+  const layout = api.getTouchControlLayout();
+  assert.equal(Math.round(layout.ArrowLeft.centerX), 54);
+  assert.equal(Math.round(layout.ArrowLeft.centerY), 338);
+  assert.equal(Math.round(layout.Jump.centerX), 144);
+  assert.equal(Math.round(layout.Jump.centerY), 248);
+  assert.equal(Math.round(layout.KeyJ.centerX), 782);
+  assert.equal(Math.round(layout.KeyJ.centerY), 330);
+  assert.equal(Math.round(layout.KeyJ.width), 96);
+  assert.equal(Math.round(layout.KeyK.centerX), 684);
+  assert.equal(Math.round(layout.KeyL.centerY), 338);
+  assert.equal(style['--touch-arrowleft-x'], '6.40%');
+  assert.equal(style['--touch-arrowleft-y'], '86.67%');
+  assert.equal(style['--touch-keyj-scale'], '1.25');
+  assert.equal(style['--touch-keyj-opacity'], '0.9');
 
+  // 只改选中按钮：不影响其他按钮
   const updated = api.setTouchSettings({
-    dirMode: 'joystick', size: 140, opacity: 60, leftX: 24, leftY: 12, rightX: 30, rightY: 8
+    dirMode: 'joystick',
+    buttons: { KeyJ: { x: 0.5, y: 0.4, size: 140, opacity: 60 } }
   });
   assert.equal(updated.dirMode, 'joystick');
-  assert.equal(style['--touch-scale'], '1.4');
-  assert.equal(style['--touch-opacity'], '0.6');
-  assert.equal(style['--touch-left-x'], '24px');
-  assert.equal(style['--touch-left-y'], '-12px');
-  assert.equal(style['--touch-right-x'], '-30px');
-  assert.equal(style['--touch-right-y'], '-8px');
+  assert.deepEqual(plain(updated.buttons.KeyJ), { x: 0.5, y: 0.4, size: 140, opacity: 60 });
+  assert.deepEqual(plain(updated.buttons.Jump), { x: null, y: null, size: 125, opacity: 90 });
+  assert.equal(style['--touch-keyj-scale'], '1.4');
+  assert.equal(style['--touch-keyj-opacity'], '0.6');
+  assert.equal(style['--touch-keyj-x'], '50.00%');
+  assert.equal(style['--touch-jump-scale'], '1.25');
   assert.ok(env.document.body.classList.contains('joystick-mode'));
-  assert.equal(env.save.data['nailong-action-touch-settings-v1'], JSON.stringify(updated));
+  assert.deepEqual(JSON.parse(env.save.data['nailong-action-touch-settings-v2']).buttons.KeyJ, { x: 0.5, y: 0.4, size: 140, opacity: 60 });
 
-  const clamped = api.setTouchSettings({ size: 999, opacity: 5, leftX: -50, leftY: 999, rightX: -1, rightY: 999, dirMode: 'weird' });
-  assert.equal(clamped.size, 160);
-  assert.equal(clamped.opacity, 30);
-  assert.equal(clamped.leftX, 0);
-  assert.equal(clamped.leftY, 160);
-  assert.equal(clamped.rightX, 0);
-  assert.equal(clamped.rightY, 160);
-  assert.equal(clamped.dirMode, 'dpad');
-
-  api.setTouchSettings({ dirMode: 'joystick', size: 135, opacity: 75, leftX: 10, leftY: 20, rightX: 15, rightY: 5 });
-  const reloaded = actionBoot(844, 390, save);
-  assert.deepEqual(JSON.parse(JSON.stringify(reloaded.global.window.__nailong.getTouchSettings())), {
-    dirMode: 'joystick', size: 135, opacity: 75, leftX: 10, leftY: 20, rightX: 15, rightY: 5
+  // 旧调用顶层 size/opacity 统一作用于所有按钮，单按钮 patch 覆盖其后；范围收敛
+  const clamped = api.setTouchSettings({
+    size: 999, opacity: 5, dirMode: 'weird',
+    buttons: { KeyK: { size: 10, opacity: 200, x: 5, y: -2 } }
   });
-  assert.ok(reloaded.document.body.classList.contains('joystick-mode'));
-  assert.equal(reloaded.document.documentElement.style._props['--touch-scale'], '1.35');
+  assert.equal(clamped.dirMode, 'joystick', '非法方向模式应保留原值');
+  for (const id of api.TOUCH_CONTROL_IDS) {
+    if (id === 'KeyK') continue;
+    assert.equal(clamped.buttons[id].size, 160, `${id} 大小应钳制到 160`);
+    assert.equal(clamped.buttons[id].opacity, 30, `${id} 透明度应钳制到 30`);
+  }
+  assert.equal(clamped.buttons.KeyK.size, 80);
+  assert.equal(clamped.buttons.KeyK.opacity, 100);
+  assert.equal(clamped.buttons.KeyK.x, 1);
+  assert.equal(clamped.buttons.KeyK.y, 0);
+  assert.equal(clamped.buttons.Jump.x, null, '未拖动的按钮保持默认位置');
+
+  // 持久化：重新加载后恢复每按钮位置 / 大小 / 透明度
+  api.setTouchSettings({ buttons: { KeyJ: { x: 0.42, y: 0.36, size: 150, opacity: 70 } } });
+  const saved = api.getTouchSettings();
+  const reloaded = actionBoot(844, 390, save);
+  assert.deepEqual(plain(reloaded.global.window.__nailong.getTouchSettings()), plain(saved));
+  assert.equal(reloaded.document.documentElement.style._props['--touch-keyj-scale'], '1.5');
+  assert.equal(reloaded.document.documentElement.style._props['--touch-keyj-opacity'], '0.7');
+});
+
+test('N-1 旧版 v1 设置迁移：保留方向模式与全局大小/透明度，位置恢复默认', () => {
+  const save = createStorage({
+    'nailong-action-touch-settings-v1': JSON.stringify({
+      dirMode: 'joystick', size: 140, opacity: 60, leftX: 24, leftY: 12, rightX: 30, rightY: 8
+    })
+  });
+  const env = actionBoot(844, 390, save);
+  const api = env.global.window.__nailong;
+  const migrated = api.getTouchSettings();
+  assert.equal(migrated.dirMode, 'joystick');
+  for (const id of api.TOUCH_CONTROL_IDS) {
+    assert.deepEqual(plain(migrated.buttons[id]), { x: null, y: null, size: 140, opacity: 60 });
+  }
+  assert.ok(env.document.body.classList.contains('joystick-mode'));
+  assert.deepEqual(JSON.parse(save.data['nailong-action-touch-settings-v2']), plain(migrated), '迁移结果应写入 v2 键');
+});
+
+test('N-1 选中按钮后独立调大小/透明度；真实拖动改位置并钳制在可视区与工具栏下方', () => {
+  const env = actionBoot(844, 390);
+  const api = env.global.window.__nailong;
+  api.resetActionGame();
+  api.state.sound = false;
+  env.nodes.get('touchSettingsButton').click();
+  const panel = env.document.getElementById('touchSettings');
+  assert.ok(panel.classList.contains('visible'));
+  assert.ok(env.document.body.classList.contains('touch-settings-open'));
+  assert.equal(api.state.status, 'paused');
+  assert.equal(api.getSelectedTouchControl(), null);
+  assert.equal(env.document.getElementById('tsSizeInput').disabled, true, '未选中按钮时大小滑杆不可用');
+  assert.equal(env.document.getElementById('tsOpacityInput').disabled, true);
+  assert.equal(env.document.getElementById('tsSelectedName').textContent, '未选择');
+
+  // 选中普攻
+  api.selectTouchControl('KeyJ');
+  assert.equal(api.getSelectedTouchControl(), 'KeyJ');
+  assert.equal(env.document.getElementById('tsSelectedName').textContent, '普攻');
+  assert.equal(env.document.getElementById('tsSizeInput').disabled, false);
+  assert.equal(env.document.getElementById('tsSizeInput').value, '125');
+  assert.equal(env.document.getElementById('tsSizeOut').textContent, '125%');
+  assert.equal(env.document.getElementById('tsOpacityInput').value, '90');
+
+  // 大小与透明度只改当前按钮；随后再选其他按钮仍保持自己的值
+  api.setTouchSettings({ buttons: { KeyJ: { size: 150, opacity: 55 } } });
+  const layout1 = api.getTouchControlLayout();
+  assert.equal(Math.round(layout1.KeyJ.width), 115);
+  assert.equal(layout1.KeyJ.opacity, 55);
+  assert.equal(Math.round(layout1.Jump.width), 80, '其他按钮大小不应变化');
+  assert.equal(layout1.Jump.opacity, 90, '其他按钮透明度不应变化');
+  assert.equal(env.document.getElementById('tsSizeInput').value, '150');
+  assert.equal(env.document.getElementById('tsOpacityOut').textContent, '55%');
+  api.selectTouchControl('Jump');
+  assert.equal(env.document.getElementById('tsSelectedName').textContent, '跳跃');
+  assert.equal(env.document.getElementById('tsSizeInput').value, '125');
+  assert.equal(env.document.getElementById('tsOpacityInput').value, '90');
+
+  // 拖动普攻：从当前中心拖到 (430, 250)
+  api.selectTouchControl('KeyJ');
+  const start = api.getTouchControlLayout().KeyJ;
+  assert.equal(api.beginTouchDrag('KeyJ', start.centerX, start.centerY, 7), true);
+  const moved = api.moveTouchDrag(430, 250, 7);
+  assert.ok(Math.abs(moved.x - 0.5095) < 1e-3 && Math.abs(moved.y - 0.641) < 1e-3, `落点比例异常：${JSON.stringify(moved)}`);
+  const afterDrag = api.getTouchControlLayout();
+  assert.ok(Math.abs(afterDrag.KeyJ.centerX - 430) < 0.5 && Math.abs(afterDrag.KeyJ.centerY - 250) < 0.5, '按钮应跟随指针移动');
+  assert.equal(afterDrag.Jump.x, null, '未拖动的按钮保持默认布局');
+  assert.equal(api.beginTouchDrag('NotExist', 0, 0, 8), false);
+  assert.equal(api.moveTouchDrag(430, 250, 999), null, '其他指针不应拖动当前按钮');
+  assert.equal(api.endTouchDrag(7), true);
+
+  // 拖出左上角：钳制在视口内且不进入顶部工具栏
+  const layout2 = api.getTouchControlLayout().KeyJ;
+  assert.equal(api.beginTouchDrag('KeyJ', layout2.centerX, layout2.centerY, 9), true);
+  api.moveTouchDrag(10, 10, 9);
+  api.endTouchDrag(9);
+  const clamped = api.getTouchControlLayout().KeyJ;
+  assert.ok(clamped.centerX >= clamped.width / 2 + 4 - 1e-6, '左边界未钳制');
+  assert.ok(clamped.centerX <= 844 - clamped.width / 2 - 4 + 1e-6, '右边界未钳制');
+  assert.ok(clamped.centerY >= clamped.height / 2 + 4 + 60, '顶部工具栏区域未钳制');
+  assert.ok(clamped.centerY <= 390 - clamped.height / 2 - 4 + 1e-6, '下边界未钳制');
+
+  // 摇杆也可选中与拖动
+  api.setTouchSettings({ dirMode: 'joystick' });
+  api.selectTouchControl('ArrowLeft');
+  assert.equal(api.getSelectedTouchControl(), null, '切换到摇杆后隐藏的方向键自动取消选中');
+  api.selectTouchControl('Joystick');
+  assert.equal(env.document.getElementById('tsSelectedName').textContent, '虚拟摇杆');
+  assert.equal(api.beginTouchDrag('Joystick', 99, 334, 11), true);
+  api.moveTouchDrag(300, 220, 11);
+  api.endTouchDrag(11);
+  const joy = api.getTouchControlLayout().Joystick;
+  assert.ok(Math.abs(joy.centerX - 300) < 0.5 && Math.abs(joy.centerY - 220) < 0.5);
+  api.setTouchSettings({ dirMode: 'dpad' });
+  assert.equal(api.getSelectedTouchControl(), null, '切换回方向键后摇杆自动取消选中');
+
+  // 关闭设置：恢复对局、清除选中、保留布局
+  env.nodes.get('touchSettingsDone').click();
+  assert.equal(api.state.status, 'playing');
+  assert.ok(!panel.classList.contains('visible'));
+  assert.ok(!env.document.body.classList.contains('touch-settings-open'));
+  assert.equal(api.getSelectedTouchControl(), null);
+  assert.equal(env.document.getElementById('tsSizeInput').disabled, true);
+  assert.ok(Math.abs(api.getTouchControlLayout().KeyJ.centerX - clamped.centerX) < 0.5, '关闭设置后布局应保留');
 });
 
 test('I-3 摇杆轴驱动左右移动，归零停止；设置面板暂停/恢复并释放输入', () => {
@@ -216,7 +348,7 @@ test('I-3 摇杆轴驱动左右移动，归零停止；设置面板暂停/恢复
   assert.equal(api.state.player.x, xStop, '死区内不应触发移动');
   api.setJoystickAxis(0, false);
 
-  // 设置按钮打开：暂停、显示面板、隐藏触控按键，并释放摇杆按住的方向
+  // 设置按钮打开：暂停、显示全屏编辑层并释放摇杆按住的方向
   api.resetActionGame();
   api.state.sound = false;
   api.setJoystickAxis(1, true);
@@ -238,14 +370,14 @@ test('I-3 摇杆轴驱动左右移动，归零停止；设置面板暂停/恢复
   api.update(0.1);
   assert.equal(api.state.player.x, afterClose, '关闭设置后不应残留摇杆方向');
 
-  // 恢复默认按钮
-  api.setTouchSettings({ dirMode: 'joystick', size: 150, opacity: 50, leftX: 20 });
+  // 恢复默认按钮：清空位置、大小、透明度与方向模式
+  api.setTouchSettings({ dirMode: 'joystick', buttons: { KeyJ: { x: 0.3, y: 0.4, size: 150, opacity: 50 } } });
   env.nodes.get('touchSettingsReset').click();
   const restored = api.getTouchSettings();
   assert.equal(restored.dirMode, 'dpad');
-  assert.equal(restored.size, 125);
-  assert.equal(restored.opacity, 90);
-  assert.equal(restored.leftX, 0);
+  for (const id of api.TOUCH_CONTROL_IDS) {
+    assert.deepEqual(plain(restored.buttons[id]), { x: null, y: null, size: 125, opacity: 90 }, `${id} 未恢复默认`);
+  }
   assert.ok(!env.document.body.classList.contains('joystick-mode'));
 });
 

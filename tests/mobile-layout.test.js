@@ -26,9 +26,22 @@ test('G-1 塔防样式含窄屏与横屏断点，且窄屏解除 1024 最小宽�
   assert.match(css, /\.game-layout \{ display: flex; flex-direction: column;/);
   assert.match(css, /\.card-grid \{[^}]*overflow-x: auto;[^}]*touch-action: pan-x;/);
   assert.match(css, /@media \(max-width: 560px\) \{[\s\S]*?\.top-actions \{ width: 100%; display: grid;/);
-  assert.match(css, /@media \(max-width: 900px\) and \(orientation: landscape\)\s*\{[\s\S]*?grid-template-columns: minmax\(0, 1fr\) 326px;/);
-  assert.match(css, /\.card-grid \{[^}]*touch-action: pan-y;/);
   assert.match(css, /@media \(max-width: 560px\) \{[\s\S]*?\.home-brand \{ flex: 1 1 100%; \}/);
+  // 手机横屏对局改用 html.landscape-mode（真实横屏与竖屏旋转回退共用）：左卡牌栏两列 + 右棋盘
+  assert.match(css, /html\.landscape-mode \.game-layout \{[^}]*grid-template-columns: clamp\(156px, 20vw, 210px\) minmax\(0, 1fr\)/);
+  assert.match(css, /html\.landscape-mode \.deck-panel \{[^}]*order: 1;/);
+  assert.match(css, /html\.landscape-mode \.play-column \{[^}]*order: 2;/);
+  assert.match(css, /html\.landscape-mode \.card-grid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*overflow-y: auto;/);
+  assert.match(css, /html\.landscape-mode \.card-grid \{[^}]*touch-action: pan-y;/);
+  assert.match(css, /html\.landscape-mode \.topbar \{[^}]*flex-wrap: nowrap;/);
+  assert.match(css, /html\.landscape-mode \.top-actions \{[^}]*display: flex;[^}]*flex-wrap: nowrap;/);
+  assert.match(css, /html\.landscape-mode \.top-actions \.icon-button, html\.landscape-mode \.top-actions \.control-button \{[^}]*width: 27px; min-width: 0;/);
+  assert.match(css, /html\.landscape-mode #app \{[^}]*height: var\(--vl-height, 100dvh\);[^}]*overflow-y: auto;/);
+  assert.ok(!/orientation: landscape\)\s*\{[\s\S]*?326px/.test(css), '不应再依赖 orientation 媒体查询的旧右卡牌栏布局');
+  const gameJs = fs.readFileSync(path.join(SRC, 'js', 'game.js'), 'utf8');
+  assert.ok(gameJs.includes('function fitTowerBoard()'), '缺少手机横屏棋盘自适应函数');
+  assert.ok(gameJs.includes('fitTowerBoard();'), 'fitTowerBoard 未接入');
+  assert.ok(gameJs.includes("window.addEventListener('resize'"), '缺少横屏棋盘 resize 监听');
   assert.ok(gameHtml().includes('viewport-fit=cover'));
 });
 
@@ -96,7 +109,7 @@ test('G-3 横版页含七枚触控键、固定覆盖样式与触控提示切换'
   }
   const css = fs.readFileSync(path.join(SRC, 'css', 'action.css'), 'utf8');
   assert.match(css, /\.touch-controls \{[^}]*position: fixed;/);
-  assert.match(css, /body\.touch-ui \.touch-controls \{ display: flex; \}/);
+  assert.match(css, /body\.touch-ui \.touch-controls \{ display: block; \}/);
   assert.match(css, /body\.touch-ui\.overlay-open \.touch-controls \{[^}]*display: none;/);
   assert.match(css, /\.touch-btn \{[^}]*touch-action: none;/);
 
