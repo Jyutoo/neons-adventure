@@ -67,7 +67,8 @@ test('H-4 关卡缩放、兵种池、难度标签与 Boss 位置', () => {
 
 test('H-4 levelWaveConfig 出场时间/间隔与波数一致', () => {
   const config = logic.levelWaveConfig(1);
-  assert.deepEqual([...config.starts], [12, 48, 84, 120, 156]);
+  assert.deepEqual([...config.starts], [16, 52, 88, 124, 160]);
+  assert.equal(config.intervals[0], 10, '第 1 关首波出兵间隔放宽到 10 秒');
   assert.ok(config.intervals.every(v => v >= 4));
   for (let level = 1; level <= 12; level += 1) {
     const cfg = logic.levelWaveConfig(level);

@@ -27,6 +27,13 @@
   const ROWS = BOARD.rows;
   const COLS = BOARD.cols;
 
+  // 模式A 开局经济节奏：首份掉落 2 秒、之后每 6 秒；下落 75px/s 避免还没落地就过期。
+  const PACING = Object.freeze({
+    naturalDropStart: 2,
+    naturalDropInterval: 6,
+    fallSpeed: 75
+  });
+
   function levelWaveCount(level) {
     if (level <= 3) return 5;
     if (level <= 6) return 6;
@@ -37,11 +44,13 @@
 
   function levelWaveConfig(level) {
     const count = levelWaveCount(level);
+    const firstLevel = Number(level) === 1;
     const starts = [];
     const intervals = [];
     for (let i = 0; i < count; i += 1) {
-      starts.push(12 + i * 36);
-      intervals.push(Math.max(4, 8 - i * 0.4));
+      starts.push((firstLevel ? 16 : 12) + i * 36);
+      // 第 1 关首波多留 2 秒且首波出兵间隔放宽到 10 秒，让新号先种下奶蛋。
+      intervals.push(firstLevel && i === 0 ? 10 : Math.max(4, 8 - i * 0.4));
     }
     return { starts, intervals };
   }
@@ -163,6 +172,7 @@
     MAX_LEVEL,
     BOARD,
     BOARD_W, BOARD_H, GRID_LEFT, COL_W, ROW_H, ROWS, COLS,
+    PACING,
     levelWaveCount,
     levelWaveConfig,
     seededRandom,

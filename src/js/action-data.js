@@ -12,8 +12,18 @@
       rightMargin: 80,
       batchDelay: 1.2,
       spawnInterval: 0.6,
-      // Combat screens for level 1. levelConfig() grows them and appends the
-      // boss screen, so each of the twelve levels fights differently.
+      // 第 1 关专用轻量模板：2 屏 15 只杂兵、1 只精英，牛来只在最后一屏出现 1 只；
+      // 第 2 关起使用下面的完整三屏模板。
+      firstScreens: [
+        { batches: [['basic', 'basic', 'basic'], ['basic', 'cone', 'cone']] },
+        { batches: [['cone', 'cone', 'runner', 'runner'], ['basic', 'basic', 'elite'], ['bucket', 'cone']] }
+      ],
+      firstPacing: { batchDelay: 2, spawnInterval: 0.9 },
+      firstBossHp: 900,
+      firstBossMods: { summonThresholds: [0.5], summonAdds: ['basic', 'basic'], shootDamage: 10 },
+      clearHealRatio: 0.2,
+      // Combat screens for levels 2+. levelConfig() grows them and appends the
+      // boss screen, so each level fights differently.
       screens: [
         { batches: [['basic', 'basic', 'basic'], ['basic', 'cone', 'cone']] },
         { batches: [['cone', 'cone', 'runner', 'runner'], ['basic', 'bucket'], ['elite', 'basic', 'basic']] },
@@ -30,7 +40,7 @@
       }
     },
     player: {
-      maxHp: 100,
+      maxHp: 120,
       speed: 300,
       jumpVelocity: -780,
       gravity: 2200,
@@ -51,7 +61,7 @@
       dive: { damage: 30, range: 90, knockback: 80 },
       fire: { damage: 45, range: 240, halfAngleDeg: 22, resonanceDps: 3, resonanceSeconds: 4, cooldown: 6, windup: 0.2 },
       baseStats: {
-        maxHp: 100,
+        maxHp: 120,
         speed: 300,
         attackDamageMul: 1,
         heavyDamageMul: 1,

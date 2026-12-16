@@ -759,8 +759,10 @@
 
   function chooseBossAction(boss) {
     const hpRatio = boss.hp / boss.maxHp;
-    if (boss.summonIndex < DATA.boss.summon.thresholds.length &&
-        hpRatio <= DATA.boss.summon.thresholds[boss.summonIndex]) {
+    const mods = state.levelFlow && state.levelFlow.bossMods;
+    const thresholds = (mods && mods.summonThresholds) || DATA.boss.summon.thresholds;
+    if (boss.summonIndex < thresholds.length &&
+        hpRatio <= thresholds[boss.summonIndex]) {
       boss.summonIndex += 1;
       boss.lastAction = 'summon';
       boss.repeatCount = 1;
@@ -832,7 +834,9 @@
       }
       if (!boss.actionResolved) {
         boss.actionResolved = true;
-        spawnEnemyShot(boss, 'boss-shot', enemyDamage(boss, DATA.boss.shoot.damage), DATA.boss.shoot.speed);
+        const mods = state.levelFlow && state.levelFlow.bossMods;
+        const shootDamage = mods && mods.shootDamage != null ? mods.shootDamage : DATA.boss.shoot.damage;
+        spawnEnemyShot(boss, 'boss-shot', enemyDamage(boss, shootDamage), DATA.boss.shoot.speed);
         boss.shotsFired = (boss.shotsFired || 0) + 1;
       }
       boss.state = 'shoot';
@@ -886,7 +890,9 @@
       if (!boss.actionResolved && boss.actionTimer >= boss.windup) {
         boss.actionResolved = true;
         const dir = state.player.x < boss.x ? -1 : 1;
-        DATA.boss.summon.adds.forEach((type, index) => {
+        const mods = state.levelFlow && state.levelFlow.bossMods;
+        const adds = (mods && mods.summonAdds) || DATA.boss.summon.adds;
+        adds.forEach((type, index) => {
           spawnEnemy(type, boss.x + dir * (90 + index * 60));
         });
       }
@@ -947,7 +953,11 @@
           const amount = Math.min(ally.maxHp - ally.hp, heal.amount);
           ally.hp += amount;
           ally.healedUntil = state.time + 0.6;
-          spawnEffect(`+${amount}`, ally.x, ally.y - 150, 'combat-text heal');
+          // 多只奶豆的治疗数值照常叠加，但同一目标每秒只弹一条 +N 飘字降噪。
+          if (state.time >= (ally.healFloatUntil || 0)) {
+            ally.healFloatUntil = state.time + 1;
+            spawnEffect(`+${amount}`, ally.x, ally.y - 150, 'combat-text heal');
+          }
         });
       }
     }
@@ -1363,10 +1373,12 @@
     state.spawnQueue = [];
     const screen = state.levelFlow.screens[index];
     const boundary = (index + 1) * DATA.level.screenWidth;
+    // 关卡配置可指定更慢的出兵节奏（第 1 关 2.0s / 0.9s），未指定沿用全局配置。
+    const pacing = state.levelFlow.pacing || DATA.level;
     if (screen.boss) {
       state.levelPhase = 'boss';
       stageLabel.textContent = '奶康';
-      state.spawnQueue = [{ boss: true, at: state.time + DATA.level.batchDelay }];
+      state.spawnQueue = [{ boss: true, at: state.time + pacing.batchDelay }];
       return;
     }
     let offset = 0;
@@ -1375,10 +1387,10 @@
         state.spawnQueue.push({
           type,
           x: boundary + DATA.level.spawnOffset + i * DATA.level.spawnSpacing,
-          at: state.time + DATA.level.spawnInterval + offset + i * DATA.level.spawnInterval
+          at: state.time + pacing.spawnInterval + offset + i * pacing.spawnInterval
         });
       });
-      offset += DATA.level.batchDelay;
+      offset += pacing.batchDelay;
     });
     state.spawnQueue.sort((a, b) => a.at - b.at);
     stageLabel.textContent = `第 ${index + 1} / ${state.levelFlow.screens.length - 1} 段`;
@@ -1477,6 +1489,9 @@
     if (!state.spawnQueue.length && !state.enemies.some(enemy => enemy.hp > 0)) {
       state.screenCleared = true;
       state.levelPhase = 'advance';
+      // 清完一段战斗屏回复 20% 最大生命，只在离开 combat 进入 advance 时结算一次。
+      const clearHeal = DATA.level.clearHealRatio;
+      if (clearHeal > 0) healPlayer(state.stats.maxHp * clearHeal);
       if (state.screenIndex === screens.length - 2) {
         stageLabel.textContent = '前往奶康';
         announceWave('前方就是奶康');

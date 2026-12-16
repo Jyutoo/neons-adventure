@@ -12,7 +12,7 @@ function bootLevels(progress = {}) {
   });
 }
 
-for (const [level, segments] of [[1, 3], [5, 4], [9, 5], [12, 5]]) {
+for (const [level, segments] of [[1, 2], [5, 4], [9, 5], [12, 5]]) {
   test(`level ${level} preview reports ${segments} combat segments and the boss`, () => {
     const page = bootLevels({ endlessBest: { wave: 36 } });
     page.global.selectLevel(level);

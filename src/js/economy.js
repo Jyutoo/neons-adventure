@@ -17,7 +17,8 @@
   const REPEAT_RATIO = 0.3;
   const REPEAT_MIN = 10;
 
-  const UPGRADE_COSTS = [100, 200, 400, 800, 1600, 3200, 6400];
+  // 首次强化 50 奶币：首关首通奖励也是 50，新玩家通关第一关即可立刻买到成长。
+  const UPGRADE_COSTS = [50, 200, 400, 800, 1600, 3200, 6400];
 
   function clampLevel(level) {
     const num = Math.floor(Number(level));

@@ -71,11 +71,12 @@ test('levelWaveConfig: starts 与 intervals 的长度等于波次数', () => {
   }
 });
 
-test('levelWaveConfig: 首波 12 秒出场，之后每 36 秒一波', () => {
+test('levelWaveConfig: 第 1 关首波 16 秒出场，之后每 36 秒一波', () => {
   const { api } = tower();
   // 展开一次：VM 里创建的数组与测试脚本不同 realm，严格深比较会因原型不同而失败。
   const config = api.levelWaveConfig(1);
-  assert.deepEqual([...config.starts], [12, 48, 84, 120, 156]);
+  assert.deepEqual([...config.starts], [16, 52, 88, 124, 160]);
+  assert.equal(config.intervals[0], 10);
 });
 
 test('levelWaveConfig: 波间隔递减但下限 4 秒', () => {

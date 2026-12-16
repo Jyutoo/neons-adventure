@@ -445,8 +445,8 @@ test('Integration: the seven-level ladder charges every rendered price and then 
     assert.equal(stored(save).upgrades.egg, i + 1);
   }
 
-  assert.deepEqual(prices, [100, 200, 400, 800, 1600, 3200, 6400], 'costs escalate per level, never flat');
-  assert.equal(100000 - stored(save).milkCoin, 12700, 'one character to max costs 12,700');
+  assert.deepEqual(prices, [50, 200, 400, 800, 1600, 3200, 6400], 'costs escalate per level, never flat');
+  assert.equal(100000 - stored(save).milkCoin, 12650, 'one character to max costs 12,650');
   assert.equal(stored(save).upgrades.egg, ProgressStore.MAX_UPGRADE_LEVEL);
 
   const maxed = upgradeCard(env, 'egg');
@@ -454,10 +454,10 @@ test('Integration: the seven-level ladder charges every rendered price and then 
   assert.doesNotMatch(maxed.innerHTML, /data-upgrade="egg"/, 'a maxed card offers no button');
   env.global.upgradeCharacter('egg');
   assert.equal(stored(save).upgrades.egg, ProgressStore.MAX_UPGRADE_LEVEL, 'max stays max');
-  assert.equal(stored(save).milkCoin, 100000 - 12700, 'the refused purchase is free');
+  assert.equal(stored(save).milkCoin, 100000 - 12650, 'the refused purchase is free');
 });
 
-test('Integration: maxing the whole roster costs 13 x 12,700 through the shop', () => {
+test('Integration: maxing the whole roster costs 13 x 12,650 through the shop', () => {
   const save = seedV3({ milkCoin: 200000, highestCleared: ProgressStore.MAX_LEVEL, selectedLevel: ProgressStore.MAX_LEVEL });
   const env = bootShop(save);
   const wallet = () => stored(save).milkCoin;
@@ -476,21 +476,21 @@ test('Integration: maxing the whole roster costs 13 x 12,700 through the shop', 
     assert.equal(ProgressStore.upgradeLevel(stored(save), key), ProgressStore.MAX_UPGRADE_LEVEL);
   }
 
-  assert.equal(spent, 165100, 'thirteen characters to max cost 13 × 12,700');
+  assert.equal(spent, 164450, 'thirteen characters to max cost 13 × 12,650');
   assert.equal(wallet(), 200000 - spent);
 });
 
 test('Integration: an unaffordable upgrade is refused without touching the save', () => {
-  const save = seedV3({ milkCoin: 50 });
+  const save = seedV3({ milkCoin: 30 });
   const env = bootShop(save);
   const card = upgradeCard(env, 'egg');
   assert.match(card.innerHTML, /disabled/);
   assert.match(card.innerHTML, /奶币不足/);
-  assert.equal(renderedPrice(card), 100, 'the shop still shows the real price');
+  assert.equal(renderedPrice(card), 50, 'the shop still shows the real price');
 
   env.global.upgradeCharacter('egg');
 
-  assert.equal(stored(save).milkCoin, 50);
+  assert.equal(stored(save).milkCoin, 30);
   assert.equal(ProgressStore.upgradeLevel(stored(save), 'egg'), 0);
 });
 

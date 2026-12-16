@@ -39,7 +39,9 @@
       const step = index - 1;
       const extraScreens = Math.floor(step / P.extraScreenEvery);
       const extraEnemies = Math.floor(step / P.extraEnemyEvery);
-      const combat = L.screens.map(screen => ({
+      const isFirst = index === 1;
+      const baseScreens = isFirst && Array.isArray(L.firstScreens) ? L.firstScreens : L.screens;
+      const combat = baseScreens.map(screen => ({
         batches: screen.batches.map(batch => growBatch(batch, extraEnemies))
       }));
       for (let i = 0; i < extraScreens; i++) {
@@ -49,16 +51,35 @@
       if (index >= 3) combat[combat.length - 1].batches.push(['spitter', 'basic']);
       if (index >= 6) combat[combat.length - 1].batches.push(['brute', 'cone']);
       const screens = combat.concat([{ boss: true }]);
+      const pacing = isFirst && L.firstPacing
+        ? { batchDelay: L.firstPacing.batchDelay, spawnInterval: L.firstPacing.spawnInterval }
+        : { batchDelay: L.batchDelay, spawnInterval: L.spawnInterval };
+      const firstMods = L.firstBossMods;
+      const bossMods = isFirst && firstMods
+        ? {
+            summonThresholds: [...firstMods.summonThresholds],
+            summonAdds: [...firstMods.summonAdds],
+            shootDamage: firstMods.shootDamage
+          }
+        : {
+            summonThresholds: [...DATA.boss.summon.thresholds],
+            summonAdds: [...DATA.boss.summon.adds],
+            shootDamage: DATA.boss.shoot.damage
+          };
       return {
         index,
         screens,
+        pacing,
+        bossMods,
         worldWidth: screens.length * L.screenWidth,
         scaling: {
           hpMul: 1 + P.hpPerLevel * step,
           dmgMul: 1 + P.dmgPerLevel * step,
           speedMul: Math.min(P.maxSpeedMul, 1 + P.speedPerLevel * step)
         },
-        bossHp: Math.round(DATA.boss.hp * (1 + P.bossHpPerLevel * step))
+        bossHp: isFirst && L.firstBossHp != null
+          ? L.firstBossHp
+          : Math.round(DATA.boss.hp * (1 + P.bossHpPerLevel * step))
       };
     }
 

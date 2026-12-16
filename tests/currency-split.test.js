@@ -248,17 +248,17 @@ test('强化页读取并只扣奶币，余额不足时拒绝且不产生负余�
   const save = seedV3({ milkCoin: 150 });
   const env = bootShop(save);
   const card = shopCard(env, 'egg');
-  assert.match(card.innerHTML, /强化：100 奶币/);
+  assert.match(card.innerHTML, /强化：50 奶币/);
   assert.equal(env.nodes.get('milkCoinBalance').textContent, 150);
 
   env.global.upgradeCharacter('egg');
-  assert.equal(stored(save).milkCoin, 50);
+  assert.equal(stored(save).milkCoin, 100);
   assert.equal(stored(save).upgrades.egg, 1);
-  assert.equal(env.nodes.get('milkCoinBalance').textContent, 50);
+  assert.equal(env.nodes.get('milkCoinBalance').textContent, 100);
   assert.match(shopCard(env, 'egg').innerHTML, /强化：200 奶币/);
 
   env.global.upgradeCharacter('egg');
-  assert.equal(stored(save).milkCoin, 50, '余额不足时不扣款');
+  assert.equal(stored(save).milkCoin, 100, '余额不足时不扣款');
   assert.equal(stored(save).upgrades.egg, 1, '余额不足时不升级');
   assert.match(shopCard(env, 'egg').innerHTML, /奶币不足/);
 });

@@ -33,7 +33,7 @@ test('applyUpgrade stacks and keeps input immutable', () => {
   assert.equal(base.attackDamageMul, 1);
   assert.ok(Math.abs(twice.attackDamageMul - 1.44) < 1e-9);
   const milk = L.applyUpgrade(base, DATA.upgrades.find(u => u.id === 'milk'));
-  assert.equal(milk.maxHp, 120);
+  assert.equal(milk.maxHp, 140);
   const doubleJump = L.applyUpgrade(base, DATA.upgrades.find(u => u.id === 'doublejump'));
   assert.equal(doubleJump.doubleJump, true);
 });

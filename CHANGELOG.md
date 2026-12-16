@@ -1,5 +1,23 @@
 # 优化记录
 
+## 2026-12-16 新手开局节奏、第一关减负与横版飘字修复
+
+**更新类型：** 平衡调整 / 缺陷修复（两模式）
+
+**改动内容：**
+- **模式A 开局节奏**：`tower-logic.js` 新增 `PACING`（首份自然掉落 2 秒、之后每 6 秒、下落 75px/s），`game.js` 的自然掉落计时/下落与 `resetGame()` 改为读取该常量；`levelWaveConfig(1)` 首波 16 秒开始、首波出兵间隔放宽到 10 秒，第 2 关起保持原节奏；奶蛋 `rate` 12→10 秒（仍产 20），说明文案同步。14 秒可凑够 60 奶黄种下奶蛋，早于 16 秒第一只敌人。
+- **模式B 第一关轻量模板**：`action-data.js` 新增 `firstScreens`（2 段战斗共 15 只杂兵、1 只咕咕嘎嘎精英、牛来只在末段出现 1 只）、`firstPacing`（批次延迟 2.0 秒、出兵间隔 0.9 秒）、`firstBossHp`（900）、`firstBossMods`（半血一次召唤 2 只奶豆援军、降维子弹 10 伤害）与 `clearHealRatio`（0.2）。`action-logic.js` 的 `levelConfig(1)` 选用轻量模板并输出 `pacing` / `bossMods`，第 2 关起仍用 `DATA.level.screens` 三屏模板与常规 Boss；`action.js` 的 `startScreen` 按关卡节奏排队，Boss 召唤阈值/援军数量/子弹伤害读取 `bossMods`（无尽与第 2 关起保持原值）。
+- **模式B 容错与经济**：`DATA.player.maxHp` / `baseStats.maxHp` 100→120；`updateLevelFlow()` 从 `combat` 清场进入 `advance` 时按 20% 最大生命回血一次且重复调用不叠加；`economy.js` 首次强化价格 100→50 奶币，与首关首通 50 奶币衔接，其后 200–6400 阶梯不变。
+- **横版飘字缺陷修复**：`action.css` 补齐 `.combat-text` 基础绝对定位、居中、字号、描边、`floatText` 动画、`pointer-events:none` 与 `z-index:5`（低于 HUD 10），新增 `.combat-text.damage` 与 `.combat-text.heal`；`action.js` / `game.js` 的奶豆治疗数值与叠加不变，但同一目标每秒最多弹出一条 `+N` 治疗飘字，避免扎堆时刷屏。
+- **测试与文档**：新增 `tests/balance-tuning.test.js`（12 项：模式A 掉落/首波/奶蛋、模式B 模板/节奏/Boss/回血/生命、首次强化价格、飘字样式与降噪），更新受预期变更影响的旧断言（波次时间、第一关段数预览、强化价格阶梯与并发存档、基础生命与升级生命、横版关卡流）；README、AGENTS 同步。
+
+**影响范围：** `src/js/tower-logic.js`、`src/js/game.js`、`src/js/action-data.js`、`src/js/action-logic.js`、`src/js/action.js`、`src/js/economy.js`、`src/css/action.css`、`tests/balance-tuning.test.js`（新增）、`tests/tower-logic.test.js`、`tests/level-config.test.js`、`tests/action-levels-ui.test.js`、`tests/currency-split.test.js`、`tests/integration.test.js`、`tests/combat-upgrade.test.js`、`tests/action-logic.test.js`、`tests/tower-save-concurrency.test.js`、`README.md`、`AGENTS.md`。
+
+**验证：** 先写 12 项失败测试再逐项实现；`node --test tests/balance-tuning.test.js` 12 项通过，全量 `node --test tests/*.test.js` 通过，全部 `src/js/*.js` 的 `node --check` 通过。无头 Chrome（1280×900）实测：强化页首级显示「强化：50 奶币」；塔防第 1 关卡片详情显示「每隔 10 秒生成 20 奶黄」，开局 `naturalTimer=2`、`waves[0]` 为 16 秒/10 秒间隔，约 2.7 秒时可见一份从上方下落的 25 奶黄且尚无敌人；横版第 1 关 `screens=3`（2 段战斗+Boss）、`maxHp=120`、HUD「120 / 120」、段标「第 1 / 2 段」、`pacing={2,0.9}`、`bossHp=900`；两只奶豆治疗同一目标时只出现 1 条 `+10` 治疗飘字，计算样式为 `position:absolute`、`animation floatText`、`pointer-events:none`、`z-index:5`，位置在受疗目标头顶（x≈859 对应目标 x≈871）而非画面左侧；截图目视确认三处显示正常；全程无控制台错误、无失败请求与页面异常。`node tools/browser-smoke.js` 7/7 项通过。真机未验收。
+
+---
+
+
 ## 2026-12-16 零依赖浏览器冒烟脚本（H-6）
 
 **更新类型：** 工程 / 验证工具

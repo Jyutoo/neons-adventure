@@ -15,6 +15,7 @@ const GameEconomy = require('../src/js/economy');
 const TOWER_FILES = ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'game.js'];
 const SHOP_FILES = ['progress.js', 'economy.js', 'upgrade.js'];
 const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'];
+const FIRST_COST = GameEconomy.upgradeCost(0);
 
 function tower(save = createStorage()) {
   const page = boot({ files: TOWER_FILES, save });
@@ -60,7 +61,7 @@ test('a stale selection page starts with 0 custard and the latest upgrades', () 
   shop(save).global.upgradeCharacter('egg');
   api.startLevel(1);
   const current = ProgressStore.load(save);
-  assert.equal(current.milkCoin, 400);
+  assert.equal(current.milkCoin, 500 - FIRST_COST);
   assert.equal(current.upgrades.egg, 1);
   assert.equal(api.game.custard, 0, '局内奶黄永远是 0 起步，不读奶币');
   assert.equal(api.game.babies[0].usesLeft, 2);
@@ -86,16 +87,16 @@ for (const result of ['exit', 'win', 'lose']) {
     api.startLevel(1);
     collect(api, 300);
     shop(save).global.upgradeCharacter('egg');
-    assert.equal(ProgressStore.load(save).milkCoin, 400);
+    assert.equal(ProgressStore.load(save).milkCoin, 500 - FIRST_COST);
     if (result === 'exit') {
       page.nodes.get('pauseButton').click();
       page.nodes.get('pauseHome').click();
-      assert.equal(ProgressStore.load(save).milkCoin, 400);
+      assert.equal(ProgressStore.load(save).milkCoin, 500 - FIRST_COST);
     } else {
       api.finishGame(result === 'win');
       const expected = result === 'win'
-        ? 400 + GameEconomy.firstClearReward(1)
-        : 400;
+        ? 500 - FIRST_COST + GameEconomy.firstClearReward(1)
+        : 500 - FIRST_COST;
       assert.equal(ProgressStore.load(save).milkCoin, expected);
     }
     assert.equal(ProgressStore.load(save).upgrades.egg, 1);
@@ -109,7 +110,7 @@ for (const won of [true, false]) {
     api.finishGame(won);
     shop(save).global.upgradeCharacter('egg');
     const expected = ProgressStore.load(save).milkCoin;
-    assert.equal(expected, won ? 500 + GameEconomy.firstClearReward(1) - 100 : 500 - 100);
+    assert.equal(expected, won ? 500 + GameEconomy.firstClearReward(1) - FIRST_COST : 500 - FIRST_COST);
     page.nodes.get('resultHome').click();
     api.finishGame(won);
     assert.equal(ProgressStore.load(save).milkCoin, expected);
@@ -155,7 +156,7 @@ test('a later shop purchase during a run is kept on exit', () => {
   shop(save).global.upgradeCharacter('egg');
   page.nodes.get('pauseButton').click();
   page.nodes.get('pauseHome').click();
-  assert.equal(ProgressStore.load(save).milkCoin, 400);
+  assert.equal(ProgressStore.load(save).milkCoin, 500 - FIRST_COST);
   assert.equal(ProgressStore.load(save).upgrades.egg, 1);
 });
 
@@ -169,7 +170,7 @@ test('selecting a newly available tower level keeps other tabs records', () => {
   page.global.selectLevel(2);
   const current = ProgressStore.load(save);
   assert.equal(current.selectedLevel, 2);
-  assert.equal(current.milkCoin, 400);
+  assert.equal(current.milkCoin, 500 - FIRST_COST);
   assert.equal(current.upgrades.egg, 1);
   assert.equal(current.actionHighestCleared, 1);
 });

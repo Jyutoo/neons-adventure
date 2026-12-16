@@ -3,11 +3,11 @@ const {
   BOARD_W, BOARD_H, GRID_LEFT, COL_W, ROW_H, ROWS, COLS,
   levelWaveCount, levelWaveConfig, levelWaves, levelScaling, enemyTypesForLevel,
   difficultyLabel, getUpgradeMultiplier, buildQueue, xForCol, yForRow, pctX, pctY,
-  zombieOccupiesRow, zombieLaneRows
+  zombieOccupiesRow, zombieLaneRows, PACING
 } = TowerLogic;
 
 const TYPES = {
-  egg: { name: '奶蛋', role: '奶黄生产', cost: 60, hp: 160, cooldown: 5, rate: 12, produce: 20, description: '每隔 12 秒生成 20 奶黄，需要更谨慎地规划阵容。' },
+  egg: { name: '奶蛋', role: '奶黄生产', cost: 60, hp: 160, cooldown: 5, rate: 10, produce: 20, description: '每隔 10 秒生成 20 奶黄，需要更谨慎地规划阵容。' },
   rat: { name: '奶鼠', role: '远程投石', cost: 120, hp: 190, cooldown: 5, rate: 1.15, damage: 30, range: Infinity, projectile: 'rock', description: '向本行最近的敌人丢石头，稳定单体输出。' },
   snake: { name: '奶蛇', role: '毒液持续伤害', cardRole: '持续毒伤', cost: 90, hp: 160, cooldown: 7, rate: 1.7, damage: 16, range: Infinity, projectile: 'glob', description: '喷出毒液，命中后造成 4 秒持续毒伤。' },
   dragon: { name: '奶龙', role: '范围火焰', cost: 210, hp: 280, cooldown: 11, rate: 1.9, damage: 48, range: 330, projectile: 'fire', description: '喷出奶香火焰，对目标及附近敌人造成范围伤害，并让目标持续灼烧。' },
@@ -128,7 +128,7 @@ const game = {
   collected: 0,
   placed: 0,
   wave: -1,
-  naturalTimer: 5,
+  naturalTimer: PACING.naturalDropStart,
   healTimer: HEAL_PULSE_INTERVAL
 };
 
@@ -464,7 +464,7 @@ function resetGame(autostart = false, level = progress.selectedLevel) {
     time: 0, custard: GameEconomy.START_CUSTARD, speed: 1,
     plants: [], zombies: [], projectiles: [], enemyProjectiles: [], custards: [], babies: [],
     selected: null, queue, spawned: 0, kills: 0,
-    collected: 0, placed: 0, wave: -1, naturalTimer: 5, healTimer: HEAL_PULSE_INTERVAL,
+    collected: 0, placed: 0, wave: -1, naturalTimer: PACING.naturalDropStart, healTimer: HEAL_PULSE_INTERVAL,
     total: queue.length
   });
   Object.keys(game.cooldowns).forEach(key => game.cooldowns[key] = 0);
@@ -766,7 +766,7 @@ function update(dt) {
   game.naturalTimer -= dt;
   if (game.naturalTimer <= 0) {
     spawnCustard(randomBetween(180, 970), randomBetween(70, 500), true);
-    game.naturalTimer = 8.5;
+    game.naturalTimer = PACING.naturalDropInterval;
   }
   Object.keys(game.cooldowns).forEach(key => {
     game.cooldowns[key] = Math.max(0, game.cooldowns[key] - dt);
@@ -796,7 +796,7 @@ function updateWaves() {
 function updateCustards(dt) {
   for (const drop of game.custards) {
     drop.life -= dt;
-    if (drop.falling && drop.y < drop.targetY) drop.y = Math.min(drop.targetY, drop.y + 42 * dt);
+    if (drop.falling && drop.y < drop.targetY) drop.y = Math.min(drop.targetY, drop.y + PACING.fallSpeed * dt);
   }
   game.custards = game.custards.filter(drop => drop.life > 0);
 }
@@ -1053,7 +1053,11 @@ function updateZombieSupport(dt) {
         const amount = Math.min(ally.maxHp - ally.hp, heal.amount);
         ally.hp += amount;
         ally.healedUntil = game.time + .5;
-        spawnEffect(`+${amount}`, ally.x, ally.y - 45, 'combat-text heal');
+        // 多只奶豆的数值照常叠加，同一目标每秒只弹一条 +N 飘字降噪。
+        if (game.time >= (ally.healFloatUntil || 0)) {
+          ally.healFloatUntil = game.time + 1;
+          spawnEffect(`+${amount}`, ally.x, ally.y - 45, 'combat-text heal');
+        }
       });
     }
   }
@@ -1962,6 +1966,7 @@ window.__nailongTower = {
   ZOMBIES,
   spawnZombie,
   render,
+  update,
   resetGame,
   startLevel,
   finishGame,
