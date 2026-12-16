@@ -464,3 +464,70 @@ test('Mode B elite fires a ranged shot in phase 1 then accelerates into melee at
   assert.match(css, /\.enemy\.elite\.phase2 img/);
   assert.match(css, /\.enemy-shot\.elite-shot/);
 });
+
+test('Mode A tangbao aura drains nearby plants and stops when tangbao falls', () => {
+  const { api, game } = bootTower();
+  assert.equal(api.placeUnit('ox', 0, 2), true);
+  const ox = game.plants.at(-1);
+  assert.equal(api.placeUnit('egg', 0, 8), true);
+  const farOx = game.plants.at(-1);
+  const brute = addZombie(api, 'brute', 0, 500);
+  brute.auraTimer = 0;
+  const hpStart = ox.hp;
+  const farStart = farOx.hp;
+
+  api.updateZombies(0.05);
+  assert.equal(hpStart - ox.hp, 5, '降智光环每跳扣 5 点');
+  assert.equal(farOx.hp, farStart, '范围外的植物不受影响');
+  api.updateZombies(0.5);
+  assert.equal(hpStart - ox.hp, 10, '持续每 0.5 秒扣血');
+
+  const hpBeforeKill = ox.hp;
+  api.damageZombie(brute, 99999);
+  api.updateZombies(2);
+  assert.equal(ox.hp, hpBeforeKill, '唐包被击倒后光环立即停止');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/styles.css'), 'utf8');
+  assert.match(css, /\.zombie\.brute::before/);
+  assert.match(css, /\.combat-text\.aura/);
+});
+
+test('Mode B tangbao aura drains the player on an interval, ignores i-frames, and stops on death', () => {
+  const DATA = require('../src/js/action-data.js');
+  const Logic = require('../src/js/action-logic.js');
+  assert.equal(DATA.enemies.brute.name, '唐包');
+  assert.equal(DATA.enemies.brute.image, 'assets/enemies/tangbao.png');
+  const level6 = Logic.levelConfig(6);
+  const types6 = level6.screens.flatMap(screen => (screen.batches || []).flat());
+  assert.ok(types6.includes('brute'), '第 6 关起应编入唐包');
+  const level5 = Logic.levelConfig(5);
+  const types5 = level5.screens.flatMap(screen => (screen.batches || []).flat());
+  assert.equal(types5.includes('brute'), false, '第 1–5 关不应提前出现唐包');
+
+  const { api, state } = bootAction();
+  state.player.x = 400;
+  state.player.hp = 100;
+  state.player.invulnUntil = state.time + 100;
+  const brute = api.spawnEnemy('brute', 500);
+  brute.auraTimer = 0;
+  api.update(0.05);
+  assert.equal(state.player.hp, 96, '光环每跳扣 4 点且无视受击无敌帧');
+  api.update(0.5);
+  assert.equal(state.player.hp, 92, '每 0.5 秒持续扣血');
+
+  state.player.shield = 10;
+  state.player.maxShield = 10;
+  brute.auraTimer = 0;
+  api.update(0.05);
+  assert.equal(state.player.shield, 6, '光环伤害先扣护盾');
+  assert.equal(state.player.hp, 92);
+
+  brute.hp = 0;
+  brute.dying = 0.4;
+  api.update(1);
+  assert.equal(state.player.hp, 92, '唐包被击倒后光环立即停止');
+
+  const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/action.css'), 'utf8');
+  assert.match(css, /\.enemy\.brute::before/);
+  assert.match(css, /\.combat-text\.aura/);
+});

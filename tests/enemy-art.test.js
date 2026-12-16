@@ -86,7 +86,7 @@ test('模式A 渲染不再产出假护甲节点', () => {
 });
 
 test('模式B enemies 与 boss 都有 image、文件在磁盘上、名字不含"僵尸"', () => {
-  assert.deepEqual(Object.keys(DATA.enemies), ['basic', 'cone', 'bucket', 'runner', 'spitter', 'elite']);
+  assert.deepEqual(Object.keys(DATA.enemies), ['basic', 'cone', 'bucket', 'runner', 'brute', 'spitter', 'elite']);
   const table = { ...DATA.enemies, boss: DATA.boss };
   for (const [type, cfg] of Object.entries(table)) {
     assert.ok(cfg.image, `${type} 缺 image 字段`);

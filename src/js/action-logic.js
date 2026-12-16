@@ -47,6 +47,7 @@
         combat.push({ batches: source.batches.map(batch => growBatch(batch, extraEnemies)) });
       }
       if (index >= 3) combat[combat.length - 1].batches.push(['spitter', 'basic']);
+      if (index >= 6) combat[combat.length - 1].batches.push(['brute', 'cone']);
       const screens = combat.concat([{ boss: true }]);
       return {
         index,

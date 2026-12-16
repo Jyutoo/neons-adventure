@@ -168,6 +168,9 @@ body.is-card-dragging .cell.drop-invalid { cursor: not-allowed; }
 .zombie .health-fill { background: linear-gradient(90deg, #d86c4f, #f0bd56); }
 .zombie.runner > img { animation-duration: .34s; }
 .zombie.brute { width: 14%; height: 30%; }
+.zombie.brute::before { content: ""; position: absolute; left: 50%; top: 52%; width: 290%; height: 160%; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed rgba(214, 92, 214, .55); background: radial-gradient(ellipse, rgba(186, 86, 214, .16), transparent 70%); animation: auraPulse 1.4s ease-in-out infinite alternate; pointer-events: none; }
+.combat-text.aura { color: #f0c2ff; font-size: 14px; text-shadow: 0 2px 3px #4c1b63; }
+@keyframes auraPulse { from { opacity: .6; } to { opacity: 1; } }
 .zombie.jumper > img { animation-duration: .28s; }
 .zombie.jumper.phase2 > img { animation-duration: .16s; filter: drop-shadow(0 0 9px rgba(255, 92, 70, .95)) saturate(1.25) brightness(1.05); }
 .zombie.boss { width: 18%; height: 38%; }

@@ -603,6 +603,7 @@
       healedUntil: 0,
       throwUntil: 0,
       phase2: false,
+      auraTimer: 0.5,
       shield: 0,
       maxShield: 0,
       shieldTimer: 1.5,
@@ -877,6 +878,34 @@
         });
       }
     }
+    for (const enemy of living) {
+      if (enemy.type !== 'brute') continue;
+      enemy.auraTimer -= dt;
+      if (enemy.auraTimer > 0) continue;
+      const aura = DATA.enemies.brute.aura;
+      while (enemy.auraTimer <= 0) {
+        enemy.auraTimer += aura.interval;
+        if (state.status !== 'playing') break;
+        if (Math.hypot(state.player.x - enemy.x, state.player.y - enemy.y) <= aura.radius) {
+          drainPlayer(enemyDamage(enemy, aura.damage));
+        }
+      }
+    }
+  }
+
+  function drainPlayer(amount) {
+    if (state.status !== 'playing' || amount <= 0) return;
+    const p = state.player;
+    let remaining = amount;
+    if (p.shield > 0) {
+      const absorbed = Math.min(p.shield, remaining);
+      p.shield -= absorbed;
+      remaining -= absorbed;
+      if (absorbed > 0) spawnEffect(`-${Math.ceil(absorbed)}盾`, p.x, p.y - 150, 'combat-text shield');
+    }
+    if (remaining > 0) p.hp -= remaining;
+    spawnEffect(`降智 -${Math.round(amount)}`, p.x, p.y - 172, 'combat-text aura');
+    if (p.hp <= 0) loseGame();
   }
 
   function spawnEnemyShot(enemy, kind, damage, speed) {
@@ -1266,6 +1295,7 @@
     const cfg = Logic.waveConfig(wave, state.bossCount);
     const types = ['basic', 'cone', 'bucket', 'runner'];
     if (wave >= 2) types.push('spitter');
+    if (wave >= 3) types.push('brute');
     for (let i = 0; i < cfg.count; i++) {
       const type = types[Math.floor(Math.random() * types.length)];
       spawnEnemy(type, DATA.arena.width + 80 + i * 70, Logic.scaleEnemy(DATA.enemies[type], cfg));

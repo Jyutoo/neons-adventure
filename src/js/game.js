@@ -27,7 +27,7 @@ const ZOMBIES = {
   cone: { name: '肥嘟嘟', image: 'assets/enemies/feidudu.png', hp: 325, speed: 11, bite: 27, aura: { radius: 220, attackMul: 1.25 } },
   bucket: { name: '牛来', image: 'assets/enemies/niulai.png', hp: 525, speed: 9, bite: 31, shieldAura: { radius: 220, amount: 60, interval: 4 } },
   runner: { name: '豆脚', image: 'assets/enemies/doujiao.png', hp: 155, speed: 16, bite: 22, deathHaste: { mul: 1.6, seconds: 4 } },
-  brute: { name: '唐包', image: 'assets/enemies/tangbao.png', hp: 1100, speed: 5.5, bite: 60 },
+  brute: { name: '唐包', image: 'assets/enemies/tangbao.png', hp: 1100, speed: 5.5, bite: 60, aura: { radius: 190, damage: 5, interval: .5 } },
   spitter: { name: '噜噜', image: 'assets/enemies/lulu.png', hp: 260, speed: 8, bite: 24, range: 340, rate: 2.8, damage: 35 },
   jumper: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 190, speed: 20, bite: 26, range: 300, rate: 2.2, damage: 22, phase2At: .5, phase2SpeedMul: 1.55 },
   boss: { name: '奶康', image: 'assets/enemies/naikang.png', hp: 4200, speed: 3.8, bite: 70 }
@@ -843,7 +843,7 @@ function spawnZombie(type, row = Math.floor(Math.random() * ROWS), summoned = fa
     poisonUntil: 0, poisonTick: 0, burnUntil: 0, burnTick: 0, slowUntil: 0,
     jumped: false, skillCount: 0, nextSkill: game.time + 5, enraged: false,
     healTimer: 0.5, healedUntil: 0,
-    shield: 0, maxShield: 0, shieldTimer: 1.5, shieldFlashUntil: 0, throwingUntil: 0,
+    shield: 0, maxShield: 0, shieldTimer: 1.5, shieldFlashUntil: 0, throwingUntil: 0, auraTimer: .5,
     phase2: false,
     hasteUntil: 0, hasteMul: 1,
     knockbackGraceUntil: 0,
@@ -1190,6 +1190,21 @@ function updateZombieSupport(dt) {
         ally.shield = aura.amount;
         ally.shieldFlashUntil = game.time + .6;
         spawnEffect(`+${gained}盾`, ally.x, ally.y - 45, 'combat-text shield');
+      });
+    }
+  }
+  for (const zombie of living) {
+    if (zombie.type !== 'brute') continue;
+    zombie.auraTimer -= dt;
+    if (zombie.auraTimer > 0) continue;
+    const aura = ZOMBIES.brute.aura;
+    while (zombie.auraTimer <= 0) {
+      zombie.auraTimer += aura.interval;
+      const targets = game.plants.filter(plant => Math.hypot(plant.x - zombie.x, plant.y - zombie.y) <= aura.radius);
+      if (!targets.length) continue;
+      spawnEffect('降智光环！', zombie.x, zombie.y - 60, 'combat-text aura');
+      targets.forEach(plant => {
+        if (game.plants.includes(plant)) damagePlant(plant, zombieDamage(zombie, aura.damage));
       });
     }
   }
