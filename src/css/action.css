@@ -77,9 +77,14 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 .world { position: absolute; inset: 0; width: 5120px; will-change: transform; }
 .layer { position: absolute; inset: 0; }
 
-.player { position: absolute; width: 104px; height: 132px; transform-origin: 50% 100%; z-index: 3; }
-.player img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 8px rgba(45, 70, 40, .25)); }
-.player.flip img { transform: scaleX(-1); }
+.player { position: absolute; width: 104px; height: 132px; transform-origin: 50% 100%; z-index: 3; pointer-events: none; }
+/* 分件骨架：外层负责翻转与整体前冲/升降，body-wrap 负责前倾/挤压，arm 绕肩部轴心挥拳。
+   所有变量由 action-pose.js 每帧写入；只影响表现，不参与坐标与命中判定。 */
+.player-rig { position: absolute; inset: 0; transform-origin: 50% 100%; transform: translate(var(--rig-x, 0px), var(--rig-y, 0px)); }
+.player.flip .player-rig { transform: translate(var(--rig-x, 0px), var(--rig-y, 0px)) scaleX(-1); }
+.rig-body-wrap { position: absolute; inset: 0; transform-origin: 50% 100%; transform: translate(var(--body-x, 0px), var(--body-y, 0px)) rotate(var(--body-rot, 0deg)) scale(var(--body-sx, 1), var(--body-sy, 1)); filter: drop-shadow(0 10px 8px rgba(45, 70, 40, .25)); }
+.player .rig-body { position: absolute; left: 50%; bottom: 0; height: 100%; width: auto; max-width: none; transform: translateX(-50%); }
+.player .rig-arm { position: absolute; left: 74.37px; top: 33px; width: 14.3px; height: 55.37px; max-width: none; object-fit: contain; transform-origin: 2.57px 6.23px; transform: translate(var(--arm-x, 0px), var(--arm-y, 0px)) rotate(var(--arm-rot, 0deg)) scale(var(--arm-scale, 1)); filter: drop-shadow(0 2px 2px rgba(45, 70, 40, .18)); }
 .player.hurt img { animation: hurtFlash .35s linear; }
 .player.invulnerable img { opacity: .55; }
 
@@ -109,6 +114,7 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 @keyframes hurtFlash { 0%, 100% { filter: none; } 50% { filter: brightness(1.8) sepia(1) saturate(4) hue-rotate(-30deg); } }
 
 .enemy { position: absolute; transform-origin: 50% 100%; z-index: 2; }
+.enemy-figure { position: absolute; inset: 0; transform-origin: 50% 100%; transform: translateX(var(--hit-dx, 0px)) rotate(var(--hit-rot, 0deg)) scale(var(--hit-sx, 1), var(--hit-sy, 1)); }
 .enemy img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 7px rgba(120, 40, 30, .28)); }
 .enemy.windup img { animation: enemyWindup .25s linear infinite alternate; }
 .enemy.dying { pointer-events: none; }
@@ -138,7 +144,17 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 .combat-text.enemy-shot { color: #ffd79a; text-shadow: 0 2px 4px #6e3d12; }
 .combat-text.shield { color: #c8e9ff; text-shadow: 0 2px 4px #1f4a73; }
 .enemy.hurt img { filter: brightness(1.7) saturate(.6); }
+.enemy.hit-heavy img { filter: brightness(1.75) saturate(.8) drop-shadow(0 0 9px rgba(255, 225, 107, .85)); }
+.enemy.dying .enemy-figure { animation: enemyDown .4s ease-in forwards; }
+.enemy.hit .enemy-hp { box-shadow: 0 0 0 1px rgba(255, 255, 243, .6); }
+.enemy.hit-heavy .enemy-hp > div { filter: brightness(1.25); }
 .damage-number { position: absolute; font-weight: 900; font-size: 20px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.35); animation: floatUp .7s ease-out forwards; }
+.damage-number.heavy { font-size: 30px; color: #ffe16b; text-shadow: 0 2px 0 #9a5a12, 0 4px 8px rgba(0, 0, 0, .35); letter-spacing: 1px; }
+.punch-arc { position: absolute; width: 56px; height: 46px; border-radius: 50%; border: 5px solid transparent; border-left-color: rgba(255, 255, 243, .95); border-top-color: rgba(255, 225, 107, .6); transform: translate(-50%, -50%) rotate(-25deg); animation: punchArc .22s ease-out forwards; pointer-events: none; }
+.punch-arc.heavy { width: 74px; height: 60px; border-width: 7px; }
+.impact-burst { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 243, .96) 0 16%, rgba(255, 225, 107, .82) 30%, rgba(255, 225, 107, 0) 66%); border: 3px solid rgba(255, 255, 243, .8); transform: translate(-50%, -50%); animation: impactPop .28s ease-out forwards; pointer-events: none; }
+.impact-burst.heavy { width: 78px; height: 78px; border-width: 4px; }
+.dash-ghost { position: absolute; width: 80px; height: 106px; background: url(../assets/baby/body.png) center bottom / contain no-repeat; transform: translate(-50%, -100%); opacity: .32; filter: saturate(.4) brightness(1.3); animation: ghostFade .3s ease-out forwards; pointer-events: none; }
 .dirt-burst { position: absolute; width: 120px; height: 36px; border-radius: 50%; background: radial-gradient(ellipse, rgba(180,140,90,.55), transparent 70%); transform: translate(-50%, -50%); animation: dustFade .5s ease-out forwards; }
 .sound-wave { position: absolute; height: 92px; border-radius: 50%; background: radial-gradient(ellipse at left, rgba(197, 255, 238, .92), rgba(92, 198, 178, .45) 55%, transparent 78%); box-shadow: 0 0 16px rgba(110, 220, 200, .35); transform: translate(-50%, -50%); animation: soundFade .35s ease-out forwards; }
 .enemy.resonating img { filter: drop-shadow(0 0 12px rgba(96, 210, 190, .85)) brightness(1.06); }
@@ -146,7 +162,7 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 .enemy.buffed img { filter: drop-shadow(0 0 10px rgba(255, 170, 70, .95)) brightness(1.08); }
 .enemy.cone::before { content: ""; position: absolute; left: 50%; top: 52%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(255, 176, 84, .55); background: radial-gradient(ellipse, rgba(255, 168, 76, .12), transparent 68%); pointer-events: none; }
 .enemy.basic::before { content: ""; position: absolute; left: 50%; top: 52%; width: 330%; height: 190%; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed rgba(143, 225, 118, .5); background: radial-gradient(ellipse, rgba(126, 216, 106, .12), transparent 68%); pointer-events: none; }
-.player.slowed img { filter: drop-shadow(0 0 10px rgba(120, 168, 226, .9)) saturate(.7) brightness(1.04); }
+.player.slowed .rig-body-wrap { filter: drop-shadow(0 0 10px rgba(120, 168, 226, .9)) saturate(.7) brightness(1.04); }
 .combat-text.slow { color: #cfe3ff; text-shadow: 0 2px 4px #23456e; }
 .combat-text.sonic { color: #c7fff2; text-shadow: 0 2px 4px #0e5a50; }
 .result-card { width: min(520px, 82%); padding: 30px 32px; border-radius: 24px; background: var(--cream); border: 1px solid #e0e9d0; box-shadow: 0 24px 60px rgba(30,49,23,.2); text-align: center; }
@@ -161,6 +177,10 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 .primary-button.ghost { background: #f0f6e6; color: var(--ink); border: 1px solid #d5e1bf; box-shadow: none; }
 .primary-button.ghost:hover { background: #e8f1d9; }
 .eyebrow { margin: 0; font-size: 12px; letter-spacing: 3px; font-weight: 800; color: var(--muted); }
+@keyframes punchArc { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-35deg) scale(.55); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(16deg) scale(1.15); } }
+@keyframes impactPop { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.45); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.35); } }
+@keyframes ghostFade { from { opacity: .34; transform: translate(-50%, -100%) scale(1); } to { opacity: 0; transform: translate(-50%, -100%) scale(.92); } }
+@keyframes enemyDown { 0% { opacity: 1; transform: translateY(0) rotate(0deg); } 100% { opacity: .3; transform: translateY(8px) rotate(-48deg); } }
 @keyframes enemyWindup { from { transform: translateY(0); } to { transform: translateY(-4px); } }
 @keyframes floatUp { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -36px); } }
 @keyframes dustFade { from { opacity: .9; transform: translate(-50%, -50%) scale(.7); } to { opacity: 0; transform: translate(-50%, -50%) scale(1.15); } }
@@ -213,6 +233,7 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
   /* 蓄力与预警不能只靠闪烁/抖动传达，减动效下改为静态高亮 */
   .enemy.windup img { filter: drop-shadow(0 0 12px rgba(255, 160, 70, .95)) brightness(1.12); }
   .enemy.boss.windup img { filter: drop-shadow(0 0 18px rgba(255, 80, 50, .95)) brightness(1.25); }
+  .enemy.hit-heavy img { filter: brightness(1.75) sepia(.35) saturate(1.8); }
   .player.hurt img { filter: brightness(1.6) sepia(.7) saturate(2.4); }
 }
 

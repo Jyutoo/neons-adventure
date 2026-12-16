@@ -14,7 +14,7 @@ const GameEconomy = require('../src/js/economy');
 
 const TOWER_FILES = ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'orientation.js', 'game.js'];
 const SHOP_FILES = ['progress.js', 'economy.js', 'upgrade.js'];
-const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'];
+const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action-pose.js', 'action.js'];
 const FIRST_COST = GameEconomy.upgradeCost(0);
 
 function tower(save = createStorage()) {

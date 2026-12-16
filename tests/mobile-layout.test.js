@@ -61,7 +61,7 @@ test('G-2 横版页去掉最小宽度：竖屏自动旋转横屏布局且不冻�
   assert.ok(css.includes('html.force-landscape .hud-button'), '横版缺少竖屏回退的横屏布局规则');
 
   const env = boot({
-    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action-pose.js', 'action.js'],
     search: '?mode=endless',
     globals: { innerWidth: 390, innerHeight: 844, navigator: { userAgent: 'node', maxTouchPoints: 5 } }
   });
@@ -82,7 +82,7 @@ test('G-2 横版页去掉最小宽度：竖屏自动旋转横屏布局且不冻�
 
 function actionBoot(innerWidth, innerHeight) {
   return boot({
-    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action-pose.js', 'action.js'],
     search: '?mode=endless',
     globals: { innerWidth, innerHeight }
   });

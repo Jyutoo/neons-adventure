@@ -2,6 +2,7 @@
   const DATA = window.ACTION_DATA;
   const Logic = window.ActionLogic;
   const Orientation = window.GameOrientation;
+  const Pose = window.ActionPose || null;
 
   const PLAYER_BODY_HEIGHT = 128;
   const ENEMY_BODY_HEIGHT = 118;
@@ -156,7 +157,10 @@
       persistentDotDamageMul: upgradeEffects.dotDamageMul,
       persistentSkillCooldownMul: upgradeEffects.skillCooldownMul,
       slowUntil: 0,
-      slowMul: 0.55
+      slowMul: 0.55,
+      moving: false,
+      hurtUntil: 0,
+      ghostTimer: 0
     };
   }
 
@@ -207,7 +211,7 @@
   const keys = new Set();
   const touchPointers = new Map();   // pointerId -> 触控动作码
   const touchHeld = new Map();       // 动作码 -> 按住该键的手指数
-  const KEYBOARD_TIP = 'A/D 移动 · 空格跳跃 · J 普攻 · K 重击 · L 音波 · Shift 冲刺';
+  const KEYBOARD_TIP = 'A/D 移动 · 空格跳跃 · J 挥拳 · K 重击 · L 音波 · Shift 冲刺';
   const TOUCH_TIP = '左下移动/跳跃/冲刺 · 右下普攻/重击/音波';
 
   // ---------- 触控设置（I-2 / I-3）：仅作用于触控按键，不影响键盘与玩法 ----------
@@ -399,7 +403,11 @@
   };
   const playerEl = document.createElement('div');
   playerEl.className = 'player';
-  playerEl.innerHTML = '<img src="assets/baby-glance.png" alt="奶娃">';
+  // 分件骨架：body 为去掉右臂的躯干，arm 绕肩部轴心旋转/前伸；姿态由 action-pose.js 驱动。
+  playerEl.innerHTML = '<div class="player-rig"><div class="rig-body-wrap">'
+    + '<img class="rig-body" src="assets/baby/body.png" alt="奶娃" draggable="false">'
+    + '<img class="rig-arm" src="assets/baby/arm.png" alt="" aria-hidden="true" draggable="false">'
+    + '</div></div>';
   playerLayer.appendChild(playerEl);
 
   function effectiveViewport() {
@@ -451,6 +459,7 @@
       p.facing = dir;
       p.x += dir * speed * dt;
     }
+    p.moving = dir !== 0 && p.action !== 'dash';
     const maxJumps = state.stats.doubleJump ? 2 : 1;
     if (p.jumpBuffer > 0) {
       p.jumpBuffer -= dt;
@@ -526,19 +535,24 @@
     }
     amount = remaining;
     enemy.hp -= amount;
+    let heavyHit = false;
     if (!isDot) {
       enemy.hurt = 0.2;
+      enemy.hitAt = state.time;
+      enemy.hitDir = direction < 0 ? -1 : 1;
+      enemy.hitPower = Math.max(0, Math.min(1, Math.abs(knockback) / 110));
+      heavyHit = Math.abs(knockback) >= 100;
       state.combo.count += 1;
       state.combo.timer = 2;
       state.combo.max = Math.max(state.combo.max, state.combo.count);
       if (!prefersReducedMotion()) {
-        state.hitstop = Math.max(state.hitstop, 0.045);
-        state.shake = Math.max(state.shake, 0.14);
+        state.hitstop = Math.max(state.hitstop, heavyHit ? 0.06 : 0.045);
+        state.shake = Math.max(state.shake, heavyHit ? 0.2 : 0.14);
       }
     }
     enemy.x += knockback * enemy.cfg.knockbackResist * direction;
     if (knockback > 0) sound('hit');
-    spawnEffect(`-${Math.round(amount)}`, enemy.x, enemy.y - 130, 'damage-number');
+    spawnEffect(`-${Math.round(amount)}`, enemy.x, enemy.y - 130, heavyHit ? 'damage-number heavy' : 'damage-number');
     if (enemy.hp <= 0) {
       enemy.dying = 0.4;
       enemy.state = 'dying';
@@ -639,6 +653,10 @@
   function resolveAttackHit(range, damage, knockback) {
     const box = playerHitbox(range);
     const p = state.player;
+    const heavyHit = Math.abs(knockback) >= 100;
+    let landed = 0;
+    let contactX = 0;
+    let contactY = 0;
     for (const enemy of state.enemies) {
       if (enemy.hp <= 0 || p.hitIds.has(enemy.id)) continue;
       const width = 68 * enemy.cfg.scale;
@@ -647,7 +665,14 @@
       if (!Logic.rectsOverlap(box, body)) continue;
       p.hitIds.add(enemy.id);
       damageEnemy(enemy, damage, knockback, p.facing);
+      landed += 1;
+      contactX = enemy.x - p.facing * width * 0.18;
+      contactY = enemy.y - height * 0.56;
     }
+    if (landed > 0 && !prefersReducedMotion()) {
+      spawnEffect('', contactX, contactY, heavyHit ? 'impact-burst heavy' : 'impact-burst');
+    }
+    return landed;
   }
 
   function startDive() {
@@ -735,6 +760,9 @@
         const damage = step.damage * state.stats.attackDamageMul * (isThird ? state.stats.thirdHitDamageMul : 1);
         const range = step.range * (isThird ? state.stats.thirdHitRangeMul : 1);
         resolveAttackHit(range, damage, step.knockback);
+        if (!prefersReducedMotion()) {
+          spawnEffect('', p.x + p.facing * 58, p.y - 76, isThird ? 'punch-arc heavy' : 'punch-arc');
+        }
       }
       if (p.actionTimer >= p.actionTotal) {
         const nextIndex = p.comboIndex + 1;
@@ -760,6 +788,9 @@
           DATA.player.heavy.damage * state.stats.heavyDamageMul * state.stats.attackDamageMul,
           DATA.player.heavy.knockback * state.stats.heavyKnockbackMul
         );
+        if (!prefersReducedMotion()) {
+          spawnEffect('', p.x + p.facing * 62, p.y - 82, 'punch-arc heavy');
+        }
       }
       if (p.actionTimer >= DATA.player.heavy.windup + DATA.player.heavy.recover) {
         p.action = null;
@@ -771,7 +802,7 @@
         p.hitResolved = true;
         resolveSoundWave();
       }
-      if (p.actionTimer >= DATA.player.fire.windup + 0.35) {
+      if (p.actionTimer >= DATA.player.fire.windup + (DATA.player.pose?.fireWindow || 0.35)) {
         p.action = null;
         p.hitResolved = false;
       }
@@ -790,6 +821,11 @@
       p.actionTimer += dt;
       p.x += p.facing * DATA.player.dashSpeed * dt;
       clampPlayerX();
+      p.ghostTimer = (p.ghostTimer || 0) - dt;
+      if (p.ghostTimer <= 0 && !prefersReducedMotion()) {
+        p.ghostTimer = 0.055;
+        spawnEffect('', p.x, p.y, 'dash-ghost');
+      }
       if (state.time >= p.dashUntil) p.action = null;
     }
     if (p.action !== 'attack' && p.comboTimer > 0) {
@@ -1299,6 +1335,7 @@
     }
     if (remaining > 0) p.hp -= remaining;
     p.invulnUntil = state.time + DATA.player.hurtIframes;
+    p.hurtUntil = state.time + (DATA.player.pose?.hurtTime || 0.28);
     sound('hurt');
     playerEl.classList.remove('hurt');
     void playerEl.offsetWidth;
@@ -1454,18 +1491,19 @@
     el.style.top = `${y}px`;
     if (width) el.style.width = `${width}px`;
     effectLayer.appendChild(el);
-    const life = className === 'damage-number' ? 700 : 900;
+    const life = className.startsWith('damage-number') ? 700 : (className === 'dash-ghost' ? 320 : 900);
     setTimeout(() => el.remove(), life);
   }
 
   function syncEnemyElements() {
+    const reduced = prefersReducedMotion();
     for (const enemy of state.enemies) {
       if (!enemy.el) {
         const el = document.createElement('div');
         el.className = `enemy ${enemy.type}`;
         el.style.width = `${72 * enemy.cfg.scale}px`;
         el.style.height = `${124 * enemy.cfg.scale}px`;
-        el.innerHTML = `<img src="${enemy.cfg.image}" alt="${enemy.cfg.name}"><div class="enemy-shield"><div></div></div><div class="enemy-hp"><div></div></div>`;
+        el.innerHTML = `<div class="enemy-figure"><img src="${enemy.cfg.image}" alt="${enemy.cfg.name}"></div><div class="enemy-shield"><div></div></div><div class="enemy-hp"><div></div></div>`;
         enemy.el = el;
         enemyLayer.appendChild(el);
       }
@@ -1496,6 +1534,20 @@
         enemy.el.classList.toggle('charging', enemy.state === 'charge');
       }
       enemy.el.classList.toggle('flip', enemy.type === 'boss' && enemy.facing < 0);
+      const recoil = Pose
+        ? Pose.hitRecoil(
+            enemy.hitAt === undefined ? -1 : state.time - enemy.hitAt,
+            enemy.hitPower || 0,
+            enemy.hitDir || 1,
+            { resist: enemy.cfg.knockbackResist, reducedMotion: reduced }
+          )
+        : { active: false, dx: 0, rot: 0, sx: 1, sy: 1 };
+      enemy.el.style.setProperty('--hit-dx', `${recoil.dx.toFixed(2)}px`);
+      enemy.el.style.setProperty('--hit-rot', `${recoil.rot.toFixed(2)}deg`);
+      enemy.el.style.setProperty('--hit-sx', recoil.sx.toFixed(3));
+      enemy.el.style.setProperty('--hit-sy', recoil.sy.toFixed(3));
+      enemy.el.classList.toggle('hit', recoil.active);
+      enemy.el.classList.toggle('hit-heavy', recoil.active && (enemy.hitPower || 0) >= 0.9);
     }
     for (const enemy of state.enemies) {
       if (enemy.hp <= 0 && enemy.dying <= 0) {
@@ -1740,6 +1792,35 @@
     playerEl.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) translate(-50%, -100%)`;
     playerEl.classList.toggle('flip', p.facing < 0);
     playerEl.classList.toggle('invulnerable', state.time < p.invulnUntil || state.time < p.dashIframesUntil);
+    const pose = Pose
+      ? Pose.poseFor({
+          action: p.action,
+          actionTimer: p.actionTimer,
+          comboIndex: p.comboIndex,
+          onGround: p.onGround,
+          vy: p.vy,
+          moving: Boolean(p.moving),
+          time: state.time,
+          hurt: state.time < (p.hurtUntil || 0),
+          hurtRemaining: (p.hurtUntil || 0) - state.time,
+          dead: state.status === 'lost',
+          reducedMotion: prefersReducedMotion()
+        })
+      : { pose: 'idle', stage: 'loop', armRot: 0, armX: 0, armY: 0, armScale: 1, bodyRot: 0, bodyX: 0, bodyY: 0, bodySX: 1, bodySY: 1, rigX: 0, rigY: 0 };
+    playerEl.dataset.pose = pose.pose;
+    playerEl.dataset.stage = pose.stage;
+    const ps = playerEl.style;
+    ps.setProperty('--rig-x', `${pose.rigX.toFixed(2)}px`);
+    ps.setProperty('--rig-y', `${pose.rigY.toFixed(2)}px`);
+    ps.setProperty('--arm-rot', `${pose.armRot.toFixed(2)}deg`);
+    ps.setProperty('--arm-x', `${pose.armX.toFixed(2)}px`);
+    ps.setProperty('--arm-y', `${pose.armY.toFixed(2)}px`);
+    ps.setProperty('--arm-scale', pose.armScale.toFixed(3));
+    ps.setProperty('--body-rot', `${pose.bodyRot.toFixed(2)}deg`);
+    ps.setProperty('--body-x', `${pose.bodyX.toFixed(2)}px`);
+    ps.setProperty('--body-y', `${pose.bodyY.toFixed(2)}px`);
+    ps.setProperty('--body-sx', pose.bodySX.toFixed(3));
+    ps.setProperty('--body-sy', pose.bodySY.toFixed(3));
   }
 
   let last = performance.now();
@@ -1798,7 +1879,7 @@
       <div class="result-card help-card">
         <span class="eyebrow">玩法说明</span>
         <h2>奶家人的奇妙冒险</h2>
-        <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 普攻三连，空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
+        <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 挥拳三连（普攻），空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
         <p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。点右上角「设置」可在方向键与虚拟摇杆之间切换，并调节按钮大小、透明度与位置。</p>
         <p>击杀敌人获得经验，升级时三选一强化。闯关模式逐段清怪后挑战奶康；无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
         <p>敌方机制：豆脚被近战击倒会减速奶娃（远程击杀不触发）；奶豆治疗、肥嘟嘟加攻、牛来套盾附近敌人；噜噜投掷橘子；唐包降智光环持续扣血且无视受击无敌帧；咕咕嘎嘎半血后转近战狂暴；奶康发射降维子弹（可起跳躲避）并召唤援军。</p>
@@ -1960,6 +2041,7 @@
     setTouchSettings: saveTouchSettings, getTouchSettings: () => ({ ...touchSettings }),
     DEFAULT_TOUCH_SETTINGS: { ...DEFAULT_TOUCH_SETTINGS }, TOUCH_SETTINGS_KEY,
     setJoystickAxis, openTouchSettings, closeTouchSettings, joystickAxisFromEvent,
-    applyModeBUpgrades, getUpgradeMultiplier, tryHeavy, tryFire, tryDash, showHelp
+    applyModeBUpgrades, getUpgradeMultiplier, tryHeavy, tryFire, tryDash, showHelp,
+    tryAttack, renderFrame: render
   };
 })();

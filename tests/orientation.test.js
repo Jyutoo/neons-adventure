@@ -20,7 +20,7 @@ const SRC = path.resolve(__dirname, '..', 'src');
 const read = (...parts) => fs.readFileSync(path.join(SRC, ...parts), 'utf8');
 
 const ORIENTATION_SCRIPT = 'orientation.js';
-const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', ORIENTATION_SCRIPT, 'action-data.js', 'action-logic.js', 'action.js'];
+const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', ORIENTATION_SCRIPT, 'action-data.js', 'action-logic.js', 'action-pose.js', 'action.js'];
 const TOWER_FILES = ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', ORIENTATION_SCRIPT, 'game.js'];
 const MOBILE = { userAgent: 'node', maxTouchPoints: 5 };
 

@@ -1,5 +1,23 @@
 # 优化记录
 
+## 2026-12-16 横版奶娃骨架动画、挥拳攻击与敌人受击反馈（J 批次）
+
+**更新类型：** 动作动画 / 战斗反馈增强 / 视觉重构
+
+**改动内容：**
+- **J-1 正面分件骨架**：新增 `src/assets/baby/body.png`（从 `baby.png` 裁掉右臂连通块并清理杂像素/白边/脚底棚拍阴影）与 `src/assets/baby/arm.png`（右臂含拳连通块，肩部轴心 `(177,107)`），附 `assets/baby/README.md` 锚点说明；`tools/prep-baby-rig.py` 负责可重复生成。`action.js` 的 `.player` 改为 `.player-rig > .rig-body-wrap > .rig-body + .rig-arm`，保持 104×132 脚底锚点与 `.flip` 整体翻转；`baby-glance.png` 原样保留给模式 A、首页、强化页与 HUD。初版手臂轴心偏外导致出拳脱肩，已按截图校准到上臂截面中心并同步文档与工具常量。
+- **J-2 姿态纯函数与动作状态**：新增 `src/js/action-pose.js`（`ActionPose.poseFor` / `hitRecoil`），按 `p.action / actionTimer / combo[i].windup|recover / heavy / fire / onGround / vy / moving / hurt / dead / reducedMotion` 输出 pose、stage 与骨架关节变量；`DATA.player.pose` 只新增视觉幅度与时长参数，不改伤害、范围、冷却、击退、速度或生命。状态优先级：死亡 > 受击 > 攻击/技能 > 空中 > 移动 > 待机；覆盖待机呼吸、跑动前倾、普攻三连蓄力/出拳/收拳、重击、音波、跳劈、冲刺、跳跃/下落、受击后仰与失败倒地。
+- **J-3 出拳与命中同帧**：`render()` 每帧用 `actionTimer` 写 `.player` 的 `data-pose/data-stage` 与 `--rig-x/y`、`--arm-rot/x/y/scale`、`--body-rot/x/y/sx/sy`；命中仍只由 `updatePlayerAction` 在 `actionTimer >= windup` 调 `resolveAttackHit` 结算，姿态同一边界切到 `stage='impact'`，顿帧期间 `actionTimer` 不前进、姿态停在出拳帧。`action-data.js` 的 `fire` 动作窗口改为读取 `pose.fireWindow`（值仍为 0.35s），避免多处硬编码。姿态位移只作用于视觉层，玩家 `p.x`、`playerHitbox`、命中判定完全不变。
+- **J-4 命中特效与敌人受击反馈**：普攻/重击出拳帧生成 `punch-arc` 拳风（第三段/重击为重型），`resolveAttackHit` 命中后生成落点 `impact-burst`；`damageEnemy` 记录 `hitAt/hitDir/hitPower`，`syncEnemyElements` 用 `ActionPose.hitRecoil` 向 `.enemy` 写入 `--hit-dx/rot/sx/sy` 并切换 `.hit/.hit-heavy`，敌人 DOM 增加 `.enemy-figure` 包装承接方向后仰、挤压回弹，配合既有 `.hurt` 闪白、血条高亮、重击/第三段更大顿帧震屏与重型伤害数字（`damage-number heavy`）；`dying` 改为倒地动画（0.4 秒节奏不变）。DoT 不写入回弹，精英与奶康的蓄力/技能不被打断，实际位移仍只由 `enemy.x` 决定。
+- **J-5 冲刺残影与减动效**：冲刺期间生成 `dash-ghost` 残影（0.055 秒间隔、0.3 秒淡出）；受击新增 `hurtUntil` 姿态计时；`prefers-reduced-motion` 下待机/跑动为静止姿态、出拳保留离散 `windup/impact/recover` 帧但无前冲位移，且跳过拳风、冲击环与冲刺残影，受击/重击保留静态高亮。
+- **J-6 接入、测试与文档**：`action.html` 按 `action-data.js → action-logic.js → action-pose.js → action.js` 加载，帮助与提示文案改为「J 挥拳 / 挥拳三连」；`tests/` 中 17 个含 `action.js` 的启动列表同步补入 `action-pose.js`；新增 `tests/action-pose.test.js` 覆盖三连/重击/音波 windup 边界与出拳帧、状态优先级、减动效、受击回弹衰减、真实 `action.js` 同帧命中且不移动玩家、受击/倒地姿态以及素材与结构契约；扩展 `tools/browser-smoke.js` 至 9 个场景（新增横版桌面分件加载、出拳/扣血同帧、手臂贴肩前伸、敌人受击变量与倒地姿态）；同步 `README.md`、`AGENTS.md`。
+
+**影响范围：** `src/js/action-pose.js`、`src/assets/baby/body.png`、`src/assets/baby/arm.png`、`src/assets/baby/README.md`、`tools/prep-baby-rig.py`、`tests/action-pose.test.js`（以上新增）；`src/js/action.js`、`src/js/action-data.js`、`src/action.html`、`src/css/action.css`、`src/index.html`、`tools/browser-smoke.js`、`tests/*.test.js`（启动列表）、`README.md`、`AGENTS.md`、`CHANGELOG.md`。不改 `game.js` / `game.html` / `styles.css` / `tower-logic.js` / `progress.js` / `economy.js` / `action-logic.js` 的规则与数值，也不改 `baby-glance.png`。
+
+**验证：** 先写 `tests/action-pose.test.js` 失败用例再实现；修改的 JS 均通过 `node --check`；全量 `node --test tests/*.test.js` 通过；`node tools/browser-smoke.js` 全部 9 个场景通过（含 1280×900 横版：骨架分件加载成功、蓄力帧 `punch1/windup` 不扣血、命中同帧扣 14 血且 `stage=impact`、`--arm-rot=-92.00deg` / `--rig-x=5.00px`、玩家坐标不变、手臂矩形贴肩并向前伸出、敌人 `.hit` 与正向后仰回弹、冲击环/拳风/伤害数字生成、受击与失败倒地姿态）；无头 Chrome 截图目视检查待机、跑动、跳跃、蓄力、一段/三段出拳、重击、音波、冲刺、受击、倒地及命中场景（据此修正过手臂轴心与脚底白影）；`python tools/prep-baby-rig.py` 可重复生成素材。**尚未在 iOS / Android 真机逐帧验收动作手感与帧率**。
+
+---
+
 ## 2026-12-16 移动端全站强制横屏、触控设置/摇杆与滚动点击修复（I 批次）
 
 **更新类型：** 移动端适配 / 新功能 / 缺陷修复

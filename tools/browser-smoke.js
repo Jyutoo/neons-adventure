@@ -498,6 +498,73 @@ async function main() {
       return '升级空格选择与暂停 Esc 恢复通过';
     });
 
+    await step('横版桌面：奶娃分件挥拳、命中同帧与敌人受击反馈', async () => {
+      await cdp.viewport(1280, 900);
+      await cdp.navigate(`${base}/action.html?mode=endless`);
+      const result = await cdp.evaluate(`(() => {
+        const a = window.__nailong;
+        a.state.sound = false; a.resetActionGame(); a.state.sound = false;
+        a.state.spawnQueue = []; a.state.enemies = []; a.state.intermission = 9999;
+        const p = a.state.player; p.x = 320; p.y = 560;
+        const x0 = p.x;
+        const el = document.querySelector('.player');
+        const rig = el.querySelector('.player-rig');
+        const body = el.querySelector('.rig-body');
+        const arm = el.querySelector('.rig-arm');
+        a.renderFrame();
+        const idle = {
+          pose: el.dataset.pose, stage: el.dataset.stage,
+          bodyLoaded: body.complete && body.naturalWidth > 0,
+          armLoaded: arm.complete && arm.naturalWidth > 0,
+          rigDisplay: getComputedStyle(rig).display
+        };
+        const enemy = a.spawnEnemy('basic', p.x + 64, { speed: 0, range: -100 });
+        enemy.hp = 500; enemy.maxHp = 500;
+        a.tryAttack();
+        a.update(window.ACTION_DATA.player.combo[0].windup - 0.02); a.renderFrame();
+        const windup = { pose: el.dataset.pose, stage: el.dataset.stage, hp: enemy.hp };
+        a.update(0.03); a.renderFrame();
+        const effects = [...document.querySelectorAll('#effectLayer > *')].map(node => node.className);
+        const bodyRect = body.getBoundingClientRect();
+        const armRect = arm.getBoundingClientRect();
+        const impact = {
+          pose: el.dataset.pose, stage: el.dataset.stage, hp: enemy.hp, x: p.x,
+          armRot: el.style.getPropertyValue('--arm-rot'),
+          rigX: el.style.getPropertyValue('--rig-x'),
+          armTransform: getComputedStyle(arm).transform,
+          armLeft: armRect.left, armRight: armRect.right, bodyRight: bodyRect.right,
+          hitClass: enemy.el.classList.contains('hit'),
+          hitDx: parseFloat(enemy.el.style.getPropertyValue('--hit-dx')),
+          hitRot: parseFloat(enemy.el.style.getPropertyValue('--hit-rot')),
+          figureTransform: getComputedStyle(enemy.el.querySelector('.enemy-figure')).transform,
+          effects
+        };
+        a.hurtPlayer(5); a.renderFrame();
+        const hurt = { pose: el.dataset.pose, stage: el.dataset.stage };
+        a.state.status = 'lost'; a.renderFrame();
+        const dead = { pose: el.dataset.pose, bodyRot: parseFloat(el.style.getPropertyValue('--body-rot')) };
+        return { idle, windup, impact, hurt, dead, x0 };
+      })()`);
+      must(result.idle.pose === 'idle' && result.idle.stage === 'loop', `待机姿态异常：${JSON.stringify(result.idle)}`);
+      must(result.idle.bodyLoaded && result.idle.armLoaded, '分件立绘未成功加载');
+      must(result.windup.pose === 'punch1' && result.windup.stage === 'windup' && result.windup.hp === 500, `蓄力帧状态异常：${JSON.stringify(result.windup)}`);
+      const hit = result.impact;
+      must(hit.pose === 'punch1' && hit.stage === 'impact', `命中帧姿态异常：${hit.pose}/${hit.stage}`);
+      must(hit.hp === 486, `挥拳命中当帧应扣 14 血：${hit.hp}`);
+      must(hit.x === result.x0, `挥拳视觉前冲不应改写玩家坐标：${hit.x} vs ${result.x0}`);
+      must(hit.armRot === '-92.00deg' && hit.rigX === '5.00px', `出拳姿态变量异常：${hit.armRot} / ${hit.rigX}`);
+      must(hit.armTransform !== 'none', '手臂未应用旋转');
+      must(hit.armLeft < hit.bodyRight && hit.armRight > hit.bodyRight + 10, `挥拳手臂未贴肩向前伸出：arm ${hit.armLeft}–${hit.armRight}, bodyRight ${hit.bodyRight}`);
+      must(hit.hitClass && hit.hitDx > 0 && hit.hitRot > 0, `敌人受击反馈未生效：${JSON.stringify({ hitClass: hit.hitClass, hitDx: hit.hitDx, hitRot: hit.hitRot })}`);
+      must(hit.figureTransform !== 'none', '敌人骨架未应用受击位移');
+      must(hit.effects.some(name => name.includes('impact-burst')) && hit.effects.some(name => name.includes('punch-arc')) && hit.effects.some(name => name === 'damage-number'), `命中特效缺失：${hit.effects.join(',')}`);
+      must(result.hurt.pose === 'hurt' && result.hurt.stage === 'hold', `受击姿态异常：${JSON.stringify(result.hurt)}`);
+      must(result.dead.pose === 'dead' && result.dead.bodyRot < -30, `失败倒地姿态异常：${JSON.stringify(result.dead)}`);
+      await noHorizontalOverflow(cdp, '横版桌面');
+      noErrors(cdp, '横版动作');
+      return '分件加载、蓄力/出拳同帧判定、敌人受击与倒地姿态通过';
+    });
+
     await step('横版手机（390×844 → 844×390）：自动横屏回退、不冻结、触控按键与移动', async () => {
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await cdp.viewport(390, 844);

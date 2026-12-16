@@ -17,7 +17,7 @@ const { boot, createStorage } = require('./helpers/browser-env');
 const SRC = path.resolve(__dirname, '..', 'src');
 const read = (...parts) => fs.readFileSync(path.join(SRC, ...parts), 'utf8');
 const MOBILE = { userAgent: 'node', maxTouchPoints: 5 };
-const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'];
+const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action-pose.js', 'action.js'];
 const TOWER_FILES = ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'orientation.js', 'game.js'];
 
 function actionBoot(innerWidth = 844, innerHeight = 390, save = createStorage()) {

@@ -18,7 +18,7 @@ const V1 = ProgressStore.V1_SAVE_KEY;
 const V2 = ProgressStore.V2_SAVE_KEY;
 const V3 = ProgressStore.SAVE_KEY;
 const TOWER_FILES = ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'orientation.js', 'game.js'];
-const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'];
+const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action-pose.js', 'action.js'];
 const SHOP_FILES = ['progress.js', 'economy.js', 'upgrade.js'];
 
 const seedV3 = data => createStorage({ [V3]: JSON.stringify(data) });

@@ -110,7 +110,7 @@ test('模式B enemies 与 boss 都有 image、文件在磁盘上、名字不含"
 
 test('模式B 渲染不再注入假护甲', () => {
   const env = boot({
-    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action-pose.js', 'action.js'],
     search: '?mode=level&level=1'
   });
   const api = env.global.window.__nailong;

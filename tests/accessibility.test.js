@@ -245,7 +245,7 @@ test('H-2 五个样式表均完整降级动效：动画/过渡关闭并保留静
 
 test('H-2 减动效下横版命中不触发顿帧与震屏，正常偏好保持原反馈', () => {
   const makeEnv = reduced => boot({
-    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    files: ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action-pose.js', 'action.js'],
     search: '?mode=endless',
     globals: {
       matchMedia: query => ({

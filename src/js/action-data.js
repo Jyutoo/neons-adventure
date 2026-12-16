@@ -60,6 +60,29 @@
       heavy: { damage: 32, range: 100, windup: 0.18, recover: 0.3, knockback: 150, cooldown: 0.9 },
       dive: { damage: 30, range: 90, knockback: 80 },
       fire: { damage: 45, range: 240, halfAngleDeg: 22, resonanceDps: 3, resonanceSeconds: 4, cooldown: 6, windup: 0.2 },
+      // 纯视觉参数：驱动 action-pose.js 的骨架姿态，不参与伤害/碰撞/冷却计算。
+      // 出拳命中帧仍由 combo[].windup、heavy.windup、fire.windup 决定。
+      pose: {
+        hurtTime: 0.28,
+        idleSpeed: 2.4,
+        runSpeed: 11,
+        runBounce: 3,
+        leanRun: 7,
+        punchHold: 0.055,
+        heavyHold: 0.09,
+        fireHold: 0.1,
+        fireWindow: 0.35,
+        punchAngles: [-92, -102, -116],
+        punchReach: [14, 16, 22],
+        punchLunge: [5, 7, 10],
+        punchLean: [7, 9, 13],
+        heavyAngle: -114,
+        heavyReach: 24,
+        heavyLunge: 12,
+        heavyLean: 14,
+        hurtLean: -11,
+        hurtRecoil: -5
+      },
       baseStats: {
         maxHp: 120,
         speed: 300,
