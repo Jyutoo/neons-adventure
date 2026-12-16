@@ -321,6 +321,10 @@ function applyCardLocks() {
   $('unitCount').textContent = `可用 ${progress.unlocked.length} / ${Object.keys(TYPES).length}`;
 }
 
+function isCompactViewport() {
+  return typeof window.innerWidth === 'number' && window.innerWidth <= 900;
+}
+
 function beginCardPress(event, key, card) {
   if (event.button !== 0 || event.isPrimary === false || game.state !== 'running' || !isUnlocked(key)) return;
   cardPress = { key, card, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY };
@@ -340,7 +344,7 @@ function startCardDrag(event) {
   $('shovelButton').classList.remove('selected');
   showUnitDetail(key);
   updateCards();
-  $('statusText').textContent = `拖动${type.name}到空草地，松手即可种植`;
+  $('statusText').textContent = isCompactViewport() ? `已选择${type.name}，点击空草地种植` : `拖动${type.name}到空草地，松手即可种植`;
   sound('select');
   dragState = { ...cardPress, active: true, ghost, cell: null, row: -1, col: -1, valid: false, issue: '' };
   updateCardDrag(event);
@@ -404,7 +408,7 @@ function finishCardDrag(event) {
       shakeCard(finished.key);
       sound('deny');
     }
-    $('statusText').textContent = '拖动卡牌到空草地即可种植';
+    $('statusText').textContent = isCompactViewport() ? '点击卡牌选择，再点击空草地种植' : '拖动卡牌到空草地即可种植';
   }
   updateCards();
 }
@@ -482,7 +486,7 @@ function selectUnit(key) {
   }
   game.selected = game.selected === key ? null : key;
   $('shovelButton').classList.remove('selected');
-  $('statusText').textContent = game.selected ? `已选择${type.name}，拖到草地或点击空格放置` : '已取消选择';
+  $('statusText').textContent = game.selected ? (isCompactViewport() ? `已选择${type.name}，点击空草地种植` : `已选择${type.name}，拖到草地或点击空格放置`) : '已取消选择';
   sound('select');
   updateCards();
 }
@@ -550,7 +554,7 @@ function placeUnit(key, row, col) {
 function useCell(row, col) {
   if (performance.now() < dragClickUntil) return;
   if (game.state !== 'running' || !game.selected) {
-    if (game.state === 'running') toast('拖动卡牌到空草地即可种植');
+    if (game.state === 'running') toast(isCompactViewport() ? '点击卡牌选择，再点击空草地种植' : '拖动卡牌到空草地即可种植');
     return;
   }
   const existing = plantAt(row, col);

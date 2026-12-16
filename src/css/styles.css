@@ -467,3 +467,159 @@ body.home-open #app > .home-footer { visibility: hidden; pointer-events: none; }
   .level-strip { min-height: 54px; margin-bottom: 8px; }
   .board-footer { margin-top: 8px; }
 }
+
+/* ---------- 手机 / 窄屏：庭院守护与选关主页单列布局（G-1） ---------- */
+@media (max-width: 900px) {
+  body { min-width: 0; overflow-x: hidden; }
+  #app { width: calc(100% - 16px); margin: 8px auto 18px; }
+
+  .topbar { min-height: 0; padding: 8px 10px; gap: 8px; border-radius: 16px; }
+  .brand { min-width: 0; gap: 8px; }
+  .brand-badge { width: 42px; height: 42px; border-radius: 12px; }
+  .brand-badge img { width: 38px; height: 38px; }
+  .brand h1 { font-size: 18px; line-height: 1.2; }
+  .brand p { font-size: 10px; letter-spacing: 1px; }
+  .top-actions { gap: 5px; }
+  .resource-pill { height: 38px; min-width: 0; padding: 0 9px 0 7px; gap: 5px; border-radius: 11px; }
+  .resource-pill .custard-icon { width: 25px; height: 25px; }
+  .resource-pill strong { font-size: 19px; }
+  .resource-pill span { font-size: 10px; }
+  .icon-button, .control-button { height: 38px; border-radius: 11px; }
+  .icon-button { width: 38px; }
+  .icon-button svg { width: 18px; height: 18px; }
+  .control-button { min-width: 38px; padding: 0 8px; font-size: 12px; }
+  .control-button.wide { padding: 0 9px; gap: 4px; }
+  .control-button.wide svg { width: 15px; height: 15px; }
+
+  .game-layout { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; align-items: stretch; }
+  .play-column { order: 1; width: 100%; display: flex; flex-direction: column; min-width: 0; }
+  .deck-panel { order: 2; width: 100%; padding: 8px 9px 7px; border-radius: 16px; }
+
+  .level-strip { min-height: 44px; margin-bottom: 7px; padding: 6px 10px; gap: 10px; border-radius: 14px; }
+  .wave-copy { min-width: 82px; }
+  .wave-copy .eyebrow { display: none; }
+  .wave-copy strong { font-size: 12px; }
+  .progress-track { height: 12px; min-width: 80px; }
+  .progress-track > span { font-size: 7px; }
+  .zombie-legend { display: none; }
+  .board-frame { padding: 5px; border-radius: 16px; }
+  .board { border-radius: 12px; }
+  .board-footer { min-height: 34px; margin-top: 7px; padding: 6px 10px; border-radius: 12px; }
+  .status-message { font-size: 10px; }
+  .footer-hints { display: none; }
+
+  .panel-heading { padding: 0 1px 5px; align-items: center; }
+  .panel-heading .eyebrow { display: none; }
+  .panel-heading h2 { font-size: 14px; }
+  .unit-count { font-size: 10px; padding: 3px 7px; border-radius: 8px; }
+  .card-grid { display: flex; gap: 6px; overflow-x: auto; padding: 2px 1px 5px; scrollbar-width: thin; scrollbar-color: #b8cba6 transparent; -webkit-overflow-scrolling: touch; touch-action: pan-x; }
+  .card-grid::-webkit-scrollbar { height: 4px; }
+  .card-grid::-webkit-scrollbar-thumb { background: #b8cba6; border-radius: 9px; }
+  .unit-card { flex: 0 0 92px; height: 56px; padding: 4px 4px 4px 42px; border-radius: 12px; touch-action: pan-x; }
+  .unit-card:hover { transform: none; }
+  .unit-card img { left: 1px; bottom: 2px; width: 38px; height: 46px; }
+  .card-name { font-size: 11px; }
+  .card-role { font-size: 8px; margin-top: 1px; }
+  .card-cost { font-size: 10px; margin-top: 2px; }
+  .unit-detail { display: none; }
+  .shovel-button { height: 34px; margin-top: 3px; padding: 0 9px; border-radius: 10px; }
+  .shovel-button span { font-size: 10px; }
+  .shovel-button small { display: none; }
+
+  /* 选关主页 */
+  .home-screen { padding: 10px 0 22px; }
+  .home-shell { width: calc(100% - 16px); }
+  .home-header { min-height: 0; padding: 12px; gap: 10px; border-radius: 16px; }
+  .home-brand { min-width: 0; gap: 10px; }
+  .home-brand .brand-badge { width: 46px; height: 46px; border-radius: 12px; }
+  .home-brand .brand-badge img { width: 42px; height: 42px; }
+  .home-brand h1 { font-size: 20px; margin: 1px 0; }
+  .home-brand p { font-size: 9px; letter-spacing: 1px; }
+  .wallet-card { min-width: 0; padding: 9px 11px; gap: 9px; border-radius: 12px; }
+  .wallet-coin { width: 34px; height: 34px; flex-basis: 34px; border-radius: 10px; }
+  .wallet-coin svg { width: 24px; height: 24px; }
+  .wallet-balance { min-width: 0; flex: 1; }
+  .wallet-balance strong { font-size: 22px; }
+  .wallet-stats { font-size: 9px; }
+  .home-actions { width: 100%; margin-left: 0; }
+  .home-actions .ghost-button { flex: 1; align-self: stretch; height: 34px; display: inline-flex; align-items: center; justify-content: center; }
+  .home-main { margin-top: 10px; gap: 10px; }
+  .home-level-panel, .home-roster-panel { padding: 12px; border-radius: 16px; }
+  .home-section-head { margin-bottom: 9px; gap: 8px; }
+  .home-section-head h2 { font-size: 19px; margin: 1px 0 3px; }
+  .home-section-head p { font-size: 10px; }
+  .progress-chip { font-size: 9px; padding: 5px 8px; }
+  .progress-chip b { font-size: 12px; }
+  .level-track-wrap { gap: 5px; }
+  .track-arrow { flex-basis: 30px; border-radius: 11px; font-size: 21px; }
+  .level-track-shell { padding: 6px 7px 5px; border-radius: 14px; }
+  .level-track { gap: 6px; }
+  .level-node { flex-basis: 94px; min-height: 100px; padding: 9px; border-radius: 12px; }
+  .node-index { font-size: 8px; }
+  .node-title { font-size: 13px; }
+  .node-status, .node-reward { font-size: 9px; }
+  .level-preview { min-height: 0; margin-top: 10px; padding: 13px; gap: 10px; border-radius: 13px; }
+  .preview-main h3 { font-size: 23px; margin: 6px 0 4px; }
+  .preview-main h3 small { font-size: 11px; margin-left: 4px; }
+  .preview-action { min-width: 0; padding-top: 10px; gap: 4px; align-items: stretch; }
+  .preview-reward { font-size: 20px; }
+  .preview-reward svg { width: 23px; height: 23px; }
+  .preview-action small { font-size: 8px; }
+  .home-start-button { width: 100%; min-width: 0; margin-top: 2px; }
+  .home-tips { gap: 10px; margin-top: 8px; font-size: 8px; }
+  .roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 330px; }
+  .roster-card { min-height: 60px; padding: 7px 6px; gap: 5px; border-radius: 10px; flex-wrap: wrap; }
+  .roster-card > img { width: 32px; height: 37px; flex-basis: 32px; }
+  .roster-copy strong { font-size: 11px; }
+  .roster-copy em { display: none; }
+  .roster-copy span { font-size: 8px; }
+  .unlock-requirement { flex: 1 1 100%; margin-left: 37px; padding: 2px 5px; font-size: 8px; text-align: center; }
+  .roster-tip { font-size: 8px; margin-top: 8px; }
+  .home-footer { display: none; }
+}
+
+@media (max-width: 560px) {
+  .topbar { flex-wrap: wrap; gap: 6px; }
+  .brand { flex: 1 1 100%; }
+  .top-actions { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+  .resource-pill { grid-column: 1 / -1; justify-content: center; }
+  .top-actions .icon-button, .top-actions .control-button { width: 100%; min-width: 0; }
+  .top-actions .control-button.wide { padding: 0 5px; }
+  .home-header { flex-wrap: wrap; }
+  .home-brand { flex: 1 1 100%; }
+}
+
+/* 手机横屏（高度很短）：塔防改为左棋盘 + 右卡牌栏，保证棋盘和选卡同屏可见 */
+@media (max-width: 900px) and (orientation: landscape) {
+  #app { margin: 0 auto; }
+  .topbar { padding: 5px 9px; gap: 8px; border-radius: 14px; }
+  .brand-badge { width: 36px; height: 36px; border-radius: 10px; }
+  .brand-badge img { width: 32px; height: 32px; }
+  .brand h1 { font-size: 16px; }
+  .brand p { font-size: 9px; }
+  .resource-pill { height: 34px; }
+  .resource-pill .custard-icon { width: 22px; height: 22px; }
+  .resource-pill strong { font-size: 17px; }
+  .icon-button, .control-button { height: 34px; border-radius: 10px; }
+  .icon-button { width: 34px; }
+  .control-button { min-width: 34px; }
+  .game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 326px; gap: 8px; margin-top: 4px; align-items: start; }
+  .play-column { order: 1; }
+  .deck-panel { order: 2; align-self: start; padding: 7px 8px; border-radius: 14px; max-height: calc(100vh - 56px); display: flex; flex-direction: column; }
+  .level-strip { min-height: 34px; margin-bottom: 6px; padding: 4px 9px; gap: 8px; border-radius: 12px; }
+  .wave-copy { min-width: 68px; }
+  .wave-copy strong { font-size: 11px; }
+  .progress-track { height: 10px; min-width: 60px; }
+  .board-footer { min-height: 28px; margin-top: 5px; padding: 3px 9px; border-radius: 11px; }
+  .board-frame { padding: 4px; border-radius: 14px; }
+  .board { border-radius: 10px; }
+  .panel-heading { padding-bottom: 4px; }
+  .panel-heading h2 { font-size: 13px; }
+  .card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; overflow-x: hidden; overflow-y: auto; max-height: 198px; padding: 1px 1px 4px; touch-action: pan-y; }
+  .unit-card { height: 52px; padding: 4px 3px 4px 35px; border-radius: 11px; touch-action: pan-y; }
+  .unit-card img { left: 0; bottom: 1px; width: 31px; height: 40px; }
+  .card-name { font-size: 10px; }
+  .card-role { display: none; }
+  .card-cost { font-size: 9px; margin-top: 1px; }
+  .shovel-button { height: 30px; margin-top: 4px; padding: 0 7px; flex: 0 0 auto; }
+}
