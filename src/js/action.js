@@ -17,6 +17,9 @@
   const effectLayer = document.getElementById('effectLayer');
   const hpFill = document.getElementById('hpFill');
   const hpText = document.getElementById('hpText');
+  const shieldTrack = document.getElementById('shieldTrack');
+  const shieldFill = document.getElementById('shieldFill');
+  const shieldText = document.getElementById('shieldText');
   const levelText = document.getElementById('levelText');
   const xpFill = document.getElementById('xpFill');
   const stageLabel = document.getElementById('stageLabel');
@@ -111,7 +114,6 @@
 
   function createPlayer(mode) {
     const upgradeEffects = applyModeBUpgrades();
-    const bonusHp = upgradeEffects.shieldHp;
     return {
       x: mode === 'level' ? DATA.level.startX : DATA.arena.endlessStartX,
       y: DATA.arena.groundY,
@@ -119,8 +121,10 @@
       facing: 1,
       onGround: true,
       jumps: 0,
-      hp: DATA.player.maxHp + bonusHp,
-      maxHpBase: DATA.player.maxHp + bonusHp,
+      hp: DATA.player.maxHp,
+      maxHpBase: DATA.player.maxHp,
+      shield: upgradeEffects.shieldHp,
+      maxShield: upgradeEffects.shieldHp,
       coyote: 0,
       jumpBuffer: 0,
       action: null,
@@ -838,7 +842,16 @@
     if (state.status !== 'playing') return;
     const p = state.player;
     if (state.time < p.invulnUntil || state.time < p.dashIframesUntil) return;
-    p.hp -= amount;
+    let remaining = amount;
+    if (p.shield > 0) {
+      const absorbed = Math.min(p.shield, remaining);
+      p.shield -= absorbed;
+      remaining -= absorbed;
+      if (absorbed > 0) {
+        spawnEffect(`-${Math.ceil(absorbed)}盾`, p.x, p.y - 150, 'combat-text shield');
+      }
+    }
+    if (remaining > 0) p.hp -= remaining;
     p.invulnUntil = state.time + DATA.player.hurtIframes;
     sound('hurt');
     playerEl.classList.remove('hurt');
@@ -1223,6 +1236,13 @@
     const p = state.player;
     hpFill.style.width = `${Math.max(0, p.hp / state.stats.maxHp) * 100}%`;
     hpText.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${state.stats.maxHp}`;
+    if (p.maxShield > 0) {
+      shieldTrack.hidden = false;
+      shieldFill.style.width = `${Math.max(0, p.shield / p.maxShield) * 100}%`;
+      shieldText.textContent = `护盾 ${Math.max(0, Math.ceil(p.shield))} / ${p.maxShield}`;
+    } else {
+      shieldTrack.hidden = true;
+    }
     levelText.textContent = `Lv.${state.level}`;
     xpFill.style.width = `${Math.min(1, state.xp / Logic.xpToNext(state.level)) * 100}%`;
     comboText.textContent = state.combo.count > 1 ? `${state.combo.count} 连击` : '';

@@ -643,7 +643,7 @@ test('Integration: maxed upgrades reach the tower baby and the Mode B player', (
   assert.equal(modeA.babyUses, 1 + ProgressStore.MAX_UPGRADE_LEVEL);
   closeTo(modeA.babyDamageMul, 4.15, 'ox + tiger + monkey at 7 each');
   closeTo(modeA.babyDotMul, 3.8, 'snake + dragon at 7 each');
-  assert.equal(modeA.babyHealPerUse, 140);
+  assert.equal(modeA.babyHealPerPulse, 140);
   assert.equal(modeA.babyShieldPerUse, 280);
   closeTo(modeA.babyCooldownMul, 0.3, 'cooldown reduction is capped');
 
@@ -666,7 +666,9 @@ test('Integration: maxed upgrades reach the tower baby and the Mode B player', (
   assert.equal(player.persistentAttackDamageMul, modeB.attackDamageMul, 'damage multiplier is really read');
   assert.equal(player.persistentDotDamageMul, modeB.dotDamageMul, 'DoT multiplier is really read');
   assert.equal(player.persistentSkillCooldownMul, modeB.skillCooldownMul);
-  assert.equal(player.maxHpBase, DATA.player.maxHp + modeB.shieldHp, 'shield HP is added to the player');
+  assert.equal(player.maxHpBase, DATA.player.maxHp, '盾牌升级不再抬高最大生命');
+  assert.equal(player.maxShield, modeB.shieldHp, '护盾容量来自持久升级');
+  assert.equal(player.shield, modeB.shieldHp, '开局护盾充满');
 });
 
 test('Integration: a fresh save boots with baseline effects in both modes', () => {
@@ -674,7 +676,7 @@ test('Integration: a fresh save boots with baseline effects in both modes', () =
   assert.equal(modeA.babyUses, 1);
   assert.equal(modeA.babyDamageMul, 1);
   assert.equal(modeA.babyDotMul, 1);
-  assert.equal(modeA.babyHealPerUse, 0);
+  assert.equal(modeA.babyHealPerPulse, 0);
   assert.equal(modeA.babyShieldPerUse, 0);
   assert.equal(modeA.babyCooldownMul, 1);
 
@@ -705,7 +707,7 @@ test('Integration: both modes read the same ladder from the same save', () => {
   assert.equal(modeA.babyCooldownMul, modeB.skillCooldownMul);
 
   // Per-mode scaling stays per mode: same source levels, different payouts.
-  assert.equal(modeA.babyHealPerUse, 20);
+  assert.equal(modeA.babyHealPerPulse, 20);
   assert.equal(modeB.healOnKill, 4);
   assert.equal(modeA.babyShieldPerUse, 20);
   assert.equal(modeB.shieldHp, 30);

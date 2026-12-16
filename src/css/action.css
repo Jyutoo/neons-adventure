@@ -37,11 +37,13 @@ button:focus-visible, a:focus-visible { outline: 3px solid #527b37; outline-offs
 .hud-left { padding: 10px 14px; border-radius: 18px; background: rgba(255,255,243,.94); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 4px 16px rgba(59,89,30,.1); }
 .hud-avatar { width: 52px; height: 52px; object-fit: contain; }
 .bars { display: grid; gap: 6px; width: 240px; }
-.hp-track, .xp-track { position: relative; height: 16px; border-radius: 999px; background: #dbe6ca; overflow: hidden; }
+.hp-track, .xp-track, .shield-track { position: relative; height: 16px; border-radius: 999px; background: #dbe6ca; overflow: hidden; }
+.shield-track[hidden] { display: none; }
+.shield-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ffe978, #ffd852); transition: width .15s linear; }
 .hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #f08a68, #d9553f); transition: width .15s linear; }
 .xp-track { height: 14px; }
 .xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #7fc95e, #4f9f48); transition: width .2s linear; }
-.hp-track span, .xp-track span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #25432b; text-shadow: 0 1px 1px rgba(255,255,243,.75); font-variant-numeric: tabular-nums; }
+.hp-track span, .xp-track span, .shield-track span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #25432b; text-shadow: 0 1px 1px rgba(255,255,243,.75); font-variant-numeric: tabular-nums; }
 .hud-center { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); text-align: center; color: var(--ink); font-weight: 900; font-size: 15px; letter-spacing: 1px; text-shadow: 0 1px 3px #fffff3; }
 .combo { margin-top: 6px; font-size: 26px; color: #e07a2f; text-shadow: 0 2px 0 #fff; opacity: 0; transition: opacity .15s ease, transform .15s ease; }
 .combo.show { opacity: 1; transform: scale(1.05); }

@@ -243,3 +243,23 @@ test('Mode A shield from dog/pig is capped instead of stacking past its listed v
   baby.element.click();
   assert.equal(plant.shield, 40, '再次大笑不能无限叠加超过 40 上限（旧实现会到 80）');
 });
+
+
+test('Mode B shield is an independent absorbing bar instead of bonus max HP', () => {
+  const { api, state } = bootAction({ dog: 7, pig: 7 });
+  const player = state.player;
+  assert.equal(state.stats.maxHp, 100, '盾牌升级不再改动最大生命');
+  assert.equal(player.maxHpBase, 100);
+  assert.equal(player.hp, 100);
+  assert.equal(player.maxShield, 420, '奶狗 7 + 奶猪 7 = 420 护盾');
+  assert.equal(player.shield, 420);
+
+  api.hurtPlayer(100);
+  assert.equal(player.hp, 100, '护盾完全吸收时生命不变');
+  assert.equal(player.shield, 320, '护盾独立扣减');
+
+  state.time = player.invulnUntil + 1;
+  api.hurtPlayer(350);
+  assert.equal(player.shield, 0, '护盾被击破');
+  closeTo(player.hp, 70, 1e-9, '溢出 30 点伤害才扣到生命');
+});

@@ -110,7 +110,7 @@ test('Mode A: egg levels only add baby uses, one per level', () => {
   }
   assert.equal(seed({ egg: MAX }).babyUses, 1 + MAX, '满级奶蛋给满次数');
   assert.equal(seed({ egg: 3 }).babyDamageMul, 1, 'egg must not touch damage');
-  assert.equal(seed({ egg: 3 }).babyHealPerUse, 0, 'egg must not add heal');
+  assert.equal(seed({ egg: 3 }).babyHealPerPulse, 0, 'egg must not add heal');
 });
 
 test('Mode A: ox/tiger/monkey share one damage curve', () => {
@@ -157,21 +157,21 @@ test('Mode A: snake/dragon run a separate, steeper DoT curve', () => {
 test('Mode A: horse/goat heal and dog/pig shield stack additively', () => {
   const { seed } = bootTower();
   const flat = seed();
-  assert.equal(flat.babyHealPerUse, 0, 'no upgrades: no heal');
+  assert.equal(flat.babyHealPerPulse, 0, 'no upgrades: no heal');
   assert.equal(flat.babyShieldPerUse, 0, 'no upgrades: no shield');
 
-  const healStep = seed({ horse: 1 }).babyHealPerUse;
+  const healStep = seed({ horse: 1 }).babyHealPerPulse;
   assert.equal(healStep, 10, '奶马 1 级应回 10 点耐久');
-  assert.equal(seed({ goat: 1 }).babyHealPerUse, healStep, '奶羊与奶马等价');
-  assert.equal(seed({ horse: 2, goat: 1 }).babyHealPerUse, healStep * 3, '马 2 + 羊 1');
-  assert.equal(seed({ horse: MAX }).babyHealPerUse, healStep * MAX, '满级奶马');
+  assert.equal(seed({ goat: 1 }).babyHealPerPulse, healStep, '奶羊与奶马等价');
+  assert.equal(seed({ horse: 2, goat: 1 }).babyHealPerPulse, healStep * 3, '马 2 + 羊 1');
+  assert.equal(seed({ horse: MAX }).babyHealPerPulse, healStep * MAX, '满级奶马');
 
   const shieldStep = seed({ dog: 1 }).babyShieldPerUse;
   assert.equal(shieldStep, 20, '奶狗 1 级应给 20 点护盾');
   assert.equal(seed({ pig: 1 }).babyShieldPerUse, shieldStep, '奶猪与奶狗等价');
   assert.equal(seed({ dog: 2, pig: 1 }).babyShieldPerUse, shieldStep * 3, '狗 2 + 猪 1');
   assert.equal(shieldStep, healStep * 2, '每级护盾必须是每级治疗的两倍');
-  assert.equal(seed({ dog: 1 }).babyHealPerUse, 0, '护盾升级不能漏进治疗');
+  assert.equal(seed({ dog: 1 }).babyHealPerPulse, 0, '护盾升级不能漏进治疗');
 });
 
 test('Mode A: rat/rabbit/rooster shrink the cooldown and clamp at the cap', () => {
@@ -207,7 +207,7 @@ test('Mode A: a save with no upgrade table stays neutral', () => {
   assert.equal(fresh.babyUses, 1);
   assert.equal(fresh.babyDamageMul, 1);
   assert.equal(fresh.babyDotMul, 1);
-  assert.equal(fresh.babyHealPerUse, 0);
+  assert.equal(fresh.babyHealPerPulse, 0);
   assert.equal(fresh.babyShieldPerUse, 0);
   assert.equal(fresh.babyCooldownMul, 1);
 
@@ -342,7 +342,7 @@ test('Mode B: horse/goat heal on kill and dog/pig shield HP reach the player', (
   const { api, seed } = bootAction();
   const flat = seed();
   assert.equal(flat.healOnKill, 0, 'no upgrades: no heal on kill');
-  assert.equal(flat.shieldHp, 0, 'no upgrades: no bonus HP');
+  assert.equal(flat.shieldHp, 0, 'no upgrades: no shield');
 
   const healStep = seed({ horse: 1 }).healOnKill;
   assert.equal(healStep, 2, '奶马 1 级击杀应回 2 HP');
@@ -358,13 +358,15 @@ test('Mode B: horse/goat heal on kill and dog/pig shield HP reach the player', (
 
   seed();
   const neutralPlayer = { ...api.state.player };
+  const neutralStatsMaxHp = api.state.stats.maxHp;
   const effects = seed({ horse: 1, dog: 2 });
   assert.equal(api.state.player.healOnKill, effects.healOnKill,
     '本局奶娃要带上刚算出的击杀回复');
-  assert.equal(api.state.player.hp - neutralPlayer.hp, effects.shieldHp,
-    '护盾血量要真的加进奶娃当前血量');
-  assert.equal(api.state.player.maxHpBase, neutralPlayer.maxHpBase + effects.shieldHp);
-  assert.equal(api.state.stats.maxHp, api.state.player.maxHpBase, '血上限要同步到本局属性');
+  assert.equal(api.state.player.maxShield, effects.shieldHp, '护盾上限来自持久升级');
+  assert.equal(api.state.player.shield, effects.shieldHp, '开局护盾充满');
+  assert.equal(api.state.player.maxHpBase, neutralPlayer.maxHpBase,
+    '盾牌升级不再改动最大生命');
+  assert.equal(api.state.stats.maxHp, neutralStatsMaxHp, '生命上限保持基础值');
 });
 
 test('Mode B: the save layer clamps levels and drops unknown characters', () => {
@@ -397,7 +399,7 @@ test('both modes read the same curve constants for the same save', () => {
   assertClose(a.babyDotMul, b.dotDamageMul, 1e-9, '两种模式的持续伤害倍率必须一致');
   assertClose(a.babyCooldownMul, b.skillCooldownMul, 1e-9, '两种模式的冷却倍率必须一致');
   // 同一张存档在两个模式里的每级权重比例：治疗 10↔2、护盾 20↔30。
-  assert.equal(a.babyHealPerUse, b.healOnKill * 5, 'Mode A 每级治疗应是 Mode B 击杀回复的 5 倍');
+  assert.equal(a.babyHealPerPulse, b.healOnKill * 5, 'Mode A 每级治疗应是 Mode B 击杀回复的 5 倍');
   assert.equal(b.shieldHp, a.babyShieldPerUse * 1.5, 'Mode B 护盾血量应是 Mode A 护盾的 1.5 倍');
 });
 

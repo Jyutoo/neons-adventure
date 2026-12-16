@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 模式B 盾牌改为独立吸收护盾条
+
+**更新类型：** 强化效果与 HUD 改造（模式B）
+
+**改动内容：** 奶狗/奶猪升级不再把 `shieldHp` 加到最大生命：奶娃基础生命固定 100，开局获得独立护盾 `（奶狗+奶猪等级）×30`；`hurtPlayer()` 先扣护盾、溢出部分再扣生命，并显示护盾受击跳字；HUD 在血条下新增独立护盾条与「护盾 x / y」数值（无护盾升级时隐藏）。同步更新强化效果测试与集成测试对旧“加血上限”语义的断言。
+
+**影响范围：** `src/js/action.js`、`src/action.html`、`src/css/action.css`、`tests/combat-upgrade.test.js`、`tests/upgrade-effects.test.js`、`tests/integration.test.js`。
+
+**验证：** 先新增失败用例（满级护盾 420、生命 100、受击 100 护盾剩 320 且生命不变、再受 350 破盾后生命 70），再实现；全量 `node --test tests/*.test.js` 216 项通过，`node --check src/js/action.js` 通过。
+
+---
+
 ## 2026-12-16 模式A 护盾设上限并修正显示比例
 
 **更新类型：** 强化效果规则修复（模式A）
