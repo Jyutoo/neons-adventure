@@ -6,6 +6,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const ProgressStore = require('../src/js/progress.js');
 const { boot, createStorage } = require('./helpers/browser-env');
 
@@ -285,4 +287,96 @@ test('upgrade cards and tower help describe the real wired effects', () => {
   for (const phrase of ['普通敌人会被直接笑倒', '大块头与奶康', '固定伤害', '5 秒', '护盾']) {
     assert.ok(help.includes(phrase), `塔防帮助缺少「${phrase}」`);
   }
+});
+
+
+test('Mode A snake shot applies poison ticks and uses venom-colored visuals', () => {
+  const { api, game } = bootTower();
+  assert.equal(api.placeUnit('snake', 0, 1), true);
+  const plant = game.plants.at(-1);
+  const zombie = addEnemy(api, 0, plant.x + 160);
+  api.updatePlants(0.5);
+  assert.equal(game.projectiles.length, 1);
+  assert.equal(game.projectiles[0].poison, true);
+  api.updateProjectiles(0.5);
+  assert.equal(10000 - zombie.hp, 16, '毒液直伤 16');
+  assert.equal(zombie.poisonUntil, game.time + 4, '命中应挂 4 秒中毒状态');
+  game.time += 0.5;
+  api.updateZombies(0.01);
+  assert.equal(10000 - zombie.hp, 20, '中毒每 0.5 秒跳 4 点伤害');
+
+  const root = path.resolve(__dirname, '..');
+  const css = fs.readFileSync(path.join(root, 'src/css/styles.css'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'src/js/game.js'), 'utf8');
+  const globRule = css.match(/\.projectile\.glob\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(globRule, /#8a3fc0|#4c1d6e/i, '毒液弹体应使用紫色系而非黄绿色');
+  assert.doesNotMatch(globRule, /#c4ee72|#609d3e/i, '不能再沿用旧绿色光球');
+  assert.match(css, /\.zombie\.poisoned/, '中毒敌人应有专属状态样式');
+  assert.match(css, /\.poison-burst/, '命中应有毒爆特效样式');
+  assert.match(js, /classList\.toggle\('poisoned', zombie\.poisonUntil > game\.time\)/);
+});
+
+
+test('Mode A monkey throws one seed per target for up to two targets in its row', () => {
+  const { api, game } = bootTower();
+  assert.equal(api.placeUnit('monkey', 0, 1), true);
+  const plant = game.plants.at(-1);
+
+  const first = addEnemy(api, 0, plant.x + 150);
+  const second = addEnemy(api, 0, plant.x + 210);
+  api.updatePlants(0.5);
+  assert.equal(game.projectiles.length, 2, '同行有 2 个敌人时各投 1 颗果核');
+  assert.notEqual(game.projectiles[0].targetId, game.projectiles[1].targetId,
+    '两颗果核应分别锁定不同目标，而不是同一目标两发');
+  assert.equal(game.projectiles[0].kind, 'seed');
+  api.updateProjectiles(0.5);
+  assert.equal(10000 - first.hp, 24);
+  assert.equal(10000 - second.hp, 24);
+
+  const single = bootTower();
+  assert.equal(single.api.placeUnit('monkey', 0, 1), true);
+  const onlyPlant = single.game.plants.at(-1);
+  addEnemy(single.api, 0, onlyPlant.x + 150);
+  single.api.updatePlants(0.5);
+  assert.equal(single.game.projectiles.length, 1, '同行只有 1 个目标时只投 1 颗');
+
+  const root = path.resolve(__dirname, '..');
+  const css = fs.readFileSync(path.join(root, 'src/css/styles.css'), 'utf8');
+  const seedRule = css.match(/\.projectile\.seed\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(seedRule, /#8a5a2b|#6f451f/i, '果核应为棕色系');
+  assert.doesNotMatch(seedRule, /#fff0a5/, '不应再是奶黄色发光球');
+  const gameJs = fs.readFileSync(path.join(root, 'src/js/game.js'), 'utf8');
+  assert.match(gameJs, /本行有 2 个目标时同时各投 1 颗/);
+});
+
+
+test('Mode B L skill is a sonic wave with a resonance status instead of fire breath', () => {
+  const { api, state } = bootAction();
+  const enemy = api.spawnEnemy('basic', state.player.x + 80);
+  enemy.hp = 10000;
+  enemy.maxHp = 10000;
+  state.player.action = 'fire';
+  state.player.actionTimer = 0;
+  state.player.hitResolved = false;
+  api.update(0.25);
+
+  assert.equal(10000 - enemy.hp, 45, '音波直接命中伤害');
+  assert.ok(enemy.resonanceUntil > state.time, '命中应附加震荡状态');
+  assert.equal(enemy.burnUntil, undefined, '不应再使用灼烧字段');
+  const beforeTick = enemy.hp;
+  state.hitstop = 0;
+  state.time += 1;
+  api.update(0.01);
+  assert.equal(beforeTick - enemy.hp, 3, '震荡每秒持续伤害 3 点');
+
+  const root = path.resolve(__dirname, '..');
+  const css = fs.readFileSync(path.join(root, 'src/css/action.css'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'src/js/action.js'), 'utf8');
+  const data = fs.readFileSync(path.join(root, 'src/js/action-data.js'), 'utf8');
+  assert.match(css, /\.sound-wave/, '应有音波视觉样式');
+  assert.match(css, /\.enemy\.resonating/, '震荡状态应有可见样式');
+  assert.doesNotMatch(css, /\.fire-breath/, '不应再保留火焰喷吐样式');
+  assert.match(js, /resolveSoundWave/);
+  assert.doesNotMatch(js, /fire-breath/);
+  assert.match(data, /resonanceDps/);
 });

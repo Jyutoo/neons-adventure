@@ -66,7 +66,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid #527b37; outline-offs
 .enemy.hurt img { filter: brightness(1.7) saturate(.6); }
 .damage-number { position: absolute; font-weight: 900; font-size: 20px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.35); animation: floatUp .7s ease-out forwards; }
 .dirt-burst { position: absolute; width: 120px; height: 36px; border-radius: 50%; background: radial-gradient(ellipse, rgba(180,140,90,.55), transparent 70%); transform: translate(-50%, -50%); animation: dustFade .5s ease-out forwards; }
-.fire-breath { position: absolute; height: 92px; border-radius: 50%; background: radial-gradient(ellipse at left, rgba(255,196,80,.95), rgba(240,120,50,.5) 55%, transparent 75%); transform: translate(-50%, -50%); animation: fireFade .35s ease-out forwards; }
+.sound-wave { position: absolute; height: 92px; border-radius: 50%; background: radial-gradient(ellipse at left, rgba(197, 255, 238, .92), rgba(92, 198, 178, .45) 55%, transparent 78%); box-shadow: 0 0 16px rgba(110, 220, 200, .35); transform: translate(-50%, -50%); animation: soundFade .35s ease-out forwards; }
+.enemy.resonating img { filter: drop-shadow(0 0 12px rgba(96, 210, 190, .85)) brightness(1.06); }
+.combat-text.sonic { color: #c7fff2; text-shadow: 0 2px 4px #0e5a50; }
 .result-card { width: min(520px, 82%); padding: 30px 32px; border-radius: 24px; background: var(--cream); border: 1px solid #e0e9d0; box-shadow: 0 24px 60px rgba(30,49,23,.2); text-align: center; }
 .result-card h2 { margin: 6px 0 12px; color: var(--ink); font-size: 30px; }
 .result-card p { margin: 0 0 20px; color: var(--muted); line-height: 1.7; }
@@ -82,7 +84,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #527b37; outline-offs
 @keyframes enemyWindup { from { transform: translateY(0); } to { transform: translateY(-4px); } }
 @keyframes floatUp { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -36px); } }
 @keyframes dustFade { from { opacity: .9; transform: translate(-50%, -50%) scale(.7); } to { opacity: 0; transform: translate(-50%, -50%) scale(1.15); } }
-@keyframes fireFade { from { opacity: .95; transform: translate(-50%, -50%) scaleX(.7); } to { opacity: 0; transform: translate(-50%, -50%) scaleX(1.1); } }
+@keyframes soundFade { from { opacity: .95; transform: translate(-50%, -50%) scaleX(.7); } to { opacity: 0; transform: translate(-50%, -50%) scaleX(1.25); } }
 
 .wave-announce { position: absolute; left: 50%; top: 32%; z-index: 14; transform: translateX(-50%); font-size: 44px; font-weight: 900; color: #fff; text-shadow: 0 4px 0 rgba(53,85,48,.35); animation: waveIn 1.6s ease forwards; pointer-events: none; }
 @keyframes waveIn { 0% { opacity: 0; transform: translate(-50%, 12px) scale(.9); } 18%, 72% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -18px) scale(1.04); } }

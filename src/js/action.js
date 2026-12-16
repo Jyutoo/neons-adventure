@@ -458,7 +458,7 @@
     sound('fire');
   }
 
-  function resolveFireBreath() {
+  function resolveSoundWave() {
     const p = state.player;
     const fire = DATA.player.fire;
     const box = {
@@ -473,13 +473,15 @@
       const height = enemyBodyHeight(enemy);
       const body = { x: enemy.x - width / 2, y: enemy.y - height, w: width, h: height };
       if (!Logic.rectsOverlap(box, body)) continue;
+      const wasResonating = enemy.resonanceUntil > state.time;
       damageEnemy(enemy, fire.damage * state.stats.fireDamageMul * state.stats.attackDamageMul, 30, p.facing);
       if (enemy.hp > 0) {
-        enemy.burnUntil = state.time + fire.burnSeconds;
-        enemy.burnTick = state.time + 1;
+        enemy.resonanceUntil = state.time + fire.resonanceSeconds;
+        enemy.resonanceTick = state.time + 1;
+        if (!wasResonating) spawnEffect('震荡', enemy.x, enemy.y - 130, 'combat-text sonic');
       }
     }
-    spawnEffect('', p.x + p.facing * (fire.range / 2), p.y - FIRE_MOUTH_OFFSET, 'fire-breath', fire.range);
+    spawnEffect('', p.x + p.facing * (fire.range / 2), p.y - FIRE_MOUTH_OFFSET, 'sound-wave', fire.range);
   }
 
   function updatePlayerAction(dt) {
@@ -527,7 +529,7 @@
       p.actionTimer += dt;
       if (!p.hitResolved && p.actionTimer >= DATA.player.fire.windup) {
         p.hitResolved = true;
-        resolveFireBreath();
+        resolveSoundWave();
       }
       if (p.actionTimer >= DATA.player.fire.windup + 0.35) {
         p.action = null;
@@ -574,8 +576,8 @@
       cooldown: 0,
       hurt: 0,
       dying: 0,
-      burnUntil: 0,
-      burnTick: 0,
+      resonanceUntil: 0,
+      resonanceTick: 0,
       el: null
     };
     state.enemies.push(enemy);
@@ -617,8 +619,8 @@
       hurt: 0,
       dying: 0,
       dead: false,
-      burnUntil: 0,
-      burnTick: 0,
+      resonanceUntil: 0,
+      resonanceTick: 0,
       el: null
     };
     state.boss = boss;
@@ -682,9 +684,9 @@
       if (boss.dying <= 0) boss.dead = true;
       return;
     }
-    if (boss.burnUntil > state.time && state.time >= boss.burnTick) {
-      boss.burnTick += 1;
-      damageEnemy(boss, DATA.player.fire.burnDps * state.player.persistentDotDamageMul, 0, 1, true);
+    if (boss.resonanceUntil > state.time && state.time >= boss.resonanceTick) {
+      boss.resonanceTick += 1;
+      damageEnemy(boss, DATA.player.fire.resonanceDps * state.player.persistentDotDamageMul, 0, 1, true);
       if (boss.hp <= 0) return;
     }
     if (!boss.phase2 && boss.hp <= boss.maxHp * DATA.boss.phase2At) {
@@ -797,9 +799,9 @@
 
   function updateEnemy(enemy, dt) {
     if (enemy.hp <= 0) { enemy.dying = Math.max(0, enemy.dying - dt); return; }
-    if (enemy.burnUntil > state.time && state.time >= enemy.burnTick) {
-      enemy.burnTick += 1;
-      damageEnemy(enemy, DATA.player.fire.burnDps * state.player.persistentDotDamageMul, 0, 1, true);
+    if (enemy.resonanceUntil > state.time && state.time >= enemy.resonanceTick) {
+      enemy.resonanceTick += 1;
+      damageEnemy(enemy, DATA.player.fire.resonanceDps * state.player.persistentDotDamageMul, 0, 1, true);
       if (enemy.hp <= 0) return;
     }
     if (enemy.hurt > 0) {
@@ -1027,6 +1029,7 @@
         : enemy.windup;
       enemy.el.classList.toggle('windup', enemy.state === 'windup' && windupRemaining < 0.3);
       enemy.el.classList.toggle('hurt', enemy.hurt > 0);
+      enemy.el.classList.toggle('resonating', enemy.resonanceUntil > state.time);
       enemy.el.classList.toggle('dying', enemy.dying > 0);
       enemy.el.style.opacity = enemy.dying > 0 ? String(Math.max(0, enemy.dying / 0.4)) : '1';
       enemy.el.querySelector('.enemy-hp > div').style.width = `${Math.max(0, enemy.hp / enemy.maxHp) * 100}%`;

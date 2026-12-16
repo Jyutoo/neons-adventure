@@ -1,5 +1,41 @@
 # 优化记录
 
+## 2026-12-16 音波改为声波视觉与震荡状态
+
+**更新类型：** 技能视觉/状态语义统一（模式B）
+
+**改动内容：** 保留「音波」名称，L 技能不再使用橙色火焰椭圆与灼烧：`resolveFireBreath()` 更名为 `resolveSoundWave()`，特效类 `.fire-breath` 改为青绿色声波 `.sound-wave`（新 `soundFade` 动画）；命中附加「震荡」状态（`resonanceUntil/resonanceTick`，每 1 秒 3 点持续伤害，仍吃 `+持续伤害` 倍率），首次命中弹出「震荡」提示，持续期间敌人带 `.resonating` 提示光效；`action-data` 配置字段改为 `resonanceDps/resonanceSeconds`。同步移除模式B 内旧 `burn*` 字段与火焰特效残留。
+
+**影响范围：** `src/js/action.js`、`src/js/action-data.js`、`src/css/action.css`、`tests/combat-upgrade.test.js`。
+
+**验证：** 先新增失败用例（音波直伤 45、命中挂震荡、每秒 3 点跳伤、CSS/JS/数据不再含火焰类并包含 `sound-wave`/`resonating`/`resonanceDps`），再实现；全量 `node --test tests/*.test.js` 220 项通过，`node --check` 通过。
+
+---
+
+## 2026-12-16 奶猴果核视觉与双目标说明
+
+**更新类型：** 角色表现与文案修正
+
+**改动内容：** `.projectile.seed` 由奶黄色发光球改为棕色果核（带投影、不规则外形），与金色奶黄资源区分；图鉴描述明确「本行有 2 个目标时同时各投 1 颗果核，只有 1 个目标时只投 1 颗」，保持按行内目标数发弹的行为并新增双目标/单目标结算测试。
+
+**影响范围：** `src/css/styles.css`、`src/js/game.js`、`tests/combat-upgrade.test.js`。
+
+**验证：** 先新增失败用例（同行两敌各中 1 颗 24 伤害且目标不同、同行单敌只发 1 颗、果核为棕色系且不再使用 `#fff0a5`），再实现；全量 `node --test tests/*.test.js` 219 项通过，`node --check src/js/game.js` 通过。
+
+---
+
+## 2026-12-16 奶蛇毒液视觉与中毒状态
+
+**更新类型：** 角色表现与视觉语义修复
+
+**改动内容：** 奶蛇弹体 `.projectile.glob` 由黄绿色光球改为紫色毒液球（含高光与不规则轮廓），与其他绿色治疗/毒圈语义区分；命中时生成 `.poison-burst` 紫色毒爆特效；中毒敌人通过 `render()` 带 `poisoned` 类显示紫色光晕，持续至 `poisonUntil` 到期。
+
+**影响范围：** `src/css/styles.css`、`src/js/game.js`、`tests/combat-upgrade.test.js`。
+
+**验证：** 先新增失败用例（毒液直伤 16、挂 4 秒中毒、每 0.5 秒跳 4 点；CSS 弹体为紫色系并移除旧绿色、存在 `.zombie.poisoned` 与 `.poison-burst`、渲染切换 `poisoned` 类），再实现；全量 `node --test tests/*.test.js` 218 项通过，`node --check src/js/game.js` 通过。
+
+---
+
 ## 2026-12-16 强化页与帮助文案同步真实效果
 
 **更新类型：** 界面文案与角色说明一致性

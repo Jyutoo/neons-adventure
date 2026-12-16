@@ -49,7 +49,7 @@
       ],
       heavy: { damage: 32, range: 100, windup: 0.18, recover: 0.3, knockback: 150, cooldown: 0.9 },
       dive: { damage: 30, range: 90, knockback: 80 },
-      fire: { damage: 45, range: 240, halfAngleDeg: 22, burnDps: 3, burnSeconds: 4, cooldown: 6, windup: 0.2 },
+      fire: { damage: 45, range: 240, halfAngleDeg: 22, resonanceDps: 3, resonanceSeconds: 4, cooldown: 6, windup: 0.2 },
       baseStats: {
         maxHp: 100,
         speed: 300,
