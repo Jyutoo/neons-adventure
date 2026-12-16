@@ -226,3 +226,58 @@ test('H-1 焦点圈样式：卡片、格子与弹窗面板有明确的 focus-vis
   const action = read('css', 'action.css');
   assert.match(action, /\.upgrade-option:focus-visible/);
 });
+
+test('H-2 五个样式表均完整降级动效：动画/过渡关闭并保留静态预警', () => {
+  for (const file of ['styles.css', 'action.css', 'menu.css', 'upgrade.css', 'action-levels.css']) {
+    const css = read('css', file);
+    const start = css.search(/@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)/);
+    assert.ok(start >= 0, `${file} 缺少 prefers-reduced-motion 规则`);
+    const block = css.slice(start).replace(/\s+/g, ' ');
+    assert.ok(/animation: ?none ?!important/.test(block), `${file} 降级规则未关闭动画`);
+    assert.ok(/transition: ?none ?!important/.test(block), `${file} 降级规则未关闭过渡`);
+  }
+  const action = read('css', 'action.css');
+  const reduceBlock = action.slice(action.search(/@media \(prefers-reduced-motion: reduce\) \{\s*\n\s*\*,/));
+  assert.match(reduceBlock, /\.enemy\.boss\.windup img \{[^}]*filter:/, '横版 Boss 蓄力预警在减动效下应有静态高亮');
+  assert.match(reduceBlock, /\.enemy\.windup img \{[^}]*filter:/, '横版敌人蓄力预警在减动效下应有静态高亮');
+  assert.match(read('css', 'menu.css'), /\.mode-card:hover[^{]*\{ transform: ?none/);
+});
+
+test('H-2 减动效下横版命中不触发顿帧与震屏，正常偏好保持原反馈', () => {
+  const makeEnv = reduced => boot({
+    files: ['progress.js', 'economy.js', 'dialog.js', 'action-data.js', 'action-logic.js', 'action.js'],
+    search: '?mode=endless',
+    globals: {
+      matchMedia: query => ({
+        matches: query.includes('prefers-reduced-motion') ? reduced : false,
+        addEventListener() {}, removeEventListener() {}
+      })
+    }
+  });
+  const normal = makeEnv(false);
+  const normalApi = normal.global.__nailong;
+  normalApi.state.sound = false;
+  normalApi.resetActionGame();
+  normalApi.state.sound = false;
+  const enemyA = normalApi.spawnEnemy('basic', 760);
+  enemyA.hp = 500;
+  normalApi.state.hitstop = 0;
+  normalApi.state.shake = 0;
+  normalApi.damageEnemy(enemyA, 12, 0, 1);
+  assert.ok(normalApi.state.hitstop > 0, '正常模式命中应触发顿帧');
+  assert.ok(normalApi.state.shake > 0, '正常模式命中应触发震屏');
+
+  const reduced = makeEnv(true);
+  const reducedApi = reduced.global.__nailong;
+  reducedApi.state.sound = false;
+  reducedApi.resetActionGame();
+  reducedApi.state.sound = false;
+  const enemyB = reducedApi.spawnEnemy('basic', 760);
+  enemyB.hp = 500;
+  reducedApi.state.hitstop = 0;
+  reducedApi.state.shake = 0;
+  reducedApi.damageEnemy(enemyB, 12, 0, 1);
+  assert.equal(enemyB.hp, 488, '减动效只关闭镜头反馈，不改变伤害');
+  assert.equal(reducedApi.state.hitstop, 0, '减动效下命中不应顿帧');
+  assert.equal(reducedApi.state.shake, 0, '减动效下命中不应震屏');
+});

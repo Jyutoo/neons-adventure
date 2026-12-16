@@ -183,8 +183,13 @@ body.touch-ui .skill-row { display: none; }
 .skill.cooling::before { color: #fff; }
 
 @media (prefers-reduced-motion: reduce) {
-  .hp-fill, .xp-fill, .combo, .hud-button, .tip-bar, .primary-button, .boss-fill, .upgrade-option { transition: none; }
-  .upgrade-option:hover { transform: none; }
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  .upgrade-option:hover, .primary-button:hover, .touch-btn:active, .touch-btn.pressed { transform: none; }
+  .combo.show { transform: none; }
+  /* 蓄力与预警不能只靠闪烁/抖动传达，减动效下改为静态高亮 */
+  .enemy.windup img { filter: drop-shadow(0 0 12px rgba(255, 160, 70, .95)) brightness(1.12); }
+  .enemy.boss.windup img { filter: drop-shadow(0 0 18px rgba(255, 80, 50, .95)) brightness(1.25); }
+  .player.hurt img { filter: brightness(1.6) sepia(.7) saturate(2.4); }
 }
 
 

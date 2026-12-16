@@ -212,5 +212,7 @@ header {
   .primary-button { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  .level-card:hover:not(.locked), .primary-button:hover:not(:disabled) { transform: none; }
+  .level-track { scroll-behavior: auto; }
 }

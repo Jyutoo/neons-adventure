@@ -1,5 +1,18 @@
 # 优化记录
 
+## 2026-12-16 全站减少动态效果适配（H-2）
+
+**更新类型：** 可访问性（`prefers-reduced-motion`）
+
+**改动内容：** 五个样式表统一补齐 `prefers-reduced-motion: reduce`：`menu.css`、`upgrade.css`、`action-levels.css`、`styles.css` 与 `action.css` 全局关闭过渡与动画（含无限循环的植物/僵尸摆动、光环脉冲、金币闪光、横版预警抖动与阶段泛光），并取消悬停/按压位移；横版蓄力预警改为静态高亮（`.enemy.windup img`、`.enemy.boss.windup img`），受击改为静态变色，避免只靠闪烁传达信息。`action.js` 新增 `prefersReducedMotion()`：减动效下命中不触发顿帧和震屏，`render()` 的镜头震动位移归零，伤害、连击等玩法数值保持不变；`game.js` 选关滚动在减动效下改为 `auto`。正常偏好下动画与命中反馈不变。
+
+**影响范围：** `src/css/styles.css`、`src/css/action.css`、`src/css/menu.css`、`src/css/upgrade.css`、`src/css/action-levels.css`、`src/js/action.js`、`src/js/game.js`（选关滚动减动效判断）、`tests/accessibility.test.js`。
+
+**验证：** 新增 2 项测试（五个样式表降级规则与静态预警断言；横版减动效命中不顿帧/震屏、正常偏好保持反馈），`node --test tests/accessibility.test.js` 8 项通过。无头 Chrome 以 `Emulation.setEmulatedMedia` 模拟 `prefers-reduced-motion: reduce` 实测：首页/塔防/横版过渡均为 `0s`、植物与光环动画为 `none`、横版命中 `hitstop=0`/`shake=0` 且伤害仍为 12；切换回 `no-preference` 后 `waveIn`/`auraPulse` 动画恢复、命中重新产生顿帧与震屏；无失败请求、无控制台错误与页面异常。
+
+---
+
+
 ## 2026-12-16 弹窗语义、焦点圈定与键盘可达性（H-1）
 
 **更新类型：** 可访问性（全站弹窗与键盘操作）

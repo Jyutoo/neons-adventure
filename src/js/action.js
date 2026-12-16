@@ -85,6 +85,11 @@
   }
   const levelFlow = mode === 'level' ? Logic.levelConfig(levelParam) : null;
 
+  function prefersReducedMotion() {
+    return typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
   function loadActionProgress() {
     return ProgressStore.load();
   }
@@ -375,8 +380,10 @@
       state.combo.count += 1;
       state.combo.timer = 2;
       state.combo.max = Math.max(state.combo.max, state.combo.count);
-      state.hitstop = Math.max(state.hitstop, 0.045);
-      state.shake = Math.max(state.shake, 0.14);
+      if (!prefersReducedMotion()) {
+        state.hitstop = Math.max(state.hitstop, 0.045);
+        state.shake = Math.max(state.shake, 0.14);
+      }
     }
     enemy.x += knockback * enemy.cfg.knockbackResist * direction;
     if (knockback > 0) sound('hit');
@@ -1558,7 +1565,7 @@
   }
 
   function render() {
-    const shakeX = state.shake > 0 ? (Math.random() - 0.5) * state.shake * 26 : 0;
+    const shakeX = !prefersReducedMotion() && state.shake > 0 ? (Math.random() - 0.5) * state.shake * 26 : 0;
     world.style.transform = `translate3d(${-state.cameraX + shakeX}px, 0, 0)`;
     parallax.forEach(el => {
       el.style.transform = `translate3d(${-state.cameraX * Number(el.dataset.factor) + shakeX * 0.4}px, 0, 0)`;

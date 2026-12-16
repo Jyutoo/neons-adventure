@@ -203,5 +203,6 @@ header {
   .upgrade-button { min-height: 42px; padding: 10px 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  .upgrade-card:hover, .upgrade-button:hover:not(:disabled) { transform: none; }
 }

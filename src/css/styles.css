@@ -654,3 +654,11 @@ body.home-open #app > .home-footer { visibility: hidden; pointer-events: none; }
   .primary-button { min-width: 0; height: 46px; font-size: 14px; padding: 0 16px; flex: 1 1 auto; }
   .secondary-button, .danger-button, .result-actions .ghost-button { height: 42px; padding: 0 14px; font-size: 13px; }
 }
+
+/* 减少动态效果：关闭循环/一次性动画与过渡，悬停不再位移，静态反馈仍可见 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  .icon-button:hover, .control-button:hover, .unit-card:hover, .back-to-menu:hover,
+  .track-arrow:hover:not(:disabled), .level-node:hover:not(.locked), .primary-button:hover,
+  .danger-button:hover, .baby-button:hover img, .custard-drop:hover { transform: none !important; }
+}

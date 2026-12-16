@@ -74,4 +74,7 @@ button:focus-visible,a:focus-visible { outline:3px solid #527b37; outline-offset
  .mode-copy strong { font-size:23px; letter-spacing:0; } .mode-copy p { margin-top:5px; font-size:11px; line-height:1.65; } .mode-arrow { display:none; }
  .menu-footer { font-size:11px; padding:15px 2px 3px; } .modal-card { padding:28px 22px; } .help-grid { grid-template-columns:1fr; }
 }
-@media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; } }
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
+  .mode-card:hover, .mode-card:active, .mode-option:hover { transform:none; }
+}
