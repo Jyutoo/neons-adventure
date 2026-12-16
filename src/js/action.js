@@ -185,6 +185,7 @@
   state.stats.maxHp = p.maxHpBase;
   state.stats.attackDamageMul *= p.persistentAttackDamageMul;
   state.stats.fireDamageMul *= p.persistentDotDamageMul;
+  state.stats.skillCooldownMul *= p.persistentSkillCooldownMul;
   state.stats.fireCooldownMul *= p.persistentSkillCooldownMul;
   state.stats.dashCooldownMul *= p.persistentSkillCooldownMul;
 
@@ -386,7 +387,7 @@
   function updateSkillHud() {
     const p = state.player;
     document.getElementById('skillJ').style.setProperty('--ratio', '0');
-    setSkillRatio(skillK, p.heavyReadyAt - state.time, DATA.player.heavy.cooldown);
+    setSkillRatio(skillK, p.heavyReadyAt - state.time, DATA.player.heavy.cooldown * state.stats.skillCooldownMul);
     setSkillRatio(skillL, p.fireReadyAt - state.time, DATA.player.fire.cooldown * state.stats.fireCooldownMul);
     setSkillRatio(skillShift, p.dashReadyAt - state.time, DATA.player.dashCooldown * state.stats.dashCooldownMul);
   }
@@ -436,7 +437,7 @@
     p.hitResolved = false;
     p.hitIds.clear();
     p.queuedCombo = false;
-    p.heavyReadyAt = state.time + DATA.player.heavy.cooldown;
+    p.heavyReadyAt = state.time + DATA.player.heavy.cooldown * state.stats.skillCooldownMul;
     sound('heavy');
   }
 
@@ -468,7 +469,7 @@
       const height = enemyBodyHeight(enemy);
       const body = { x: enemy.x - width / 2, y: enemy.y - height, w: width, h: height };
       if (!Logic.rectsOverlap(box, body)) continue;
-      damageEnemy(enemy, fire.damage * state.stats.fireDamageMul, 30, p.facing);
+      damageEnemy(enemy, fire.damage * state.stats.fireDamageMul * state.stats.attackDamageMul, 30, p.facing);
       if (enemy.hp > 0) {
         enemy.burnUntil = state.time + fire.burnSeconds;
         enemy.burnTick = state.time + 1;
@@ -510,7 +511,7 @@
         p.hitResolved = true;
         resolveAttackHit(
           DATA.player.heavy.range,
-          DATA.player.heavy.damage * state.stats.heavyDamageMul,
+          DATA.player.heavy.damage * state.stats.heavyDamageMul * state.stats.attackDamageMul,
           DATA.player.heavy.knockback * state.stats.heavyKnockbackMul
         );
       }
@@ -533,7 +534,7 @@
       if (p.onGround) {
         resolveAttackHit(
           DATA.player.dive.range * state.stats.diveRangeMul,
-          DATA.player.dive.damage * state.stats.diveDamageMul,
+          DATA.player.dive.damage * state.stats.diveDamageMul * state.stats.attackDamageMul,
           DATA.player.dive.knockback
         );
         spawnEffect('', p.x, p.y, 'dirt-burst');
@@ -936,6 +937,7 @@
     state.stats.maxHp = rp.maxHpBase;
     state.stats.attackDamageMul *= rp.persistentAttackDamageMul;
     state.stats.fireDamageMul *= rp.persistentDotDamageMul;
+    state.stats.skillCooldownMul *= rp.persistentSkillCooldownMul;
     state.stats.fireCooldownMul *= rp.persistentSkillCooldownMul;
     state.stats.dashCooldownMul *= rp.persistentSkillCooldownMul;
 
@@ -1370,6 +1372,6 @@
   window.__nailong = {
     state, spawnEnemy, spawnBoss, damageEnemy, update, updateLevelFlow,
     startScreen, hurtPlayer, gainXp, winLevel, finishEndless, resetActionGame,
-    applyModeBUpgrades, getUpgradeMultiplier
+    applyModeBUpgrades, getUpgradeMultiplier, tryHeavy, tryFire, tryDash
   };
 })();

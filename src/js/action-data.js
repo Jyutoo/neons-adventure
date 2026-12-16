@@ -58,6 +58,7 @@
         heavyKnockbackMul: 1,
         fireDamageMul: 1,
         fireCooldownMul: 1,
+        skillCooldownMul: 1,
         moveSpeedMul: 1,
         lifesteal: 0,
         doubleJump: false,

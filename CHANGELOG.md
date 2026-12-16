@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-16 横版强化攻击与冷却覆盖全部技能
+
+**更新类型：** 强化系统接线（模式B）
+
+**改动内容：** 按「强化文案真实生效」口径，持久 `attackDamageMul` 除 J 普攻外也乘入 K 重击、跳劈与 L 音波直伤；`baseStats` 新增 `skillCooldownMul` 并叠加持久冷却倍率，K 重击冷却与技能 HUD 同步缩短（与 L 音波、Shift 冲刺一致）。调试句柄补导出 `tryHeavy`、`tryFire`、`tryDash` 方便结算级测试。
+
+**影响范围：** `src/js/action.js`、`src/js/action-data.js`、新增 `tests/combat-upgrade.test.js`。
+
+**验证：** 先新增 2 项结算级失败用例（重击/跳劈/音波实际扣血随攻击强化放大到 4.15 倍；满级冷却强化把重击冷却压到 0.27s），再实现；全量 `node --test tests/*.test.js` 211 项通过，`node --check` 通过。
+
+---
+
 ## 2026-12-16 补全 Boss 蓄力预警与冲锋视觉
 
 **更新类型：** 横版 Boss 可读性修复
