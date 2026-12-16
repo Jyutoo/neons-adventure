@@ -108,7 +108,10 @@ test('G-3 横版页含七枚触控键、固定覆盖样式与触控提示切换'
   env.global.innerWidth = 844;
   env.global.innerHeight = 390;
   api.syncTouchUi();
-  assert.ok(env.document.body.classList.contains('touch-ui'));
+  assert.ok(!env.document.body.classList.contains('touch-ui'), '无触摸能力的桌面窄窗口不应显示手机虚拟按键');
+  env.global.navigator = { userAgent: 'node', maxTouchPoints: 5 };
+  api.syncTouchUi();
+  assert.ok(env.document.body.classList.contains('touch-ui'), '触摸设备横屏应显示虚拟按键');
   assert.match(env.nodes.get('tipBar').textContent, /左下移动/);
 });
 

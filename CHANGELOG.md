@@ -1,5 +1,59 @@
 # 优化记录
 
+## 2026-12-16 修复桌面端被误判为手机横屏/触控版（设备识别）
+
+**更新类型：** 设备兼容修复 / 测试
+
+**改动内容：**
+- `src/js/orientation.js`：重写 `isTouchDevice()` 与 `isMobileViewport()`。优先用 `(pointer: coarse/fine)`、`(any-pointer: fine)`、`(hover: hover)` 判定主输入方式：主指针为鼠标/触控板时即使 `navigator.maxTouchPoints > 0`（带触摸屏的 Windows 笔记本）或存在 `ontouchstart` 也按桌面处理，不再给整站加 `landscape-mode` / `force-landscape`；仅当没有精细指针/悬停能力的窄窗口才回退移动布局。手机/平板（主指针 coarse）逻辑保持不变。
+- `src/js/action.js` `syncTouchUi()`：不再仅凭 `viewport.width <= 900` 显示虚拟按键，改为 `Orientation.isTouchDevice() || (pointer: coarse) || viewport.rotated`，桌面窄窗口不再退化成手机触控界面。
+- 测试：`tests/orientation.test.js` 新增"触屏笔记本（maxTouchPoints>0 但主指针 fine）与桌面窄窗口按桌面处理"断言（含 `touch-ui` 不出现）；`tests/mobile-layout.test.js` G-3 改为窄窗口无触摸不显示虚拟按键、触摸设备横屏才显示；`tools/browser-smoke.js` 两处模拟手机窄视口的场景显式启用触摸模拟以贴合真机。
+- 验证：`node --test tests/*.test.js` 310 项全部通过；`node tools/browser-smoke.js` 9/9 通过。
+
+**影响范围：** `src/js/orientation.js`、`src/js/action.js`、`tests/orientation.test.js`、`tests/mobile-layout.test.js`、`tools/browser-smoke.js`、`CHANGELOG.md`。不改玩法、数值、素材与移动端真机逻辑。
+
+## 2026-12-16 横版奶娃动作素材一致性修复（同源脚型 / 双脚比例校正 / 另一只手冲拳）（M 批次）
+
+**更新类型：** 素材一致性修复 / 动画缺陷修复 / 测试与文档
+
+**改动内容：**
+- **M-1 定位问题**：跑步四相中 `runA/runB/runD` 来自 `run-cycle.png`（角色高 256、深棕脚型，前/后脚掌约 54×58 / 49×55），而 `runC` 来自另一张独立生成的 `run-alt.png`：角色整体偏宽（包围盒 190px vs 154–162px，躯干 +22%）、脚色偏浅（均值 RGB 174/111/34 vs 140–157/86–97/23–27）、带爪且前脚明显偏大（前脚 106×65 vs 后脚 71×30，面积比 1.77:1），因此混用素材导致 C 帧像"脚变胖"并帧间跳变；`runA/runC` 的跨步也来自不同模型，左右腿未真正交替。普攻 `punchB.png` 来自旧 `punch-alt.png`，仍是同一只手前伸，没有换手。
+- **M-2 统一跑步与冲拳素材来源**：以 `run-cycle.png` 左上格（A 帧）为基准图重新编辑生成 `source-baby-poses/run-alt.png`（同一角色模型/比例/深棕无爪脚型，仅把步态改为对侧跨步：原后蹬腿变为前伸落地、原抬膝前腿变为屈膝后踢）；以 `punch.png` 白底图为基准重新编辑生成 `source-baby-poses/punch-alt.png`（另一只手前伸、原出拳手收回到身侧且拳头可见）。旧版两张素材已覆盖废弃。`prep-baby-poses.py` 的 `RUN_FRAMES`/`SPECS` 来源不变，重新生成后 `runA–runD` 角色高 255–256、躯干宽 113/124/115/138、暗棕脚掌配色一致；`punch`/`punchB` 身高 256、站姿与双脚包围盒一致（前脚 49×37 / 后脚 50×46 与 50×45 / 49×37）。
+- **M-3 runC 双脚比例与透视校正**：`tools/prep-baby-poses.py` 新增 `_foot_components`、`_scale_masked`、`harmonize_run_c_feet`（`runC` 生成后自动执行，预乘 alpha 采样避免边缘发黑/重影）：后脚（左侧抬起）以右上脚踝为轴等比放大 7% → 52×50→55×53；前脚（右侧着地，离镜头更近可略大）以左下触地点为轴长度收到 88%、厚度增到 105% → 71×34→62×35；前/后脚长比 1.37→1.13，脚掌面积 1421 / 862，与 `runA`（1335 / 1075）同量级，消除"前脚偏大偏胖、后脚偏小"的不协调。`python tools/prep-baby-poses.py` 可重复生成且 `runC.png` 哈希稳定（`5a4c8637…`）。
+- **M-4 左右手冲拳与左右腿交替确认**：`action-pose.js` 既有 `comboIndex % 2` 选帧（第 1/3 段 `punch`、第 2 段 `punchB`）与四相等分取帧无需改逻辑；新素材下第 1 段近侧手前伸、第 2 段远侧手前伸且原出拳手收回到身侧，左右手动作完整且站姿/脚部一致；跑步循环 A（前膝抬起/后腿后蹬）→ B 通过 → C（前腿伸直落地/后腿屈膝后踢）→ D 通过，左右腿真实交替。不改任何战斗数值、命中判定、移动速度与碰撞。
+- **M-5 测试与文档**：`tests/action-pose.test.js` 资源契约补充 `run-alt.png`/`punch-alt.png` 尺寸与"`runC` 与 `runA` 不同、`punchB` 与 `punch` 不同、镜像 `run-b.png` 不存在、`harmonize_run_c_feet` 存在"断言；同步 `README.md`、`AGENTS.md`、`src/assets/baby/README.md`。验证：`python tools/prep-baby-poses.py` 可重复生成 9 帧，`node --check` 全部通过，`node --test tests/*.test.js` 全部通过，`node tools/browser-smoke.js` 9/9 通过，无头 Chrome 截图目检四个跑步帧与两帧冲拳。
+
+**影响范围：** 修改 `src/assets/source-baby-poses/run-alt.png`、`punch-alt.png`（覆盖更新），`src/assets/baby/poses/{runC,punchB}.png`（重新生成），`tools/prep-baby-poses.py`、`tests/action-pose.test.js`、`README.md`、`AGENTS.md`、`src/assets/baby/README.md`、`CHANGELOG.md`。不改 JS 逻辑、数值与样式。
+
+## 2026-12-16 横版奶娃跑步循环优化（位移同步步频 / 四相序列帧 / 髋轴与过渡）（L 批次）
+
+**更新类型：** 动作动画优化 / 素材补充 / 测试与文档
+
+**改动内容：**
+- **L-1 四相跑步序列帧与交替冲拳帧**：新增 `src/assets/source-baby-poses/run-cycle.png`（侧视跑步循环 2×2 图）、`run-alt.png`（对侧跨步补画：前腿伸直落地/后腿屈膝后踢）、`punch-alt.png`（另一只手冲拳）；`tools/prep-baby-poses.py` 增加 `RUN_FRAMES` 与 `punchB` 规格，输出 `poses/runA.png`–`runD.png`（A/B/D 取自循环图，C 用对侧跨步补画）与 `poses/punchB.png`（统一 352×304、脚底基准 `(88,144)`、面朝右）；`run.png` 保留给冲刺残影、跳跃/下落与回退。`poses/` 现共 9 帧。曾试验把下半身镜像生成对侧跑步帧，但脚掌朝向反转、髋部出现接缝，已弃用并改为补画，特此记录避免回退。
+- **L-2 步频按实际位移驱动**：`action.js` 玩家新增纯视觉字段 `runPhase/runBlend/runTurn/runFacing/runSpeedNorm`，`updatePlayer` 在 `clampPlayerX()` 后调用 `updateRunVisual`，用 `runPhase += |dx| / runStride × 2π` 推进相位，减速 `slowMul` 与移速强化自动同步，顶墙无位移不推进、顿帧后不空转；跨过触地节点生成 `run-dust` 尘土（生命周期 340ms）。移动方向、速度计算、边界钳制、碰撞与命中逻辑完全不变。
+- **L-3 跑步姿态重构**：`action-pose.js` 新增 `hipRot` 通道与参数 `runStride/runSquash/runStretch/runLeanAmp/runSkidLean/runEnterTime/runExitTime/runTurnTime/runSpeedMin/runSpeedMax`（`action-data.js` 同步，`leanRun` 8→9）；`run` 分支按相位输出触地挤压/腾空伸展、触地/腾空起伏 5.2px、髋轴前倾与转向刹车、四相等分取帧（A 跨步 → B 通过 → C 对侧跨步 → D 对侧通过，左右腿交替），`rigX` 归零；普攻 `punchPose` 按 `comboIndex % 2` 在 `punch`（第 1/3 段）与 `punchB`（第 2 段，另一只手冲拳）间交替，减动效下同样切帧但无前冲位移；减动效跑步固定 `runA` 帧与前倾、无起伏/挤压。
+- **L-4 分层样式与过渡**：`action.js` 角色 DOM 改为 `.player-shadow` + `.player-rig > .rig-lean > .rig-body-wrap > .player-sprite`；`render()` 写入 `--hip-rot` 与阴影缩放/透明度（`--shadow-s/--shadow-o`）；`action.css` 新增 `.player-shadow`、`.rig-lean`（绕 58% 髋部轴前倾）、`.run-dust` 与 `runDust` 关键帧，减动效隐藏尘土；起步/停下/转向用混合值缓动，攻击/受击/倒地优先级不变。
+- **L-5 测试与文档**：`tests/action-pose.test.js` 更新跑步纯函数断言与三连左右手交替断言（第 2 段 `punchB`），新增真实 `action.js` 集成测试（位移同步：减速/加速同比、顶墙与顿帧冻结、尘土、停下淡出、转向刹车；三连交替切帧且伤害不变）；`tools/browser-smoke.js` 更新跑步四相帧、髋轴前倾与 `--shadow-s` 断言；同步 `README.md`、`AGENTS.md`、`src/assets/baby/README.md`。验证：`node --test tests/*.test.js` 309 项通过、`node tools/browser-smoke.js` 9/9 通过，`python tools/prep-baby-poses.py` 可重复生成 9 帧。
+
+**影响范围：** 修改 `src/js/action-pose.js`、`src/js/action-data.js`、`src/js/action.js`、`src/css/action.css`、`tools/prep-baby-poses.py`、`tools/browser-smoke.js`、`tests/action-pose.test.js`、`README.md`、`AGENTS.md`、`src/assets/baby/README.md`、`CHANGELOG.md`；新增 `src/assets/source-baby-poses/{run-cycle,run-alt,punch-alt}.png`、`src/assets/baby/poses/{runA,runB,runC,runD,punchB}.png`。不改任何战斗数值、移动速度、输入方向、碰撞与结算逻辑，模式 A、首页、强化页、移动端布局逻辑不受影响。
+
+## 2026-12-16 横版奶娃改用固定画布关键帧（待机/战斗待机/跑步/挥拳/踢腿）（K 批次）
+
+**更新类型：** 动作动画重构 / 素材管线 / 缺陷修复
+
+**改动内容：**
+- **K-1 关键帧素材与加工脚本**：新增 `src/assets/source-baby-poses/{idle,run,punch,kick}.jpg` 保存四张动作参考图；新增 `tools/prep-baby-poses.py`，按饱和度 + 连通域抠出主体、剔除腿间白底空洞与脚底棚拍阴影、去白边，再按身高等比缩放到 256px（2x）并放入统一 **352×304** 透明画布（游戏内 176×152，脚底基准点 `(88,144)`、髋部中线对齐 x=88、角色统一面朝右）。生成 `src/assets/baby/poses/{idle,run,punch,kick}.png`。移除已废弃的两件式骨架素材 `body.png`、`arm.png` 与 `tools/prep-baby-rig.py`，重写 `src/assets/baby/README.md`。曾尝试把跑步帧下半身镜像生成交替步态 `run-b.png`，但脚尖朝向与上半身相反、上下半身像接反，已弃用并由单帧跑步循环替代。
+- **K-2 姿态纯函数改为帧驱动**：重写 `src/js/action-pose.js`：`poseFor(input)` 输出 `pose / stage / frame / rigX / rigY / bodyRot / bodySX / bodySY`，新增 `frames`（`idle/run/punch/kick` 路径表）与 `frameCanvas`；新增 `combat` 输入。待机为 `idle.png` 上下浮动 ±2.2px + 轻微呼吸约 2.6 秒循环；战斗待机（待机且 300px 内有存活敌人，`action.js` 计算）压低重心 0.97、前倾 4°、加快弹跳与摆动；跑动只用 `run.png` 单帧，以 3.4px 起伏、±2.4° 前倾摆动与落地挤压表现步频；普攻三连蓄力后拉（待机帧）→ `windup` 边界切到 `punch.png` 并前冲 6/7/10px → 收拳前段保留挥拳帧、后段回待机；重击蓄力 → `windup` 边界切到 `kick.png` 并前冲 13px → 收腿回待机；音波、跳劈、冲刺、跳跃/下落、受击与倒地继续复用对应帧 + 根节点变换。`DATA.player.pose` 同步为帧姿态视觉参数（`idleFloat/combat*/runSpeed/punchLunge/punchLean/punchSquash/heavyLunge/heavyLean/...`），不改变任何战斗数值。
+- **K-3 页面接入与表现**：`action.js` 的 `.player` 改为程序化创建 `.player-rig > .rig-body-wrap > img.player-sprite`，启动时预加载全部关键帧，`render()` 按 `pose.frame` 切换 `src` 并写 `data-frame` 与 `--rig-x/--rig-y/--body-rot/--body-sx/--body-sy`；`updatePlayerAction` 仍在 `actionTimer >= windup` 同帧结算伤害并生成拳风，顿帧时帧停在 `punch`/`kick`；重击改用落点踢腿弧光 `kick-arc`（不再用 `punch-arc heavy`），第三段仍为重型拳风；冲刺残影改用 `poses/run.png` 并按朝向加 `.flip`；导出 `getPlayerSpriteSrc()` 供测试/冒烟检查。`action.css` 按新画布更新 `.player-sprite`（176×152、`bottom:-8px`）、`.rig-body-wrap` 挤压/旋转、`.kick-arc` 与 `@keyframes kickArc`、`.dash-ghost` 与 `ghostFade` 的翻转变量；删除旧 `.rig-body` / `.rig-arm` 规则。
+- **K-4 测试与文档**：重写 `tests/action-pose.test.js` 覆盖待机浮动、战斗待机优先级、三连/重击 windup 帧边界、跑步单帧起伏、减动效静态规则、受击/倒地、真实 `action.js` 切帧与踢腿特效、素材尺寸/锚点/旧文件移除契约；更新 `tools/browser-smoke.js` 横版桌面场景为关键帧加载与脚底对齐、待机浮动、战斗待机、跑动起伏、挥拳/踢腿同帧命中与敌人受击反馈；同步 `README.md`、`AGENTS.md` 的素材与动作契约。
+
+**影响范围：** 新增 `src/assets/source-baby-poses/*`、`src/assets/baby/poses/*`、`tools/prep-baby-poses.py`；修改 `src/js/action-pose.js`、`src/js/action-data.js`、`src/js/action.js`、`src/css/action.css`、`tests/action-pose.test.js`、`tools/browser-smoke.js`、`README.md`、`AGENTS.md`、`CHANGELOG.md`；删除 `src/assets/baby/body.png`、`src/assets/baby/arm.png`、`tools/prep-baby-rig.py`；重写 `src/assets/baby/README.md`。不改 `game.js` / `game.html` / `styles.css` / `tower-logic.js` / `progress.js` / `economy.js` / `action-logic.js` 的规则与数值，`baby-glance.png` 与 `baby.png` 保持原样。
+
+**验证：** `python tools/prep-baby-poses.py` 可重复生成四张关键帧；修改的 JS 全部通过 `node --check`；`node --test tests/*.test.js` 全量通过；`node tools/browser-smoke.js` 9 个场景全部通过（含 1280×900 横版：四帧加载为 352×304、待机显示 176×152 且脚底基准点与 `.player` 锚点对齐 `dx≈0 / bottomGap=8`、待机变换随时间变化、战斗待机压低重心、跑动前倾起伏、蓄力帧不扣血、挥拳命中同帧切到 `punch.png` 并扣 14 血、玩家坐标不变、重击命中同帧切到 `kick.png` 并扣 32 血及 `kick-arc`/重型冲击/重型伤害数字、受击与倒地姿态切换）；无头 Chrome 截图目视检查游戏内待机、战斗待机、跑动、蓄力、向右/向左挥拳命中、踢腿命中、受击、倒地与冲刺残影。**尚未在 iOS / Android 真机逐帧验收动作手感与帧率**。
+
+---
+
 ## 2026-12-16 横版奶娃骨架动画、挥拳攻击与敌人受击反馈（J 批次）
 
 **更新类型：** 动作动画 / 战斗反馈增强 / 视觉重构

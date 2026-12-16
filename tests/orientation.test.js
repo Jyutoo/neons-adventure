@@ -148,6 +148,40 @@ test('原生锁定被拒绝或不支持时自动回退 CSS 横屏', async () => 
   assert.ok(env.document.body.classList.contains('force-landscape'));
 });
 
+test('设备识别：触屏笔记本与桌面窄窗口按桌面处理，不进入手机横屏/触控布局', () => {
+  const desktopMedia = query => ({
+    matches: /pointer:\s*fine|hover:\s*hover|any-pointer:\s*fine|any-hover:\s*hover/.test(query) && !/coarse/.test(query),
+    addEventListener() {},
+    removeEventListener() {}
+  });
+  // 带触摸屏的 Windows 笔记本：maxTouchPoints > 0，但主指针是鼠标/触控板
+  const laptop = bootOrientation({
+    innerWidth: 1280, innerHeight: 800, navigator: { userAgent: 'node', maxTouchPoints: 10 }, matchMedia: desktopMedia
+  });
+  const lo = laptop.global.GameOrientation;
+  assert.equal(lo.isTouchDevice(), false, '触屏笔记本不应被识别为触摸设备');
+  assert.equal(lo.isMobileViewport(), false);
+  assert.equal(lo.isRotated(), false);
+  assert.ok(!laptop.document.documentElement.classList.contains('force-landscape'));
+  assert.ok(!laptop.document.body.classList.contains('landscape-mode'));
+  const action = boot({
+    files: ACTION_FILES,
+    search: '?mode=endless',
+    globals: { innerWidth: 1280, innerHeight: 800, navigator: { userAgent: 'node', maxTouchPoints: 10 }, matchMedia: desktopMedia }
+  });
+  assert.ok(!action.document.body.classList.contains('touch-ui'), '触屏笔记本不应显示手机虚拟按键');
+
+  // 桌面窄窗口（屏幕缩放或半屏）同样不旋转、不套手机紧凑布局
+  const narrow = bootOrientation({
+    innerWidth: 820, innerHeight: 1000, navigator: { userAgent: 'node', maxTouchPoints: 0 }, matchMedia: desktopMedia
+  });
+  const no = narrow.global.GameOrientation;
+  assert.equal(no.isMobileViewport(), false);
+  assert.equal(no.isRotated(), false);
+  assert.ok(!narrow.document.body.classList.contains('force-landscape'));
+  assert.ok(!narrow.document.body.classList.contains('landscape-mode'));
+});
+
 test('横版接入：竖屏旋转布局不冻结、舞台按横屏缩放、操作照常', () => {
   const env = boot({
     files: ACTION_FILES,

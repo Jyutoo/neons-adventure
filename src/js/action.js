@@ -160,7 +160,13 @@
       slowMul: 0.55,
       moving: false,
       hurtUntil: 0,
-      ghostTimer: 0
+      ghostTimer: 0,
+      // 纯视觉跑步状态：只驱动关键帧循环与过渡，不参与位移/碰撞/命中计算。
+      runPhase: 0,
+      runBlend: 0,
+      runTurn: 0,
+      runFacing: 1,
+      runSpeedNorm: 1
     };
   }
 
@@ -401,14 +407,50 @@
     resetJoystick();
     document.querySelectorAll('[data-touch]').forEach(button => button.classList.remove('pressed'));
   };
+  const POSE_FRAMES = (Pose && Pose.frames) || {
+    idle: 'assets/baby/poses/idle.png',
+    run: 'assets/baby/poses/run.png',
+    runA: 'assets/baby/poses/runA.png',
+    runB: 'assets/baby/poses/runB.png',
+    runC: 'assets/baby/poses/runC.png',
+    runD: 'assets/baby/poses/runD.png',
+    punch: 'assets/baby/poses/punch.png',
+    punchB: 'assets/baby/poses/punchB.png',
+    kick: 'assets/baby/poses/kick.png'
+  };
   const playerEl = document.createElement('div');
   playerEl.className = 'player';
-  // 分件骨架：body 为去掉右臂的躯干，arm 绕肩部轴心旋转/前伸；姿态由 action-pose.js 驱动。
-  playerEl.innerHTML = '<div class="player-rig"><div class="rig-body-wrap">'
-    + '<img class="rig-body" src="assets/baby/body.png" alt="奶娃" draggable="false">'
-    + '<img class="rig-arm" src="assets/baby/arm.png" alt="" aria-hidden="true" draggable="false">'
-    + '</div></div>';
+  // 固定画布关键帧：rig 负责翻转与根位移，lean 绕髋部前倾，body-wrap 负责脚底挤压，sprite 逐帧切换。
+  const playerRig = document.createElement('div');
+  playerRig.className = 'player-rig';
+  const playerShadow = document.createElement('div');
+  playerShadow.className = 'player-shadow';
+  const playerLean = document.createElement('div');
+  playerLean.className = 'rig-lean';
+  const playerBody = document.createElement('div');
+  playerBody.className = 'rig-body-wrap';
+  const playerSprite = document.createElement('img');
+  playerSprite.className = 'player-sprite';
+  playerSprite.src = POSE_FRAMES.idle;
+  playerSprite.alt = '奶娃';
+  playerSprite.draggable = false;
+  playerBody.appendChild(playerSprite);
+  playerLean.appendChild(playerBody);
+  playerRig.appendChild(playerLean);
+  playerEl.appendChild(playerShadow);
+  playerEl.appendChild(playerRig);
   playerLayer.appendChild(playerEl);
+  let currentSpriteSrc = POSE_FRAMES.idle;
+  if (typeof Image === 'function') {
+    Object.keys(POSE_FRAMES).forEach(key => {
+      try {
+        const preload = new Image();
+        preload.src = POSE_FRAMES[key];
+      } catch (error) {
+        // 预加载失败时按需加载
+      }
+    });
+  }
 
   function effectiveViewport() {
     if (Orientation && typeof Orientation.viewport === 'function') return Orientation.viewport();
@@ -418,7 +460,11 @@
   function syncTouchUi() {
     const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
     const viewport = effectiveViewport();
-    const enabled = coarse || viewport.rotated || viewport.width <= 900;
+    const touchDevice = Orientation && typeof Orientation.isTouchDevice === 'function'
+      ? Orientation.isTouchDevice()
+      : coarse;
+    // 仅触摸设备或竖屏旋转回退时显示虚拟按键；桌面窄窗口不再退化成手机触控界面。
+    const enabled = Boolean(touchDevice || coarse || viewport.rotated);
     document.body.classList.toggle('touch-ui', enabled);
     const tip = document.getElementById('tipBar');
     if (tip) tip.textContent = enabled ? TOUCH_TIP : KEYBOARD_TIP;
@@ -448,8 +494,42 @@
     sound('jump');
   }
 
+  function updateRunVisual(p, dt, prevX, prevPhase) {
+    const cfg = DATA.player.pose || {};
+    const enterTime = Math.max(0.001, Number(cfg.runEnterTime) || 0.08);
+    const exitTime = Math.max(0.001, Number(cfg.runExitTime) || 0.12);
+    const turnTime = Math.max(0.001, Number(cfg.runTurnTime) || 0.1);
+    const stride = Math.max(1, Number(cfg.runStride) || 144);
+    const running = p.onGround && p.moving && !p.action && state.status === 'playing' && !(state.time < (p.hurtUntil || 0));
+    if (p.facing !== p.runFacing) {
+      if (running && p.runBlend > 0.25) p.runTurn = turnTime;
+      p.runFacing = p.facing;
+    }
+    p.runTurn = Math.max(0, (p.runTurn || 0) - dt);
+    if (running) {
+      const dx = Math.abs(p.x - prevX);
+      const phase = (((p.runPhase || 0) + (dx / stride) * Math.PI * 2) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      p.runPhase = phase;
+      p.runBlend = Math.min(1, (p.runBlend || 0) + dt / enterTime);
+      const baseSpeed = Math.max(1, DATA.player.speed * (state.stats.moveSpeedMul || 1));
+      const speedNorm = dx / Math.max(dt, 1e-4) / baseSpeed;
+      p.runSpeedNorm = Math.max(0.6, Math.min(1.3, Number.isFinite(speedNorm) ? speedNorm : 1));
+      const stepIndex = Math.floor(phase / Math.PI);
+      const prevStepIndex = Math.floor(prevPhase / Math.PI);
+      const crossedStep = phase < prevPhase || stepIndex !== prevStepIndex;
+      if (crossedStep && dx > 0.01 && p.runBlend > 0.6 && !prefersReducedMotion()) {
+        spawnEffect('', p.x - p.facing * 12, p.y, 'run-dust');
+      }
+    } else {
+      p.runBlend = Math.max(0, (p.runBlend || 0) - dt / exitTime);
+      p.runSpeedNorm = 1;
+    }
+  }
+
   function updatePlayer(dt) {
     const p = state.player;
+    const prevX = p.x;
+    const prevPhase = p.runPhase || 0;
     const slowed = state.time < p.slowUntil ? p.slowMul : 1;
     const speed = DATA.player.speed * state.stats.moveSpeedMul * slowed;
     let dir = 0;
@@ -481,6 +561,7 @@
       p.coyote = Math.max(0, p.coyote - dt);
     }
     clampPlayerX();
+    updateRunVisual(p, dt, prevX, prevPhase);
   }
 
   function startAttack(index) {
@@ -761,7 +842,7 @@
         const range = step.range * (isThird ? state.stats.thirdHitRangeMul : 1);
         resolveAttackHit(range, damage, step.knockback);
         if (!prefersReducedMotion()) {
-          spawnEffect('', p.x + p.facing * 58, p.y - 76, isThird ? 'punch-arc heavy' : 'punch-arc');
+          spawnEffect('', p.x + p.facing * 56, p.y - 70, isThird ? 'punch-arc heavy' : 'punch-arc');
         }
       }
       if (p.actionTimer >= p.actionTotal) {
@@ -789,7 +870,7 @@
           DATA.player.heavy.knockback * state.stats.heavyKnockbackMul
         );
         if (!prefersReducedMotion()) {
-          spawnEffect('', p.x + p.facing * 62, p.y - 82, 'punch-arc heavy');
+          spawnEffect('', p.x + p.facing * 66, p.y - 62, 'kick-arc');
         }
       }
       if (p.actionTimer >= DATA.player.heavy.windup + DATA.player.heavy.recover) {
@@ -824,7 +905,7 @@
       p.ghostTimer = (p.ghostTimer || 0) - dt;
       if (p.ghostTimer <= 0 && !prefersReducedMotion()) {
         p.ghostTimer = 0.055;
-        spawnEffect('', p.x, p.y, 'dash-ghost');
+        spawnEffect('', p.x, p.y, p.facing < 0 ? 'dash-ghost flip' : 'dash-ghost');
       }
       if (state.time >= p.dashUntil) p.action = null;
     }
@@ -1491,7 +1572,7 @@
     el.style.top = `${y}px`;
     if (width) el.style.width = `${width}px`;
     effectLayer.appendChild(el);
-    const life = className.startsWith('damage-number') ? 700 : (className === 'dash-ghost' ? 320 : 900);
+    const life = className.startsWith('damage-number') ? 700 : (className.startsWith('dash-ghost') ? 320 : (className.startsWith('run-dust') ? 340 : 900));
     setTimeout(() => el.remove(), life);
   }
 
@@ -1792,6 +1873,8 @@
     playerEl.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) translate(-50%, -100%)`;
     playerEl.classList.toggle('flip', p.facing < 0);
     playerEl.classList.toggle('invulnerable', state.time < p.invulnUntil || state.time < p.dashIframesUntil);
+    const combatRange = DATA.player.pose?.combatRange || 300;
+    const inCombat = state.enemies.some(enemy => enemy.hp > 0 && Math.abs(enemy.x - p.x) <= combatRange);
     const pose = Pose
       ? Pose.poseFor({
           action: p.action,
@@ -1800,27 +1883,37 @@
           onGround: p.onGround,
           vy: p.vy,
           moving: Boolean(p.moving),
+          runPhase: p.runPhase || 0,
+          runBlend: p.runBlend || 0,
+          runSpeedNorm: p.runSpeedNorm || 1,
+          runTurn: p.runTurn || 0,
           time: state.time,
           hurt: state.time < (p.hurtUntil || 0),
           hurtRemaining: (p.hurtUntil || 0) - state.time,
           dead: state.status === 'lost',
-          reducedMotion: prefersReducedMotion()
+          reducedMotion: prefersReducedMotion(),
+          combat: inCombat
         })
-      : { pose: 'idle', stage: 'loop', armRot: 0, armX: 0, armY: 0, armScale: 1, bodyRot: 0, bodyX: 0, bodyY: 0, bodySX: 1, bodySY: 1, rigX: 0, rigY: 0 };
+      : { pose: 'idle', stage: 'loop', frame: 'idle', rigX: 0, rigY: 0, bodyRot: 0, hipRot: 0, bodySX: 1, bodySY: 1 };
     playerEl.dataset.pose = pose.pose;
     playerEl.dataset.stage = pose.stage;
+    playerEl.dataset.frame = pose.frame;
+    const frameSrc = POSE_FRAMES[pose.frame] || POSE_FRAMES.idle;
+    if (frameSrc !== currentSpriteSrc) {
+      currentSpriteSrc = frameSrc;
+      playerSprite.src = frameSrc;
+    }
     const ps = playerEl.style;
     ps.setProperty('--rig-x', `${pose.rigX.toFixed(2)}px`);
     ps.setProperty('--rig-y', `${pose.rigY.toFixed(2)}px`);
-    ps.setProperty('--arm-rot', `${pose.armRot.toFixed(2)}deg`);
-    ps.setProperty('--arm-x', `${pose.armX.toFixed(2)}px`);
-    ps.setProperty('--arm-y', `${pose.armY.toFixed(2)}px`);
-    ps.setProperty('--arm-scale', pose.armScale.toFixed(3));
     ps.setProperty('--body-rot', `${pose.bodyRot.toFixed(2)}deg`);
-    ps.setProperty('--body-x', `${pose.bodyX.toFixed(2)}px`);
-    ps.setProperty('--body-y', `${pose.bodyY.toFixed(2)}px`);
+    ps.setProperty('--hip-rot', `${(pose.hipRot || 0).toFixed(2)}deg`);
     ps.setProperty('--body-sx', pose.bodySX.toFixed(3));
     ps.setProperty('--body-sy', pose.bodySY.toFixed(3));
+    const bounceRange = Math.max(1, Number(DATA.player.pose?.runBounce) || 6);
+    const lift = Math.min(1, Math.max(0, -pose.rigY / bounceRange));
+    ps.setProperty('--shadow-s', (1 - lift * 0.18).toFixed(3));
+    ps.setProperty('--shadow-o', (0.3 - lift * 0.12).toFixed(3));
   }
 
   let last = performance.now();
@@ -2042,6 +2135,6 @@
     DEFAULT_TOUCH_SETTINGS: { ...DEFAULT_TOUCH_SETTINGS }, TOUCH_SETTINGS_KEY,
     setJoystickAxis, openTouchSettings, closeTouchSettings, joystickAxisFromEvent,
     applyModeBUpgrades, getUpgradeMultiplier, tryHeavy, tryFire, tryDash, showHelp,
-    tryAttack, renderFrame: render
+    tryAttack, renderFrame: render, getPlayerSpriteSrc: () => playerSprite.src
   };
 })();

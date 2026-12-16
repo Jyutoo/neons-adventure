@@ -78,13 +78,14 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 .layer { position: absolute; inset: 0; }
 
 .player { position: absolute; width: 104px; height: 132px; transform-origin: 50% 100%; z-index: 3; pointer-events: none; }
-/* 分件骨架：外层负责翻转与整体前冲/升降，body-wrap 负责前倾/挤压，arm 绕肩部轴心挥拳。
-   所有变量由 action-pose.js 每帧写入；只影响表现，不参与坐标与命中判定。 */
+/* 固定画布关键帧：每帧 176×152（脚底基准点 (88,144)，角色面朝右），img 距框底 -8px 使基准点重合 p.x/p.y。
+   rig 负责翻转与根位移，lean 绕髋部前倾，body-wrap 负责脚底挤压；变量由 action-pose.js 每帧写入，只影响表现。 */
+.player-shadow { position: absolute; left: 50%; bottom: -2px; width: 78px; height: 13px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(40, 64, 32, .42) 0%, rgba(40, 64, 32, .2) 45%, rgba(40, 64, 32, 0) 72%); transform: translateX(-50%) scaleX(var(--shadow-s, 1)); opacity: var(--shadow-o, .3); pointer-events: none; }
 .player-rig { position: absolute; inset: 0; transform-origin: 50% 100%; transform: translate(var(--rig-x, 0px), var(--rig-y, 0px)); }
 .player.flip .player-rig { transform: translate(var(--rig-x, 0px), var(--rig-y, 0px)) scaleX(-1); }
-.rig-body-wrap { position: absolute; inset: 0; transform-origin: 50% 100%; transform: translate(var(--body-x, 0px), var(--body-y, 0px)) rotate(var(--body-rot, 0deg)) scale(var(--body-sx, 1), var(--body-sy, 1)); filter: drop-shadow(0 10px 8px rgba(45, 70, 40, .25)); }
-.player .rig-body { position: absolute; left: 50%; bottom: 0; height: 100%; width: auto; max-width: none; transform: translateX(-50%); }
-.player .rig-arm { position: absolute; left: 74.37px; top: 33px; width: 14.3px; height: 55.37px; max-width: none; object-fit: contain; transform-origin: 2.57px 6.23px; transform: translate(var(--arm-x, 0px), var(--arm-y, 0px)) rotate(var(--arm-rot, 0deg)) scale(var(--arm-scale, 1)); filter: drop-shadow(0 2px 2px rgba(45, 70, 40, .18)); }
+.rig-lean { position: absolute; inset: 0; transform-origin: 50% 58%; transform: rotate(var(--hip-rot, 0deg)); }
+.rig-body-wrap { position: absolute; inset: 0; transform-origin: 50% 100%; transform: rotate(var(--body-rot, 0deg)) scale(var(--body-sx, 1), var(--body-sy, 1)); filter: drop-shadow(0 10px 8px rgba(45, 70, 40, .25)); }
+.player .player-sprite { position: absolute; left: 50%; bottom: -8px; width: 176px; height: 152px; max-width: none; transform: translateX(-50%); object-fit: contain; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; pointer-events: none; }
 .player.hurt img { animation: hurtFlash .35s linear; }
 .player.invulnerable img { opacity: .55; }
 
@@ -152,9 +153,13 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 .damage-number.heavy { font-size: 30px; color: #ffe16b; text-shadow: 0 2px 0 #9a5a12, 0 4px 8px rgba(0, 0, 0, .35); letter-spacing: 1px; }
 .punch-arc { position: absolute; width: 56px; height: 46px; border-radius: 50%; border: 5px solid transparent; border-left-color: rgba(255, 255, 243, .95); border-top-color: rgba(255, 225, 107, .6); transform: translate(-50%, -50%) rotate(-25deg); animation: punchArc .22s ease-out forwards; pointer-events: none; }
 .punch-arc.heavy { width: 74px; height: 60px; border-width: 7px; }
+.kick-arc { position: absolute; width: 84px; height: 62px; border-radius: 50%; border: 6px solid transparent; border-top-color: rgba(255, 255, 243, .95); border-right-color: rgba(255, 225, 107, .8); transform: translate(-50%, -50%) rotate(10deg); animation: kickArc .26s ease-out forwards; pointer-events: none; }
 .impact-burst { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 243, .96) 0 16%, rgba(255, 225, 107, .82) 30%, rgba(255, 225, 107, 0) 66%); border: 3px solid rgba(255, 255, 243, .8); transform: translate(-50%, -50%); animation: impactPop .28s ease-out forwards; pointer-events: none; }
 .impact-burst.heavy { width: 78px; height: 78px; border-width: 4px; }
-.dash-ghost { position: absolute; width: 80px; height: 106px; background: url(../assets/baby/body.png) center bottom / contain no-repeat; transform: translate(-50%, -100%); opacity: .32; filter: saturate(.4) brightness(1.3); animation: ghostFade .3s ease-out forwards; pointer-events: none; }
+.dash-ghost { position: absolute; width: 176px; height: 152px; background: url(../assets/baby/poses/run.png) center bottom / contain no-repeat; transform: translate(-50%, calc(-100% + 8px)) scaleX(var(--ghost-flip, 1)); opacity: .32; filter: saturate(.4) brightness(1.3); animation: ghostFade .3s ease-out forwards; pointer-events: none; }
+.run-dust { position: absolute; width: 22px; height: 9px; border-radius: 50%; background: rgba(238, 224, 180, .78); filter: blur(1px); animation: runDust .34s ease-out forwards; pointer-events: none; }
+@keyframes runDust { 0% { opacity: .7; transform: translate(-50%, -50%) translateY(-2px) scale(.45); } 100% { opacity: 0; transform: translate(-50%, -50%) translateY(-15px) scale(1.25); } }
+.dash-ghost.flip { --ghost-flip: -1; }
 .dirt-burst { position: absolute; width: 120px; height: 36px; border-radius: 50%; background: radial-gradient(ellipse, rgba(180,140,90,.55), transparent 70%); transform: translate(-50%, -50%); animation: dustFade .5s ease-out forwards; }
 .sound-wave { position: absolute; height: 92px; border-radius: 50%; background: radial-gradient(ellipse at left, rgba(197, 255, 238, .92), rgba(92, 198, 178, .45) 55%, transparent 78%); box-shadow: 0 0 16px rgba(110, 220, 200, .35); transform: translate(-50%, -50%); animation: soundFade .35s ease-out forwards; }
 .enemy.resonating img { filter: drop-shadow(0 0 12px rgba(96, 210, 190, .85)) brightness(1.06); }
@@ -178,8 +183,9 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 .primary-button.ghost:hover { background: #e8f1d9; }
 .eyebrow { margin: 0; font-size: 12px; letter-spacing: 3px; font-weight: 800; color: var(--muted); }
 @keyframes punchArc { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-35deg) scale(.55); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(16deg) scale(1.15); } }
+@keyframes kickArc { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-18deg) scale(.55); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(26deg) scale(1.15); } }
 @keyframes impactPop { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.45); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.35); } }
-@keyframes ghostFade { from { opacity: .34; transform: translate(-50%, -100%) scale(1); } to { opacity: 0; transform: translate(-50%, -100%) scale(.92); } }
+@keyframes ghostFade { from { opacity: .34; transform: translate(-50%, calc(-100% + 8px)) scaleX(var(--ghost-flip, 1)) scale(1); } to { opacity: 0; transform: translate(-50%, calc(-100% + 8px)) scaleX(var(--ghost-flip, 1)) scale(.92); } }
 @keyframes enemyDown { 0% { opacity: 1; transform: translateY(0) rotate(0deg); } 100% { opacity: .3; transform: translateY(8px) rotate(-48deg); } }
 @keyframes enemyWindup { from { transform: translateY(0); } to { transform: translateY(-4px); } }
 @keyframes floatUp { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -36px); } }
@@ -235,6 +241,7 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
   .enemy.boss.windup img { filter: drop-shadow(0 0 18px rgba(255, 80, 50, .95)) brightness(1.25); }
   .enemy.hit-heavy img { filter: brightness(1.75) sepia(.35) saturate(1.8); }
   .player.hurt img { filter: brightness(1.6) sepia(.7) saturate(2.4); }
+  .run-dust { display: none; }
 }
 
 

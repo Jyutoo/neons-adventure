@@ -442,6 +442,7 @@ async function main() {
     });
 
     await step('塔防横屏矮视口（844×200）：选关主页可滚动、开始按钮可点', async () => {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await cdp.viewport(844, 200);
       await cdp.navigate(`${base}/game.html`);
       const scrolled = await cdp.evaluate(`(() => {
@@ -466,6 +467,7 @@ async function main() {
       must(scrolled.hit, '滚动后开始按钮仍不可点击');
       must(!scrolled.overflowX, '矮视口选关主页出现横向溢出');
       noErrors(cdp, '塔防矮视口');
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       return '矮视口可滚动，滚动后开始按钮可点';
     });
 
@@ -498,71 +500,140 @@ async function main() {
       return '升级空格选择与暂停 Esc 恢复通过';
     });
 
-    await step('横版桌面：奶娃分件挥拳、命中同帧与敌人受击反馈', async () => {
+    await step('横版桌面：奶娃关键帧动作、挥拳/踢腿命中同帧与敌人受击反馈', async () => {
       await cdp.viewport(1280, 900);
       await cdp.navigate(`${base}/action.html?mode=endless`);
-      const result = await cdp.evaluate(`(() => {
+      const result = await cdp.evaluate(`(async () => {
         const a = window.__nailong;
         a.state.sound = false; a.resetActionGame(); a.state.sound = false;
         a.state.spawnQueue = []; a.state.enemies = []; a.state.intermission = 9999;
         const p = a.state.player; p.x = 320; p.y = 560;
         const x0 = p.x;
+        const cfg = window.ACTION_DATA.player.pose;
         const el = document.querySelector('.player');
         const rig = el.querySelector('.player-rig');
-        const body = el.querySelector('.rig-body');
-        const arm = el.querySelector('.rig-arm');
-        a.renderFrame();
+        const sprite = el.querySelector('.player-sprite');
+        const frameSizes = {};
+        await Promise.all(Object.entries(window.ActionPose.frames).map(([key, src]) => new Promise(resolve => {
+          const img = new Image();
+          img.onload = () => { frameSizes[key] = [img.naturalWidth, img.naturalHeight]; resolve(); };
+          img.onerror = () => { frameSizes[key] = null; resolve(); };
+          img.src = src;
+        })));
+        a.state.time = 0.2; a.renderFrame();
         const idle = {
-          pose: el.dataset.pose, stage: el.dataset.stage,
-          bodyLoaded: body.complete && body.naturalWidth > 0,
-          armLoaded: arm.complete && arm.naturalWidth > 0,
-          rigDisplay: getComputedStyle(rig).display
+          pose: el.dataset.pose, stage: el.dataset.stage, frame: el.dataset.frame,
+          src: sprite.currentSrc || sprite.src,
+          loaded: sprite.complete && sprite.naturalWidth === 352,
+          transform: getComputedStyle(rig).transform,
+          rendered: [sprite.offsetWidth, sprite.offsetHeight]
         };
+        a.state.time = 0.9; a.renderFrame();
+        const idleTransform2 = getComputedStyle(rig).transform;
+        const near = a.spawnEnemy('basic', p.x + 110, { speed: 0, range: -100 });
+        near.hp = 500; near.maxHp = 500;
+        a.state.time = 0.3; a.renderFrame();
+        const combat = {
+          pose: el.dataset.pose, stage: el.dataset.stage, frame: el.dataset.frame,
+          bodySY: el.style.getPropertyValue('--body-sy'),
+          transform: getComputedStyle(rig).transform
+        };
+        a.state.enemies = a.state.enemies.filter(item => item !== near);
+        a.state.time = 0; a.renderFrame();
+        const box = el.getBoundingClientRect();
+        const sr = sprite.getBoundingClientRect();
+        const align = {
+          dx: Math.round(((sr.left + sr.width / 2) - (box.left + box.width / 2)) * 10) / 10,
+          bottomGap: Math.round((sr.bottom - box.bottom) * 10) / 10,
+          width: Math.round(sr.width), height: Math.round(sr.height)
+        };
+        a.pressTouch('ArrowRight', 7);
+        a.update(0.02); a.renderFrame();
+        const run1 = {
+          pose: el.dataset.pose, stage: el.dataset.stage, frame: el.dataset.frame,
+          src: sprite.currentSrc || sprite.src,
+          rot: el.style.getPropertyValue('--body-rot'),
+          hipRot: el.style.getPropertyValue('--hip-rot'),
+          rigY: el.style.getPropertyValue('--rig-y'),
+          shadowS: el.style.getPropertyValue('--shadow-s')
+        };
+        a.update(0.18); a.renderFrame();
+        const run2 = {
+          frame: el.dataset.frame, rigY: el.style.getPropertyValue('--rig-y'),
+          hipRot: el.style.getPropertyValue('--hip-rot'), rot: el.style.getPropertyValue('--body-rot')
+        };
+        a.releaseTouch(7);
+        a.update(0.05);
+        p.x = 360; p.action = null; p.moving = false; p.hitResolved = false;
         const enemy = a.spawnEnemy('basic', p.x + 64, { speed: 0, range: -100 });
         enemy.hp = 500; enemy.maxHp = 500;
+        const xHit = p.x;
+        a.state.time = 0.4;
         a.tryAttack();
         a.update(window.ACTION_DATA.player.combo[0].windup - 0.02); a.renderFrame();
-        const windup = { pose: el.dataset.pose, stage: el.dataset.stage, hp: enemy.hp };
+        const windup = { pose: el.dataset.pose, stage: el.dataset.stage, frame: el.dataset.frame, hp: enemy.hp, src: sprite.currentSrc || sprite.src };
         a.update(0.03); a.renderFrame();
         const effects = [...document.querySelectorAll('#effectLayer > *')].map(node => node.className);
-        const bodyRect = body.getBoundingClientRect();
-        const armRect = arm.getBoundingClientRect();
         const impact = {
-          pose: el.dataset.pose, stage: el.dataset.stage, hp: enemy.hp, x: p.x,
-          armRot: el.style.getPropertyValue('--arm-rot'),
-          rigX: el.style.getPropertyValue('--rig-x'),
-          armTransform: getComputedStyle(arm).transform,
-          armLeft: armRect.left, armRight: armRect.right, bodyRight: bodyRect.right,
+          pose: el.dataset.pose, stage: el.dataset.stage, frame: el.dataset.frame, hp: enemy.hp, x: p.x,
+          rigX: el.style.getPropertyValue('--rig-x'), bodyRot: el.style.getPropertyValue('--body-rot'),
+          src: sprite.currentSrc || sprite.src,
+          rigTransform: getComputedStyle(rig).transform,
+          spriteWidth: sprite.offsetWidth,
           hitClass: enemy.el.classList.contains('hit'),
           hitDx: parseFloat(enemy.el.style.getPropertyValue('--hit-dx')),
           hitRot: parseFloat(enemy.el.style.getPropertyValue('--hit-rot')),
           figureTransform: getComputedStyle(enemy.el.querySelector('.enemy-figure')).transform,
           effects
         };
+        enemy.hp = 600; enemy.maxHp = 600; enemy.hurt = 0; enemy.x = p.x + 64;
+        p.action = null; p.hitResolved = false; a.state.hitstop = 0;
+        document.getElementById('effectLayer').innerHTML = '';
+        a.state.time = 0.6;
+        a.tryHeavy();
+        a.update(window.ACTION_DATA.player.heavy.windup); a.renderFrame();
+        const heavy = {
+          pose: el.dataset.pose, stage: el.dataset.stage, frame: el.dataset.frame, hp: enemy.hp,
+          rigX: el.style.getPropertyValue('--rig-x'),
+          src: sprite.currentSrc || sprite.src,
+          effects: [...document.querySelectorAll('#effectLayer > *')].map(node => node.className)
+        };
+        p.action = null; a.state.hitstop = 0;
         a.hurtPlayer(5); a.renderFrame();
-        const hurt = { pose: el.dataset.pose, stage: el.dataset.stage };
+        const hurt = { pose: el.dataset.pose, stage: el.dataset.stage, frame: el.dataset.frame };
         a.state.status = 'lost'; a.renderFrame();
-        const dead = { pose: el.dataset.pose, bodyRot: parseFloat(el.style.getPropertyValue('--body-rot')) };
-        return { idle, windup, impact, hurt, dead, x0 };
+        const dead = { pose: el.dataset.pose, frame: el.dataset.frame, bodyRot: parseFloat(el.style.getPropertyValue('--body-rot')), src: sprite.currentSrc || sprite.src };
+        return { idle, idleTransform2, combat, align, run1, run2, windup, impact, heavy, hurt, dead, x0, xHit, cfg, frameSizes };
       })()`);
-      must(result.idle.pose === 'idle' && result.idle.stage === 'loop', `待机姿态异常：${JSON.stringify(result.idle)}`);
-      must(result.idle.bodyLoaded && result.idle.armLoaded, '分件立绘未成功加载');
-      must(result.windup.pose === 'punch1' && result.windup.stage === 'windup' && result.windup.hp === 500, `蓄力帧状态异常：${JSON.stringify(result.windup)}`);
       const hit = result.impact;
-      must(hit.pose === 'punch1' && hit.stage === 'impact', `命中帧姿态异常：${hit.pose}/${hit.stage}`);
+      must(Object.values(result.frameSizes).every(size => size && size[0] === 352 && size[1] === 304), `关键帧素材加载异常：${JSON.stringify(result.frameSizes)}`);
+      must(result.idle.pose === 'idle' && result.idle.stage === 'loop' && result.idle.frame === 'idle', `待机姿态异常：${JSON.stringify(result.idle)}`);
+      must(result.idle.loaded && result.idle.rendered[0] === 176 && result.idle.rendered[1] === 152, `待机关键帧未按 176×152 显示：${JSON.stringify(result.idle)}`);
+      must(/idle\.png/.test(result.idle.src), `待机素材路径异常：${result.idle.src}`);
+      must(result.idle.transform !== result.idleTransform2, '待机未做上下浮动循环');
+      must(Math.abs(result.align.dx) <= 0.5 && result.align.bottomGap === 8 && result.align.width === 176 && result.align.height === 152, `关键帧画布未对齐脚底锚点：${JSON.stringify(result.align)}`);
+      must(result.combat.pose === 'combat' && result.combat.frame === 'idle' && parseFloat(result.combat.bodySY) < 1, `战斗待机异常：${JSON.stringify(result.combat)}`);
+      must(result.run1.pose === 'run' && result.run1.stage === 'loop' && /^run[A-D]$/.test(result.run1.frame) && /run[A-D]\.png/.test(result.run1.src), `跑动四相帧异常：${JSON.stringify(result.run1)}`);
+      must(parseFloat(result.run1.hipRot) > 0 && (result.run1.rigY !== result.run2.rigY || result.run1.hipRot !== result.run2.hipRot), `跑动缺少起伏或髋轴前倾：${JSON.stringify({ a: result.run1, b: result.run2 })}`);
+      must(result.run1.frame !== result.run2.frame, `跑动应随相位切换关键帧：${result.run1.frame} → ${result.run2.frame}`);
+      must(result.windup.pose === 'punch1' && result.windup.stage === 'windup' && result.windup.frame === 'idle' && result.windup.hp === 500, `蓄力帧状态异常：${JSON.stringify(result.windup)}`);
+      must(hit.pose === 'punch1' && hit.stage === 'impact' && hit.frame === 'punch', `出拳帧状态异常：${hit.pose}/${hit.stage}/${hit.frame}`);
       must(hit.hp === 486, `挥拳命中当帧应扣 14 血：${hit.hp}`);
-      must(hit.x === result.x0, `挥拳视觉前冲不应改写玩家坐标：${hit.x} vs ${result.x0}`);
-      must(hit.armRot === '-92.00deg' && hit.rigX === '5.00px', `出拳姿态变量异常：${hit.armRot} / ${hit.rigX}`);
-      must(hit.armTransform !== 'none', '手臂未应用旋转');
-      must(hit.armLeft < hit.bodyRight && hit.armRight > hit.bodyRight + 10, `挥拳手臂未贴肩向前伸出：arm ${hit.armLeft}–${hit.armRight}, bodyRight ${hit.bodyRight}`);
+      must(hit.x === result.xHit, `挥拳视觉前冲不应改写玩家坐标：${hit.x} vs ${result.xHit}`);
+      must(hit.rigX === `${result.cfg.punchLunge[0].toFixed(2)}px` && hit.bodyRot === `${result.cfg.punchLean[0].toFixed(2)}deg`, `出拳视觉变量异常：${hit.rigX} / ${hit.bodyRot}`);
+      must(/punch\.png/.test(hit.src) && hit.spriteWidth === 176 && hit.rigTransform !== 'none', `未切到侧视挥拳帧：${hit.src}`);
       must(hit.hitClass && hit.hitDx > 0 && hit.hitRot > 0, `敌人受击反馈未生效：${JSON.stringify({ hitClass: hit.hitClass, hitDx: hit.hitDx, hitRot: hit.hitRot })}`);
       must(hit.figureTransform !== 'none', '敌人骨架未应用受击位移');
-      must(hit.effects.some(name => name.includes('impact-burst')) && hit.effects.some(name => name.includes('punch-arc')) && hit.effects.some(name => name === 'damage-number'), `命中特效缺失：${hit.effects.join(',')}`);
-      must(result.hurt.pose === 'hurt' && result.hurt.stage === 'hold', `受击姿态异常：${JSON.stringify(result.hurt)}`);
-      must(result.dead.pose === 'dead' && result.dead.bodyRot < -30, `失败倒地姿态异常：${JSON.stringify(result.dead)}`);
+      must(hit.effects.some(name => name.includes('impact-burst')) && hit.effects.some(name => name === 'punch-arc') && hit.effects.some(name => name === 'damage-number'), `命中特效缺失：${hit.effects.join(',')}`);
+      must(result.heavy.pose === 'heavy' && result.heavy.stage === 'impact' && result.heavy.frame === 'kick' && result.heavy.hp === 568, `重击踢腿帧异常：${JSON.stringify(result.heavy)}`);
+      must(result.heavy.rigX === `${result.cfg.heavyLunge.toFixed(2)}px` && /kick\.png/.test(result.heavy.src), `重击未切到踢腿帧：${result.heavy.rigX} / ${result.heavy.src}`);
+      must(result.heavy.effects.some(name => name === 'kick-arc') && result.heavy.effects.some(name => name.includes('impact-burst') && name.includes('heavy')) && result.heavy.effects.some(name => name === 'damage-number heavy'), `重击特效异常：${result.heavy.effects.join(',')}`);
+      must(!result.heavy.effects.some(name => name.includes('punch-arc')), '重击不应再出现拳风');
+      must(result.hurt.pose === 'hurt' && result.hurt.stage === 'hold' && result.hurt.frame === 'idle', `受击姿态异常：${JSON.stringify(result.hurt)}`);
+      must(result.dead.pose === 'dead' && result.dead.frame === 'idle' && result.dead.bodyRot < -30 && /idle\.png/.test(result.dead.src), `失败倒地姿态异常：${JSON.stringify(result.dead)}`);
       await noHorizontalOverflow(cdp, '横版桌面');
       noErrors(cdp, '横版动作');
-      return '分件加载、蓄力/出拳同帧判定、敌人受击与倒地姿态通过';
+      return '关键帧加载对齐、待机浮动/战斗待机、跑动四相帧与位移同步、挥拳与踢腿同帧命中、敌人受击与倒地姿态通过';
     });
 
     await step('横版手机（390×844 → 844×390）：自动横屏回退、不冻结、触控按键与移动', async () => {
@@ -679,6 +750,7 @@ async function main() {
     });
 
     await step('横版选关（390×844）与强化页（390×844）：自动横屏、渲染、无溢出', async () => {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
       await cdp.viewport(390, 844);
       await cdp.navigate(`${base}/action-levels.html`);
       const levels = await cdp.evaluate(`(() => {
@@ -720,6 +792,7 @@ async function main() {
       must(upgrade.hasBuy, '强化页未渲染购买/状态区');
       must(upgrade.canScroll, '强化页在横屏下应可纵向滚动');
       noErrors(cdp, '强化页');
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       return `选关横屏 ${levels.cards} 张（开始按钮可点）、强化 ${upgrade.cards} 张（可滚动）均无横向溢出`;
     });
   } finally {

@@ -33,13 +33,22 @@
 
   function isTouchDevice() {
     const nav = root.navigator || {};
-    return matches('(pointer: coarse)') ||
-      (Number(nav.maxTouchPoints) || 0) > 0 ||
-      'ontouchstart' in root;
+    const touchPoints = Number(nav.maxTouchPoints) || 0;
+    const coarse = matches('(pointer: coarse)');
+    const fine = matches('(pointer: fine)') || matches('(any-pointer: fine)');
+    // 桌面鼠标/触控板为主指针时按桌面处理：带触摸屏的 Windows 笔记本也会报告
+    // maxTouchPoints > 0 与 ontouchstart，不能因此把整站切成手机横屏模式。
+    if (fine) return false;
+    if (coarse) return true;
+    // 无 pointer 媒体查询环境（旧设备/测试桩）退回触摸点判断；桌面悬停设备不误判。
+    return touchPoints > 0 && !matches('(hover: hover)');
   }
 
   function isMobileViewport() {
-    return isTouchDevice() || innerWidth() <= 900;
+    if (isTouchDevice()) return true;
+    // 桌面窄窗口（屏幕缩放/半屏）具备精细指针与悬停能力时不再套用手机布局。
+    const desktopPointer = matches('(any-pointer: fine)') || matches('(any-hover: hover)');
+    return innerWidth() <= 900 && !desktopPointer;
   }
 
   function isPortrait() {
