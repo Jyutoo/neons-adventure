@@ -50,7 +50,7 @@ node tools/browser-smoke.js
 
 ## 存档、货币与解锁
 
-- `progress.js` 是唯一存档入口，页面先加载它（再加载 `economy.js`）后加载业务脚本。当前存档键为 `nailong-vs-zombies-progress-v3`；读取时按层合并 v1（`coins`）→ v2（`custard`）→ v3（`milkCoin`），旧余额全额转为奶币后删除旧键。新增字段同步维护默认值、`FIELDS`、`normalize()` 与迁移测试；旧层未携带的字段不能覆盖下层迁移值。v3 存档不得再写入 `custard` 字段。
+- `progress.js` 是唯一存档入口，页面先加载它（再加载 `economy.js`）后加载业务脚本。当前存档键为 `nailong-vs-zombies-progress-v3`；读取时按层合并 v1（`coins`）→ v2（`custard`）→ v3（`milkCoin`），旧余额全额转为奶币后删除旧键。新增字段同步维护默认值、`FIELDS`、`normalize()` 与迁移测试；旧层未携带的字段不能覆盖下层迁移值。v3 存档不得再写入 `custard` 字段。`load()` 对已规范化的 v3 只读不写（不再每次读取都 `setItem`），仅当首次建档、存在旧键或 v3 需要规范化补全时才写回；`save()` 返回是否写入成功，旧键只在 v3 写入成功（或已与合并结果等价）后才删除，落盘失败必须保留 v1/v2 以便下次重试。
 - 页面修改前读取最新存档，只改本次操作负责的字段，禁止回写陈旧整档缓存。普通更新使用 `ProgressStore.update()`，塔防用 `saveProgress(mutator)`；强化页也必须走 `ProgressStore.update()` + `GameEconomy.buyUpgrade()`；仅明确的重置操作可以清空进度。
 - 货币边界：`progress.milkCoin` 是唯一持久货币「奶币」，新玩家默认 0。奶币只能通过模式A / 模式B 通关关卡结算发放（`GameEconomy.settleTowerLevel()` / `settleActionLevel()`：首通全额、重复 30%）；失败、中途退出、无尽模式不发放，也没有开局保底、余额带入或与奶黄兑换。奶币只能在强化页经 `GameEconomy.buyUpgrade()` 消耗，并校验角色解锁、满级与余额。
 - `game.custard` 是模式A 局内资源「奶黄」，每局固定从 `GameEconomy.START_CUSTARD`（0）开始，只由局内收集 / 奶蛋 / 奶猪产出、放置角色消耗；仅当局有效，不跨关卡累计、不写回存档。`leaveToHome()` 与失败结算不改存档货币；通关只按奖励表入账奶币，局内剩余奶黄不结转。
@@ -65,7 +65,7 @@ node tools/browser-smoke.js
 - 几何统一用脚底坐标：身体区间 `[y - height, y]`。命中检查水平与纵向重叠；横版震荡波检查 `onGround`。跳跃闪避是玩法，不要改成只比水平距离。
 - `Logic.levelConfig(level)` 生成横版战斗段并追加 Boss 段，段数预览复用该配置；Boss 下标取实际 `levelFlow.screens.length - 1`。`updateLevelFlow()` 仅在 `combat` 清场推进，不能跳过 Boss 结算。
 - 肉鸽乘法升级键须进入 `MULTIPLIER_KEYS` 并有消费点。`DATA.player.fire.halfAngleDeg` 当前未使用，音波按矩形命中框实现，不是锥形。
-- `BABY_VIDEO_CROP` 绑定 `assets/baby-laugh.mp4` 原片（592×1280）；更换视频须重新标定裁切矩形并检查 canvas 帧，避免录屏界面混入角色。
+- `BABY_VIDEO_CROP` 绑定 `assets/baby-laugh.mp4` 原片（592×1280）；更换视频须重新标定裁切矩形并检查 canvas 帧，避免录屏界面混入角色。奶娃演出必须经 `startBabyPerformance()` 内的单一收尾函数释放：`ended`、`error`、`play()` 两次被拒、元数据/播放卡死兜底超时（8s 上限，metadata 到达后按 `duration + 1.5s` 收紧）以及 `stopBabyPerformances()` 都要移除容器、取消 rAF 循环、清除兜底定时器并从 `activeBabyVideos` / `activeBabyRenderers` / `activeBabyCleanups` 删除；`watchBabyPerformance` 每帧先检查 `activeBabyVideos.has(video)` 再续排。
 - 敌人素材由 `ZOMBIES[type].image` / `DATA.enemies[type].image` 读取，新增类型必须提供图片。`src/assets/enemies/` 文件名是契约；`source-*` 与 `source-enemies/` 是有意保留的原始素材，不能按未引用文件删除。8 张立绘须保持透明底 RGBA 且不能退回纯色占位（`tests/enemy-art.test.js` 校验 RGBA 与体积）；`tools/prep-enemy-art.py` 的 `gugugaga` 源图是透明底，走 `segment="alpha"` 分支。
 - 体积预算：首页庭院背景统一用 `src/assets/menu-courtyard.webp`（1536×1024，≤250KB），README 宣传图用 `docs/images/readme-banner.webp`（1942×809，≤300KB），四个样式表的 `url()` 必须指向 WebP，旧 PNG 不再保留；改动这两张图或样式引用时同步 `tests/asset-budget.test.js`。
 - 平衡与开局节奏：模式A `tower-logic.js` 的 `PACING` 是自然掉落/下落速度单一来源（首掉 2s、间隔 6s、75px/s），`levelWaveConfig(1)` 首波 16s 且首波出兵间隔 10s，奶蛋 `TYPES.egg.rate` 为 10；不要只改页面里一份。模式B 第 1 关使用 `DATA.level.firstScreens / firstPacing / firstBossHp / firstBossMods` 轻量模板（2 段战斗 + Boss，15 只杂兵、1 精英、末段 1 牛来），`levelConfig` 返回 `pacing` 与 `bossMods` 供 `startScreen` / Boss 技能读取；第 2 关起必须保留 `DATA.level.screens` 三屏模板与常规 Boss。`DATA.player.maxHp` 为 120；`updateLevelFlow()` 离开 `combat` 进入 `advance` 时按 `clearHealRatio` 回血一次，不得在 `advance` 重复结算；首次强化价格 50 与首关首通 50 对应（`economy.js`）。奶豆回血飘字按目标每秒节流（不影响多只叠加的治疗数值），`action.css` 的 `.combat-text` 基础定位/动画样式不可删除（横版仅加载 `action.css`，缺样式会退化成文档流堆在画面左侧）。相关护栏见 `tests/balance-tuning.test.js`。

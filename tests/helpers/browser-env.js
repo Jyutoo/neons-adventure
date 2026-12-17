@@ -34,8 +34,9 @@ function createNode() {
       toggle(name, force) { if (force) classes.add(name); else classes.delete(name); },
       contains(name) { return classes.has(name); }
     },
-    appendChild(child) { self.children.push(child); return child; },
-    append(...children) { children.forEach(child => self.children.push(child)); },
+    parentNode: null,
+    appendChild(child) { self.children.push(child); child.parentNode = self; return child; },
+    append(...children) { children.forEach(child => { self.children.push(child); child.parentNode = self; }); },
     play() { return Promise.resolve(); },
     pause() {},
     getContext() {
@@ -46,7 +47,18 @@ function createNode() {
         }
       };
     },
-    remove() {},
+    remove() {
+      const parent = self.parentNode;
+      if (!parent || !Array.isArray(parent.children)) return;
+      const index = parent.children.indexOf(self);
+      if (index >= 0) parent.children.splice(index, 1);
+      self.parentNode = null;
+    },
+    dispatch(type, event = {}) {
+      const list = [...(listeners.get(type) || [])];
+      const payload = { target: self, preventDefault() {}, stopPropagation() {}, ...event };
+      list.forEach(listener => listener(payload));
+    },
     addEventListener(type, listener) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(listener);

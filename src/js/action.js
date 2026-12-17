@@ -176,7 +176,6 @@
     levelFlow,
     status: 'playing',
     sound: true,
-    helpReturn: null,
     time: 0,
     cameraX: 0,
     shake: 0,
@@ -248,6 +247,7 @@
   document.querySelectorAll('[data-touch]').forEach(button => { touchButtonEls[button.dataset.touch] = button; });
   let settingsReturnStatus = null;
   let selectedControlId = null;
+  let dismissHelp = null;
   let controlDrag = null;
 
   function clampSetting(value, min, max, fallback) {
@@ -1753,12 +1753,14 @@
 
   function openOverlay(html) {
     releaseTouchInputs();
+    dismissHelp = null;
     overlay.innerHTML = html;
     document.body.classList.add('overlay-open');
     DialogA11y.open(overlay);
   }
 
   function closeOverlay() {
+    dismissHelp = null;
     overlay.innerHTML = '';
     document.body.classList.remove('overlay-open');
     DialogA11y.close(overlay);
@@ -1827,7 +1829,6 @@
     state.shake = 0;
     state.hitstop = 0;
     state.status = 'playing';
-    state.helpReturn = null;
     clearEnemyShots();
     state.stats = { ...DATA.player.baseStats };
 
@@ -2305,7 +2306,6 @@
   }
 
   function showHelp() {
-    state.helpReturn = state.status;
     state.status = 'paused';
     keys.clear();
     openOverlay(`
@@ -2319,10 +2319,13 @@
         <p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p>
         <div class="result-actions"><button id="helpClose" class="primary-button">知道了</button></div>
       </div>`);
-    document.getElementById('helpClose').addEventListener('click', () => {
-      state.helpReturn = null;
+    const dismiss = () => {
+      if (dismissHelp !== dismiss) return;
+      dismissHelp = null;
       openPauseOverlay();
-    });
+    };
+    dismissHelp = dismiss;
+    document.getElementById('helpClose').addEventListener('click', dismiss);
   }
 
   const GAME_KEYS = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'ShiftLeft', 'ShiftRight', 'KeyP', 'Escape']);
@@ -2343,6 +2346,11 @@
     if (event.repeat) return;
     initAudio();
     if (event.code === 'Escape' || event.code === 'KeyP') {
+      // 帮助弹窗是暂停菜单的下一层：Esc / P 只退回暂停菜单，不直接恢复对局。
+      if (dismissHelp) {
+        dismissHelp();
+        return;
+      }
       if (state.status === 'playing' || state.status === 'paused') togglePause();
       return;
     }

@@ -196,6 +196,57 @@ test('v2 未携带 custard 时不会覆盖 v1 的 coins', () => {
   assert.equal(result.highestCleared, 4);
 });
 
+test('load() 在 v3 已完整时只读不写，避免每次读取都落盘', () => {
+  const complete = ProgressStore.normalize({ milkCoin: 42, highestCleared: 2, selectedLevel: 3 });
+  const base = createStorage({ [V3]: JSON.stringify(complete) });
+  let writes = 0;
+  let removes = 0;
+  const storage = {
+    getItem: key => base.getItem(key),
+    setItem(key, value) { writes += 1; base.setItem(key, value); },
+    removeItem(key) { removes += 1; base.removeItem(key); }
+  };
+
+  const first = ProgressStore.load(storage);
+  const second = ProgressStore.load(storage);
+
+  assert.equal(first.milkCoin, 42);
+  assert.equal(second.milkCoin, 42);
+  assert.equal(writes, 0, '普通读取不应调用 setItem');
+  assert.equal(removes, 0, '没有旧键时不应调用 removeItem');
+});
+
+test('迁移时 v3 落盘失败：保留 v1/v2 旧键，下次读取仍能完成迁移', () => {
+  const data = {
+    [V1]: JSON.stringify({ coins: 300, highestCleared: 2 }),
+    [V2]: JSON.stringify({ custard: 600, highestCleared: 4 })
+  };
+  let failWrites = true;
+  let removes = 0;
+  const storage = {
+    getItem: key => (Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null),
+    setItem(key, value) {
+      if (failWrites) throw new Error('QuotaExceededError');
+      data[key] = String(value);
+    },
+    removeItem(key) { removes += 1; delete data[key]; }
+  };
+
+  const first = ProgressStore.load(storage);
+  assert.equal(first.milkCoin, 600);
+  assert.equal(first.highestCleared, 4);
+  assert.ok(data[V1], '落盘失败时不得删除 v1');
+  assert.ok(data[V2], '落盘失败时不得删除 v2');
+  assert.equal(removes, 0, '落盘失败时不应调用 removeItem');
+
+  failWrites = false;
+  const retried = ProgressStore.load(storage);
+  assert.equal(retried.milkCoin, 600);
+  assert.equal(data[V1], undefined);
+  assert.equal(data[V2], undefined);
+  assert.equal(JSON.parse(data[V3]).milkCoin, 600);
+});
+
 test('defaultProgress() 给出正确的初始值', () => {
   const dp = ProgressStore.defaultProgress();
   assert.equal(dp.milkCoin, 0);

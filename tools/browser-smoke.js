@@ -371,9 +371,36 @@ async function main() {
       await cdp.key('Escape', 'Escape', 27);
       const resumed = await cdp.evaluate(`(() => { const a = window.__nailongTower; return { state: a.game.state, visible: document.getElementById('modal').classList.contains('visible') }; })()`);
       must(resumed.state === 'running' && !resumed.visible, 'Esc 未从帮助回到运行中的对局');
+      const babyCleanup = await cdp.evaluate(`(async () => {
+        const a = window.__nailongTower;
+        const layer = document.getElementById('babyPerformanceLayer');
+        const originalPlay = HTMLMediaElement.prototype.play;
+        const trigger = () => {
+          const baby = a.game.babies[0];
+          baby.usesLeft = 2; baby.cooldownUntil = 0; baby.element.disabled = false;
+          a.spawnZombie('basic', 0);
+          baby.element.click();
+        };
+        HTMLMediaElement.prototype.play = () => Promise.reject(new Error('blocked'));
+        try {
+          trigger();
+          await new Promise(resolve => setTimeout(resolve, 120));
+        } finally {
+          HTMLMediaElement.prototype.play = originalPlay;
+        }
+        const afterBlocked = layer.querySelectorAll('.baby-performance').length;
+        trigger();
+        const video = layer.querySelector('.baby-performance video');
+        const hasVideo = Boolean(video);
+        if (video) video.dispatchEvent(new Event('error'));
+        const afterError = layer.querySelectorAll('.baby-performance').length;
+        return { afterBlocked, hasVideo, afterError };
+      })()`);
+      must(babyCleanup.afterBlocked === 0 && babyCleanup.hasVideo && babyCleanup.afterError === 0,
+        `奶娃演出播放被拒/加载错误后未回收：${JSON.stringify(babyCleanup)}`);
       await noHorizontalOverflow(cdp, '塔防桌面');
       noErrors(cdp, '塔防桌面');
-      return '选关主页/种植/帮助 Esc 恢复通过';
+      return '选关主页/种植/帮助 Esc 恢复/奶娃演出失败回收通过';
     });
 
     await step('塔防手机（390×844 → 844×390）：五条行完整可见、左侧两列奶家人、点选第五行种植', async () => {
@@ -542,12 +569,18 @@ async function main() {
         return { status: a.state.status, visible: overlay.classList.contains('visible'), role: overlay.getAttribute('role') };
       })()`);
       must(paused.status === 'paused' && paused.visible && paused.role === 'dialog', '暂停弹窗未打开');
+      await cdp.evaluate(`document.getElementById('pauseHelp').click()`);
+      const helpOpen = await cdp.evaluate(`(() => { const a = window.__nailong; const overlay = document.getElementById('overlay'); return { status: a.state.status, helpOpen: Boolean(overlay.querySelector('.help-card')), visible: overlay.classList.contains('visible') }; })()`);
+      must(helpOpen.status === 'paused' && helpOpen.visible && helpOpen.helpOpen, '暂停弹窗的玩法说明未打开');
+      await cdp.key('Escape', 'Escape', 27);
+      const backToPause = await cdp.evaluate(`(() => { const a = window.__nailong; const overlay = document.getElementById('overlay'); return { status: a.state.status, visible: overlay.classList.contains('visible'), pauseText: overlay.textContent.includes('游戏已暂停') }; })()`);
+      must(backToPause.status === 'paused' && backToPause.visible && backToPause.pauseText, '帮助弹窗按 Esc 未返回暂停菜单');
       await cdp.key('Escape', 'Escape', 27);
       const resumed = await cdp.evaluate(`(() => { const a = window.__nailong; return { status: a.state.status, visible: document.getElementById('overlay').classList.contains('visible') }; })()`);
       must(resumed.status === 'playing' && !resumed.visible, 'Esc 未从暂停恢复');
       await noHorizontalOverflow(cdp, '横版桌面');
       noErrors(cdp, '横版桌面');
-      return '升级空格选择与暂停 Esc 恢复通过';
+      return '升级空格选择、暂停与帮助 Esc 逐层返回通过';
     });
 
     await step('横版桌面：奶娃关键帧动作、挥拳/踢腿命中同帧与敌人受击反馈', async () => {

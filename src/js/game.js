@@ -94,6 +94,7 @@ let toastTimer;
 let audioContext;
 const activeBabyVideos = new Set();
 const activeBabyRenderers = new Map();
+const activeBabyCleanups = new Map();
 // 裁切框是 baby-laugh.mp4 的原始像素坐标（592×1280 手机录屏），
 // 取这个矩形是为了同时躲开状态栏、录屏胶囊、底部"停止"按钮和左边缘 1px 黑边。
 const BABY_VIDEO_CROP = { x: 48, y: 304, width: 504, height: 696 };
@@ -1282,11 +1283,25 @@ function removePlant(plant) {
 }
 
 function playBabyVideo(video) {
-  if (game.state !== 'running') return;
-  video.play().catch(() => {
+  if (game.state !== 'running') return Promise.resolve(false);
+  let attempt;
+  try {
+    attempt = video.play();
+  } catch {
+    attempt = Promise.reject(new Error('play failed'));
+  }
+  return Promise.resolve(attempt).then(() => true, () => {
     video.muted = true;
-    video.play().catch(() => {});
-    if (game.sound) toast('浏览器阻止了原声，本次以静音播放');
+    let retry;
+    try {
+      retry = video.play();
+    } catch {
+      return false;
+    }
+    return Promise.resolve(retry).then(() => {
+      if (game.sound) toast('浏览器阻止了原声，本次以静音播放');
+      return true;
+    }, () => false);
   });
 }
 
@@ -1363,16 +1378,20 @@ function drawBabyFrame(video, canvas, context) {
 function watchBabyPerformance(video, canvas) {
   const context = canvas.getContext('2d', { willReadFrequently: true });
   let lastTime = -1;
-  let frameId;
   const renderFrame = () => {
+    // 视频已结束或被兜底清理后立即停止续排，避免残留 rAF 循环。
+    if (!activeBabyVideos.has(video)) {
+      activeBabyRenderers.delete(video);
+      return;
+    }
     if (video.readyState >= 2 && video.currentTime !== lastTime) {
       lastTime = video.currentTime;
       drawBabyFrame(video, canvas, context);
     }
-    frameId = requestAnimationFrame(renderFrame);
+    const frameId = requestAnimationFrame(renderFrame);
     activeBabyRenderers.set(video, frameId);
   };
-  frameId = requestAnimationFrame(renderFrame);
+  const frameId = requestAnimationFrame(renderFrame);
   activeBabyRenderers.set(video, frameId);
 }
 
@@ -1400,13 +1419,40 @@ function startBabyPerformance(row) {
   container.append(canvas, video);
   $('babyPerformanceLayer').appendChild(container);
   activeBabyVideos.add(video);
-  video.addEventListener('ended', () => {
+
+  // 单一收尾入口：正常结束、加载/解码错误、自动播放被拒、播放卡死超时都走这里，
+  // 保证容器、rAF 循环、兜底定时器与活动记录一起释放。
+  let finished = false;
+  let fallbackTimer = null;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+    fallbackTimer = null;
+    activeBabyCleanups.delete(video);
     cancelBabyRender(video);
     activeBabyVideos.delete(video);
+    try { video.pause(); } catch {}
     container.remove();
+  };
+  const scheduleFallback = ms => {
+    if (finished) return;
+    if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+    fallbackTimer = setTimeout(finish, ms);
+  };
+  activeBabyCleanups.set(video, finish);
+  video.addEventListener('ended', finish, { once: true });
+  video.addEventListener('error', finish, { once: true });
+  // 原片约 3.9s：元数据到达后按实际时长 + 余量收紧兜底；metadata 一直不来时由 8s 兜底回收。
+  video.addEventListener('loadedmetadata', () => {
+    const durationMs = Number.isFinite(video.duration) ? video.duration * 1000 : 0;
+    if (durationMs > 0) scheduleFallback(Math.min(8000, Math.max(2500, durationMs + 1500)));
   }, { once: true });
+  scheduleFallback(8000);
   watchBabyPerformance(video, canvas);
-  playBabyVideo(video);
+  playBabyVideo(video).then(played => {
+    if (!played && game.state === 'running') finish();
+  });
 }
 
 function pauseBabyPerformances() {
@@ -1414,17 +1460,24 @@ function pauseBabyPerformances() {
 }
 
 function resumeBabyPerformances() {
-  activeBabyVideos.forEach(playBabyVideo);
+  activeBabyVideos.forEach(video => {
+    playBabyVideo(video).then(played => {
+      if (played || game.state !== 'running') return;
+      const finish = activeBabyCleanups.get(video);
+      if (finish) finish();
+    });
+  });
 }
 
 function stopBabyPerformances() {
+  [...activeBabyCleanups.values()].forEach(finish => finish());
   activeBabyVideos.forEach(video => {
-    video.pause();
-    video.currentTime = 0;
+    try { video.pause(); } catch {}
     cancelBabyRender(video);
   });
   activeBabyVideos.clear();
   activeBabyRenderers.clear();
+  activeBabyCleanups.clear();
   $('babyPerformanceLayer').innerHTML = '';
 }
 

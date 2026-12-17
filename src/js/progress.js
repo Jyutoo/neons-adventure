@@ -161,29 +161,61 @@
     return merged;
   }
 
-  function readJson(storage, key) {
+  function readRaw(storage, key) {
     try {
-      return JSON.parse(storage.getItem(key));
+      return storage.getItem(key);
     } catch {
       return null;
     }
   }
 
+  function parseJson(raw) {
+    if (raw === null || raw === undefined) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+
+  function readJson(storage, key) {
+    return parseJson(readRaw(storage, key));
+  }
+
+  function hasKey(storage, key) {
+    try {
+      return storage.getItem(key) !== null;
+    } catch {
+      return false;
+    }
+  }
+
+  // 返回是否真正写入成功，供迁移逻辑决定能否安全删除旧键。
   function save(progress, storage) {
     try {
       (storage || localStorage).setItem(SAVE_KEY, JSON.stringify(progress));
-    } catch {}
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function load(storage) {
     const store = storage || localStorage;
     const rawV1 = readJson(store, V1_SAVE_KEY);
     const rawV2 = readJson(store, V2_SAVE_KEY);
-    const progress = normalize(mergeProgress(rawV1, rawV2, readJson(store, SAVE_KEY)));
-    save(progress, store);
+    const rawV3Text = readRaw(store, SAVE_KEY);
+    const rawV3 = parseJson(rawV3Text);
+    const progress = normalize(mergeProgress(rawV1, rawV2, rawV3));
+    const serialized = JSON.stringify(progress);
+    const validV3 = Boolean(rawV3 && typeof rawV3 === 'object');
+    const upToDate = validV3 && rawV3Text === serialized;
+    // 普通读取不产生写入；仅在首次建档、旧档迁移或 v3 需要规范化补全时才落盘，
+    // 且旧键只在 v3 写入成功（或已与合并结果一致）后才删除，避免落盘失败时丢失数据。
+    if (!upToDate && !save(progress, store)) return progress;
     try {
-      if (rawV1) store.removeItem(V1_SAVE_KEY);
-      if (rawV2) store.removeItem(V2_SAVE_KEY);
+      if (hasKey(store, V1_SAVE_KEY)) store.removeItem(V1_SAVE_KEY);
+      if (hasKey(store, V2_SAVE_KEY)) store.removeItem(V2_SAVE_KEY);
     } catch {}
     return progress;
   }

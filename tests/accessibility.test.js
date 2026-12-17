@@ -331,3 +331,63 @@ test('H-3 字号下限：正文与说明抬到 12–13px，辅助标签不再低
   assert.match(menu, /\.mode-copy p \{ margin-top:5px; font-size:13px;/);
   assert.match(menu, /\.menu-footer \{ font-size:12px;/);
 });
+
+test('动作模式帮助弹窗按 Esc / P 返回暂停菜单，而不是直接恢复对局', () => {
+  const ACTION_FILES = ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action-pose.js', 'action.js'];
+  const keyListeners = [];
+  const env = boot({
+    files: ACTION_FILES,
+    search: '?mode=endless',
+    globals: {
+      matchMedia: query => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      addEventListener(type, listener) { if (type === 'keydown') keyListeners.push(listener); },
+      removeEventListener(type, listener) {
+        if (type !== 'keydown') return;
+        const index = keyListeners.indexOf(listener);
+        if (index >= 0) keyListeners.splice(index, 1);
+      }
+    }
+  });
+  const api = env.global.__nailong;
+  api.state.sound = false;
+  api.resetActionGame();
+  api.state.sound = false;
+  api.state.spawnQueue = [];
+  api.state.enemies = [];
+  api.state.intermission = 9999;
+  const overlay = env.document.getElementById('overlay');
+  const press = code => {
+    const event = {
+      code,
+      key: code === 'Escape' ? 'Escape' : code,
+      repeat: false,
+      target: null,
+      preventDefault() {},
+      stopPropagation() {}
+    };
+    [...keyListeners].forEach(listener => listener(event));
+  };
+
+  press('Escape');
+  assert.equal(api.state.status, 'paused', 'Esc 应先进入暂停');
+  assert.ok(overlay.innerHTML.includes('游戏已暂停'));
+
+  api.showHelp();
+  assert.equal(api.state.status, 'paused');
+  assert.ok(overlay.innerHTML.includes('help-card'), '玩法说明应已打开');
+  assert.ok(!overlay.innerHTML.includes('游戏已暂停'));
+
+  press('Escape');
+  assert.equal(api.state.status, 'paused', '帮助态按 Esc 不应直接恢复游戏');
+  assert.ok(overlay.classList.contains('visible'));
+  assert.ok(overlay.innerHTML.includes('游戏已暂停'), 'Esc 应回到暂停菜单');
+
+  api.showHelp();
+  press('KeyP');
+  assert.equal(api.state.status, 'paused', '帮助态按 P 也应返回暂停菜单');
+  assert.ok(overlay.innerHTML.includes('游戏已暂停'));
+
+  press('Escape');
+  assert.equal(api.state.status, 'playing', '暂停菜单上按 Esc 才恢复对局');
+  assert.equal(overlay.classList.contains('visible'), false, '恢复后弹窗应关闭');
+});

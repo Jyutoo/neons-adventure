@@ -1,5 +1,17 @@
 # 优化记录
 
+## 2026-12-17 审查修复（一）：奶娃演出失败回收、存档只读不写与迁移安全、帮助 Esc 逐层返回（P 批次）
+
+**更新类型：** 缺陷修复 / 健壮性 / 测试
+
+**改动内容：**
+- **P-1 模式A 奶娃演出失败兜底**：`src/js/game.js` 的 `startBabyPerformance()` 改为单一 `finish()` 收尾，统一处理 `ended`、`error`、`play()` 两次被拒（自动播放拦截）、视频卡死兜底超时（默认 8s，`loadedmetadata` 到达后按 `min(8s, max(2.5s, duration + 1.5s))` 收紧）与 `stopBabyPerformances()`；收尾时移除演出容器、调用 `video.pause()`、取消 rAF、清除兜底定时器并清理 `activeBabyVideos`/`activeBabyRenderers`/新增的 `activeBabyCleanups`。`playBabyVideo()` 改为返回 `Promise<boolean>`（静音重试成功才提示“本次以静音播放”，两次均失败返回 false），`resumeBabyPerformances()` 恢复播放失败时同样触发收尾；`watchBabyPerformance()` 每帧先确认 `activeBabyVideos.has(video)` 再续排 rAF，避免残留循环。玩法数值与演出命中伤害不变。
+- **P-2 存档读取只读不写与迁移安全**：`src/js/progress.js` 的 `save()` 返回是否写入成功；`load()` 增加 `readRaw`/`parseJson`/`hasKey`，当 `store.getItem(v3)` 与规范化后的 `JSON.stringify(progress)` 完全一致时不再写回（普通页面读取零 `setItem`），仅首次建档、存在 v1/v2 旧键、损坏档或 v3 需要规范化补全（如陈旧 `unlocked`、负数 `endlessBest.wave`）时落盘；写盘失败时直接返回合并结果且不删除 v1/v2，旧键只在 v3 写入成功或已与合并结果等价后删除（含损坏旧键清理）。
+- **P-3 模式B 帮助弹窗 Esc 逐层返回**：`src/js/action.js` 移除 `state.helpReturn`，新增模块内 `dismissHelp` 收尾回调：`showHelp()` 打开帮助时登记，暂停菜单的“知道了”(`#helpClose`) 与 `Esc`/`P` 都只退回暂停菜单（`openPauseOverlay()`），不再直接恢复对局；`openOverlay()`/`closeOverlay()` 重置该回调，暂停菜单上再按 `Esc`/`P` 仍恢复游戏。
+- **P-4 测试与文档**：新增 `tests/baby-performance.test.js`（`error`、`ended`、`play()` 被拒、兜底超时、重开清理五条用例）；`tests/save-migration.test.js` 新增“v3 已完整时只读不写”“写盘失败保留旧键并可重试迁移”；`tests/accessibility.test.js` 新增帮助弹窗 `Esc`/`P` 返回暂停菜单；`tests/helpers/browser-env.js` 的 DOM 桩补齐 `parentNode`、`remove()` 与 `dispatch()`；`tools/browser-smoke.js` 塔防桌面场景增加播放被拒与 `error` 回收断言，横版桌面场景增加“暂停→玩法说明→Esc 回暂停菜单→Esc 恢复”断言；同步 `AGENTS.md`。验证：`node --check` 全部通过，`node --test tests/*.test.js` 全部通过，`node tools/browser-smoke.js` 全部场景通过。
+
+**影响范围：** 修改 `src/js/game.js`、`src/js/progress.js`、`src/js/action.js`、`tests/baby-performance.test.js`（新增）、`tests/save-migration.test.js`、`tests/accessibility.test.js`、`tests/helpers/browser-env.js`、`tools/browser-smoke.js`、`AGENTS.md`、`CHANGELOG.md`。不改变玩法数值、关卡配置、存档结构、界面布局与既有正常路径行为。
+
 ## 2026-12-16 模式二二段跳气流特效 + 强度平衡调整（O 批次）
 
 **更新类型：** 表现增强 / 平衡调整 / 测试与文档
