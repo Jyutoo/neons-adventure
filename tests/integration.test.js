@@ -445,8 +445,8 @@ test('Integration: the seven-level ladder charges every rendered price and then 
     assert.equal(stored(save).upgrades.egg, i + 1);
   }
 
-  assert.deepEqual(prices, [50, 200, 400, 800, 1600, 3200, 6400], 'costs escalate per level, never flat');
-  assert.equal(100000 - stored(save).milkCoin, 12650, 'one character to max costs 12,650');
+  assert.deepEqual(prices, [50, 100, 200, 350, 550, 800, 1100], 'costs escalate per level, never flat');
+  assert.equal(100000 - stored(save).milkCoin, 3150, 'one character to max costs 3,150');
   assert.equal(stored(save).upgrades.egg, ProgressStore.MAX_UPGRADE_LEVEL);
 
   const maxed = upgradeCard(env, 'egg');
@@ -454,16 +454,17 @@ test('Integration: the seven-level ladder charges every rendered price and then 
   assert.doesNotMatch(maxed.innerHTML, /data-upgrade="egg"/, 'a maxed card offers no button');
   env.global.upgradeCharacter('egg');
   assert.equal(stored(save).upgrades.egg, ProgressStore.MAX_UPGRADE_LEVEL, 'max stays max');
-  assert.equal(stored(save).milkCoin, 100000 - 12650, 'the refused purchase is free');
+  assert.equal(stored(save).milkCoin, 100000 - 3150, 'the refused purchase is free');
 });
 
-test('Integration: maxing the whole roster costs 13 x 12,650 through the shop', () => {
+test('Integration: maxing the whole roster costs 10 x 3,150 + one shared cooldown ladder', () => {
   const save = seedV3({ milkCoin: 200000, highestCleared: ProgressStore.MAX_LEVEL, selectedLevel: ProgressStore.MAX_LEVEL });
   const env = bootShop(save);
   const wallet = () => stored(save).milkCoin;
+  const cooldownKeys = ['rat', 'rabbit', 'rooster'];
 
   let spent = 0;
-  for (const key of ProgressStore.ALL_UNITS) {
+  for (const key of ProgressStore.ALL_UNITS.filter(key => !cooldownKeys.includes(key))) {
     const card = upgradeCard(env, key);
     assert.match(card.innerHTML, new RegExp(`data-upgrade="${key}"`), `${key} must be purchasable once the track is cleared`);
     for (let i = 0; i < ProgressStore.MAX_UPGRADE_LEVEL; i++) {
@@ -476,8 +477,26 @@ test('Integration: maxing the whole roster costs 13 x 12,650 through the shop', 
     assert.equal(ProgressStore.upgradeLevel(stored(save), key), ProgressStore.MAX_UPGRADE_LEVEL);
   }
 
-  assert.equal(spent, 164450, 'thirteen characters to max cost 13 × 12,650');
+  // 鼠 / 兔 / 鸡三线共享 7 级：任意分配都按合计等级收费，三张卡显示同一价格。
+  const plan = ['rat', 'rabbit', 'rat', 'rooster', 'rabbit', 'rat', 'rooster'];
+  for (const [index, key] of plan.entries()) {
+    const rendered = ['rat', 'rabbit', 'rooster'].map(k => renderedPrice(upgradeCard(env, k)));
+    assert.equal(new Set(rendered).size, 1, '三张冷却卡应显示同一个共享下一级价格');
+    const before = wallet();
+    env.global.upgradeCharacter(key);
+    assert.equal(before - wallet(), rendered[0], `shared step ${index + 1} charged the rendered price`);
+    spent += rendered[0];
+  }
+  for (const key of cooldownKeys) {
+    assert.doesNotMatch(upgradeCard(env, key).innerHTML, /data-upgrade=/, `${key} 在共享冷却封顶后不可再买`);
+    assert.match(upgradeCard(env, key).innerHTML, /已达上限/);
+  }
+  const frozen = wallet();
+  for (const key of cooldownKeys) env.global.upgradeCharacter(key);
+  assert.equal(wallet(), frozen, '冷却封顶后继续购买不扣奶币');
+  assert.equal(spent, 31500 + 3150, '10 个独立角色各 3,150 + 共享冷却 3,150 = 34,650');
   assert.equal(wallet(), 200000 - spent);
+  assert.equal(ProgressStore.load(save).upgrades.rat + ProgressStore.load(save).upgrades.rabbit + ProgressStore.load(save).upgrades.rooster, 7);
 });
 
 test('Integration: an unaffordable upgrade is refused without touching the save', () => {
@@ -535,7 +554,7 @@ test('Integration: baby cooldown needs no background timer and re-enables on ren
 
 test('Integration: all twelve tower levels report their waves through the page', () => {
   const { api } = bootTower();
-  const expectedWaves = [5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 10];
+  const expectedWaves = [5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8];
   let previous = 0;
 
   expectedWaves.forEach((waves, index) => {
@@ -546,7 +565,7 @@ test('Integration: all twelve tower levels report their waves through the page',
     previous = waves;
   });
 
-  assert.equal(api.levelWaveCount(200), 10, 'the final wave count holds past the track');
+  assert.equal(api.levelWaveCount(200), 8, 'the final wave count holds past the track');
   assert.equal(api.enemyTypesForLevel(12).includes('boss'), true, 'only the final level runs a boss');
   assert.equal(api.enemyTypesForLevel(11).includes('boss'), false);
   assert.equal(api.difficultyLabel(12), 'BOSS 关');
@@ -579,8 +598,8 @@ test('Integration: the reward ladder grows with the level and repeats pay less',
     assert.ok(api.repeatReward(level) < api.firstClearReward(level), `level ${level} repeat < first clear`);
     assert.ok(api.firstClearReward(level) > 0);
     if (level > 1) {
-      assert.equal(api.firstClearReward(level) - api.firstClearReward(level - 1), 15,
-        `level ${level} should pay 15 more than level ${level - 1}`);
+      assert.equal(api.firstClearReward(level) - api.firstClearReward(level - 1), 10 * level + 5,
+        `level ${level} grows the first-clear reward quadratically`);
     }
   }
 });
@@ -614,11 +633,12 @@ test('Integration: a deep endless run opens the whole Mode B track, junk never d
   assert.equal(stored(broken.save).endlessBest.wave, 0, 'the store floors the record itself');
 });
 
-test('Integration: winning a Mode B level marks it cleared on the level-select page', () => {
+test('Integration: winning a Mode B level records only that level as cleared', () => {
   const save = seedV3({ milkCoin: 500, endlessBest: { wave: 12 } });
   const action = bootAction(save, '?mode=level&level=3');
   action.api.winLevel();
   assert.equal(stored(save).actionHighestCleared, 3);
+  assert.deepEqual(stored(save).actionCleared, [3], '只记录真实通关的第 3 关');
   assert.equal(stored(save).milkCoin, 500 + GameEconomy.firstClearReward(3),
     'a Mode B level win pays its first-clear milkCoin reward');
   assert.match(node(action.env, 'overlay').innerHTML, /首次通关奖励.*奶币/);
@@ -626,11 +646,28 @@ test('Integration: winning a Mode B level marks it cleared on the level-select p
   const levels = bootLevels(save);
   assert.equal(levels.global.unlockedLevel(), 5);
   const cards = levelCards(levels);
-  for (let level = 1; level <= 3; level++) {
-    assert.equal(cards.get(level).classList.contains('cleared'), true, `level ${level} should read as cleared`);
-  }
+  assert.equal(cards.get(1).classList.contains('cleared'), false, '没打过的第 1 关不能显示已通关');
+  assert.equal(cards.get(2).classList.contains('cleared'), false);
+  assert.equal(cards.get(3).classList.contains('cleared'), true, '第 3 关应显示已通关');
   assert.equal(cards.get(4).classList.contains('available'), true);
-  assert.equal(node(levels, 'actionCleared').textContent, 3);
+  assert.equal(node(levels, 'actionCleared').textContent, 1);
+});
+
+test('Integration: Mode B clearing in order unlocks the next level without endless waves', () => {
+  const save = seedV3({ milkCoin: 0, endlessBest: { wave: 0 }, actionCleared: [1] });
+  const levels = bootLevels(save);
+  assert.equal(levels.global.unlockedLevel(), 2, '通关第 1 关即解锁第 2 关');
+  assert.equal(levelCards(levels).get(2).classList.contains('available'), true);
+
+  const action = bootAction(save, '?mode=level&level=2');
+  assert.equal(action.api.state.levelParam, 2, '第 2 关可直接进入');
+  action.api.winLevel();
+  assert.deepEqual(stored(save).actionCleared, [1, 2]);
+  assert.equal(bootLevels(save).global.unlockedLevel(), 3, '通关第 2 关即解锁第 3 关');
+
+  const lockedEnv = boot({ files: ACTION_FILES, search: '?mode=level&level=4', save });
+  assert.equal(lockedEnv.global.window.__nailong, undefined, '第 4 关仍被入口校验拦截');
+  assert.equal(lockedEnv.global.location.href, 'action-levels.html');
 });
 
 // ── 7. Upgrade effects, consumed for real ──────────────────────────────────
@@ -640,7 +677,7 @@ test('Integration: maxed upgrades reach the tower baby and the Mode B player', (
 
   const tower = bootTower(save);
   const modeA = tower.api.applyModeAUpgrades();
-  assert.equal(modeA.babyUses, 1 + ProgressStore.MAX_UPGRADE_LEVEL);
+  assert.equal(modeA.babyUses, 1 + Math.ceil(ProgressStore.MAX_UPGRADE_LEVEL / 2));
   closeTo(modeA.babyDamageMul, 4.15, 'ox + tiger + monkey at 7 each');
   closeTo(modeA.babyDotMul, 3.8, 'snake + dragon at 7 each');
   assert.equal(modeA.babyHealPerPulse, 140);
@@ -722,10 +759,10 @@ test('Integration: shop purchases are consumed by both modes', () => {
   assert.equal(ProgressStore.upgradeLevel(stored(save), 'rat'), 2);
 
   const tower = bootTower(save);
-  assert.equal(tower.api.applyModeAUpgrades().babyUses, 4);
+  assert.equal(tower.api.applyModeAUpgrades().babyUses, 3, '奶蛋 3 级：1 + ceil(3/2) = 3');
   closeTo(tower.api.applyModeAUpgrades().babyCooldownMul, 0.8, 'rat level 2 gives -20%');
   tower.api.startLevel(1);
-  assert.equal(tower.api.game.babies[0].usesLeft, 4, 'the live run sees the purchase');
+  assert.equal(tower.api.game.babies[0].usesLeft, 3, 'the live run sees the purchase');
 
   const action = bootAction(save);
   assert.equal(action.api.applyModeBUpgrades().autoHealPerSec, 3);
@@ -733,7 +770,7 @@ test('Integration: shop purchases are consumed by both modes', () => {
   closeTo(action.api.state.player.persistentSkillCooldownMul, 0.8);
 
   for (let i = 0; i < 2; i++) shop.global.upgradeCharacter('egg');
-  assert.equal(bootTower(save).api.applyModeAUpgrades().babyUses, 6);
+  assert.equal(bootTower(save).api.applyModeAUpgrades().babyUses, 4, '奶蛋 5 级：1 + ceil(5/2) = 4');
   assert.equal(bootAction(save).api.applyModeBUpgrades().autoHealPerSec, 5);
 });
 

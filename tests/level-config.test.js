@@ -49,14 +49,9 @@ test('levelWaveCount: 第 7-9 关 7 波', () => {
   for (const level of [7, 8, 9]) assert.equal(api.levelWaveCount(level), 7);
 });
 
-test('levelWaveCount: 第 10-11 关 8 波', () => {
+test('levelWaveCount: 第 10-12 关 8 波', () => {
   const { api } = tower();
-  for (const level of [10, 11]) assert.equal(api.levelWaveCount(level), 8);
-});
-
-test('levelWaveCount: 第 12 关 10 波', () => {
-  const { api } = tower();
-  assert.equal(api.levelWaveCount(12), 10);
+  for (const level of [10, 11, 12]) assert.equal(api.levelWaveCount(level), 8);
 });
 
 // ── levelWaveConfig ──────────────────────────────────────────────────────────
@@ -98,12 +93,12 @@ test('levelScaling: 第 1 关是基准值', () => {
   assert.equal(scaling.bite, 1);
 });
 
-test('levelScaling: 血量按每关 ×1.15 增长', () => {
+test('levelScaling: 血量按每关 ×1.12 增长', () => {
   const { api } = tower();
-  assert.ok(Math.abs(api.levelScaling(2).hp - 1.15) < 0.001);
-  assert.ok(Math.abs(api.levelScaling(3).hp - 1.3225) < 0.001);
-  assert.ok(Math.abs(api.levelScaling(5).hp - 1.749) < 0.001);
-  assert.ok(Math.abs(api.levelScaling(12).hp - 4.6524) < 0.001);
+  assert.ok(Math.abs(api.levelScaling(2).hp - 1.12) < 0.001);
+  assert.ok(Math.abs(api.levelScaling(3).hp - 1.2544) < 0.001);
+  assert.ok(Math.abs(api.levelScaling(5).hp - 1.5735) < 0.001);
+  assert.ok(Math.abs(api.levelScaling(12).hp - 3.4785) < 0.001);
 });
 
 test('levelScaling: 速度封顶 1.35', () => {
@@ -150,6 +145,16 @@ test('levelWaves 的出场时间与间隔取自 levelWaveConfig', () => {
   }
 });
 
+test('levelWaves: 每波唐包最多 1 只', () => {
+  const { api } = tower();
+  for (const level of LEVELS) {
+    for (const wave of api.levelWaves(level)) {
+      assert.ok(wave.types.filter(type => type === 'brute').length <= 1,
+        `第 ${level} 关某波出现多只唐包`);
+    }
+  }
+});
+
 // ── 奖励 ─────────────────────────────────────────────────────────────────────
 
 test('firstClearReward: 第 1 关 50 奶币', () => {
@@ -157,22 +162,25 @@ test('firstClearReward: 第 1 关 50 奶币', () => {
   assert.equal(api.firstClearReward(1), 50);
 });
 
-test('firstClearReward: 第 12 关 215 奶币', () => {
+test('firstClearReward: 第 12 关 875 奶币', () => {
   const { api } = tower();
-  assert.equal(api.firstClearReward(12), 215);
+  assert.equal(api.firstClearReward(12), 875);
 });
 
-test('firstClearReward: 每关线性 +15', () => {
+test('firstClearReward: 按 50 + 20(n-1) + 5(n-1)^2 二次成长', () => {
   const { api } = tower();
   assert.deepEqual(LEVELS.map(level => api.firstClearReward(level)),
-    [50, 65, 80, 95, 110, 125, 140, 155, 170, 185, 200, 215]);
+    [50, 75, 110, 155, 210, 275, 350, 435, 530, 635, 750, 875]);
+  for (let level = 2; level <= MAX_LEVEL; level++) {
+    assert.equal(api.firstClearReward(level) - api.firstClearReward(level - 1), 5 + 10 * level);
+  }
 });
 
 test('repeatReward: 首通奖励的三成，最低 10 奶币', () => {
   const { api } = tower();
   assert.equal(api.repeatReward(1), 15);
-  assert.equal(api.repeatReward(2), 19);
-  assert.equal(api.repeatReward(12), 64);
+  assert.equal(api.repeatReward(2), 22);
+  assert.equal(api.repeatReward(12), 262);
   for (const level of LEVELS) {
     assert.ok(api.repeatReward(level) >= 10, `第 ${level} 关重复奖励应 >= 10`);
     assert.ok(api.repeatReward(level) < api.firstClearReward(level), '重复奖励必须低于首通奖励');

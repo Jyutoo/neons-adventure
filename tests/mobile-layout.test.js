@@ -234,7 +234,7 @@ test('G-4 横屏 HUD/弹窗放大、塔防窄屏弹窗与触控帮助文案', ()
 
   const tower = towerBoot();
   tower.global.showHelp();
-  assert.ok(tower.nodes.get('modal').innerHTML.includes('横向滑动条'));
+  assert.ok(tower.nodes.get('modal').innerHTML.includes('两列'));
   assert.ok(tower.nodes.get('modal').innerHTML.includes('不需要拖拽'));
 
   const env = actionBoot(844, 390);

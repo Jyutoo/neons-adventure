@@ -4,14 +4,14 @@ const MAX_UPGRADE_LEVEL = ProgressStore.MAX_UPGRADE_LEVEL;
 const UPGRADE_COSTS = GameEconomy.UPGRADE_COSTS;
 
 const CHARACTER_UPGRADES = {
-  egg:     { name: '奶蛋', modeA: '奶娃大笑次数', modeB: '自动回复',   perLevel: { modeA: '+1次',     modeB: '+1HP/秒' } },
+  egg:     { name: '奶蛋', modeA: '奶娃大笑次数', modeB: '自动回复',   perLevel: { modeA: '+1次/2级', modeB: '+1HP/秒' } },
   rat:     { name: '奶鼠', modeA: '奶娃冷却',     modeB: '技能冷却',   perLevel: { modeA: '-10%',     modeB: '-10%' } },
-  snake:   { name: '奶蛇', modeA: '蛇毒伤害',     modeB: '持续伤害',   perLevel: { modeA: '+20%',     modeB: '+20%' } },
-  dragon:  { name: '奶龙', modeA: '灼烧伤害',     modeB: '持续伤害',   perLevel: { modeA: '+20%',     modeB: '+20%' } },
+  snake:   { name: '奶蛇', modeA: '蛇毒伤害',     modeB: '音波与持续伤害', perLevel: { modeA: '+20%',     modeB: '+20%' } },
+  dragon:  { name: '奶龙', modeA: '灼烧伤害',     modeB: '音波与持续伤害', perLevel: { modeA: '+20%',     modeB: '+20%' } },
   rabbit:  { name: '奶兔', modeA: '奶娃冷却',     modeB: '技能冷却',   perLevel: { modeA: '-10%',     modeB: '-10%' } },
-  tiger:   { name: '奶虎', modeA: '全队攻击力',   modeB: '攻击力',     perLevel: { modeA: '+15%',     modeB: '+15%' } },
-  ox:      { name: '奶牛', modeA: '全队攻击力',   modeB: '攻击力',     perLevel: { modeA: '+15%',     modeB: '+15%' } },
-  monkey:  { name: '奶猴', modeA: '全队攻击力',   modeB: '攻击力',     perLevel: { modeA: '+15%',     modeB: '+15%' } },
+  tiger:   { name: '奶虎', modeA: '全队攻击力',   modeB: '所有直接攻击伤害', perLevel: { modeA: '+15%',     modeB: '+15%' } },
+  ox:      { name: '奶牛', modeA: '全队攻击力',   modeB: '所有直接攻击伤害', perLevel: { modeA: '+15%',     modeB: '+15%' } },
+  monkey:  { name: '奶猴', modeA: '全队攻击力',   modeB: '所有直接攻击伤害', perLevel: { modeA: '+15%',     modeB: '+15%' } },
   goat:    { name: '奶羊', modeA: '同行回血',     modeB: '杀敌回血',   perLevel: { modeA: '+10HP/5秒', modeB: '+2HP' } },
   rooster: { name: '奶鸡', modeA: '奶娃冷却',     modeB: '技能冷却',   perLevel: { modeA: '-10%',     modeB: '-10%' } },
   pig:     { name: '奶猪', modeA: '同行护盾',     modeB: '独立护盾',   perLevel: { modeA: '+20HP',     modeB: '+30HP' } },
@@ -22,6 +22,11 @@ const CHARACTER_UPGRADES = {
 const CHARACTER_UNLOCK_LEVELS = ProgressStore.CHARACTER_UNLOCK_LEVELS;
 
 const STARTING_UNITS = ProgressStore.STARTING_UNITS;
+
+// 已自带周期单位的说明（如 +10HP/5秒、+1次/2级）不再补 “/级”。
+function perLevelLabel(text) {
+  return /[级秒]/.test(text) ? text : `${text}/级`;
+}
 
 function loadProgress() {
   return ProgressStore.load();
@@ -40,17 +45,26 @@ function renderUpgradeCards() {
   milkCoinEl.textContent = progress.milkCoin || 0;
   grid.innerHTML = '';
 
+  const sharedCooldown = GameEconomy.cooldownUpgradeTotal(progress);
+  const cooldownReduction = Math.round(Math.min(0.7, sharedCooldown * 0.1) * 100);
+
   for (const [key, info] of Object.entries(CHARACTER_UPGRADES)) {
     const level = (progress.upgrades && progress.upgrades[key]) || 0;
     const unlocked = isUnlocked(key, progress);
-    const cost = level < MAX_UPGRADE_LEVEL ? UPGRADE_COSTS[level] : null;
-    const canAfford = cost !== null && progress.milkCoin >= cost;
+    const isCooldown = GameEconomy.isCooldownUpgrade(key);
     const isMaxed = level >= MAX_UPGRADE_LEVEL;
+    // 鼠 / 兔 / 鸡三线共享 7 级冷却阶梯：合计封顶后三张卡都不可再买。
+    const isCapped = isCooldown && sharedCooldown >= MAX_UPGRADE_LEVEL;
+    const cost = isMaxed || isCapped
+      ? null
+      : (isCooldown ? GameEconomy.upgradeCost(sharedCooldown) : UPGRADE_COSTS[level]);
+    const canAfford = cost !== null && progress.milkCoin >= cost;
+    const blocked = isMaxed || isCapped;
 
     const card = document.createElement('div');
     card.className = 'upgrade-card';
     if (!unlocked) card.classList.add('locked');
-    if (isMaxed) card.classList.add('maxed');
+    if (blocked) card.classList.add('maxed');
 
     // Build level bar
     const filledDots = '\u25CF'.repeat(level);
@@ -66,17 +80,18 @@ function renderUpgradeCards() {
         <span class="level-bar">${filledDots}<span class="empty">${emptyDots}</span></span>
       </div>
       <div class="card-effects">
-        <div class="effect-row"><span class="effect-mode">模式A</span><span>${info.modeA} ${info.perLevel.modeA}/级</span></div>
-        <div class="effect-row"><span class="effect-mode">模式B</span><span>${info.modeB} ${info.perLevel.modeB}/级</span></div>
+        <div class="effect-row"><span class="effect-mode">模式A</span><span>${info.modeA} ${perLevelLabel(info.perLevel.modeA)}</span></div>
+        <div class="effect-row"><span class="effect-mode">模式B</span><span>${info.modeB} ${perLevelLabel(info.perLevel.modeB)}</span></div>
+        ${isCooldown ? `<div class="effect-shared">冷却缩减合计 ${cooldownReduction}%（三线共享 ${Math.min(sharedCooldown, MAX_UPGRADE_LEVEL)}/${MAX_UPGRADE_LEVEL} 级）</div>` : ''}
       </div>
       ${!unlocked ? `<div class="card-locked">通关第 ${CHARACTER_UNLOCK_LEVELS[key]} 关解锁</div>` : ''}
-      ${unlocked && !isMaxed ? `<div class="card-action">
+      ${unlocked && !blocked ? `<div class="card-action">
         <span class="upgrade-cost">强化：${cost} 奶币</span>
         <button class="upgrade-button" data-upgrade="${key}" ${canAfford ? '' : 'disabled'}>
           ${canAfford ? '强化' : '奶币不足'}
         </button>
       </div>` : ''}
-      ${isMaxed ? '<div class="card-maxed">已满级</div>' : ''}
+      ${unlocked && blocked ? `<div class="card-maxed">${isMaxed ? '已满级' : '冷却缩减已达上限'}</div>` : ''}
     `;
 
     grid.appendChild(card);

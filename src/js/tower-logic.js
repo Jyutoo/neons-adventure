@@ -34,12 +34,10 @@
     fallSpeed: 75
   });
 
+  // 每 3 关增加 1 波：5,5,5,6,6,6,7,7,7,8,8,8（对 12 关封顶），避免第 7 / 12 关波数骤增。
   function levelWaveCount(level) {
-    if (level <= 3) return 5;
-    if (level <= 6) return 6;
-    if (level <= 9) return 7;
-    if (level <= 11) return 8;
-    return 10; // level 12
+    const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(level)) || 1));
+    return 5 + Math.floor((lv - 1) / 3);
   }
 
   function levelWaveConfig(level) {
@@ -68,7 +66,7 @@
 
   function levelScaling(level) {
     return {
-      hp: Math.pow(1.15, level - 1),
+      hp: Math.pow(1.12, level - 1),
       speed: Math.min(1.35, 1 + (level - 1) * 0.025),
       bite: Math.min(1.8, 1 + Math.max(0, level - 3) * 0.035)
     };
@@ -96,7 +94,10 @@
       const baseCount = 3 + Math.floor(waveIndex * 1.2);
       const types = [];
       for (let i = 0; i < baseCount; i += 1) {
-        types.push(pool[Math.floor(random() * pool.length)]);
+        let type = pool[Math.floor(random() * pool.length)];
+        // 每波唐包最多 1 只：同波重复抽到时替换为肥嘟嘟，避免单波生成 4–5 只唐包。
+        if (type === 'brute' && types.includes('brute')) type = 'cone';
+        types.push(type);
       }
       // Boss only on level 12, last wave
       if (level === 12 && waveIndex === waveCount - 1) types.push('boss');
@@ -132,7 +133,8 @@
   function modeAUpgrades(upgrades = {}) {
     const levels = upgrades || {};
     return {
-      babyUses: 1 + (levels.egg || 0),
+      // 每 2 级 +1 次：0→1、1→2、3→3、5→4、7→5 次/行（满级 5 次/行、全 5 行 25 次）
+      babyUses: 1 + Math.ceil((levels.egg || 0) / 2),
       babyDamageMul: getUpgradeMultiplier(
         (levels.ox || 0) + (levels.tiger || 0) + (levels.monkey || 0), 15
       ),

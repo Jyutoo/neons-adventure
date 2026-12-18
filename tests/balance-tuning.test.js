@@ -11,6 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const ProgressStore = require('../src/js/progress.js');
 const GameEconomy = require('../src/js/economy.js');
 const TowerLogic = require('../src/js/tower-logic.js');
@@ -221,7 +222,7 @@ test('平衡 B-3：第一关奶康 900 血，半血只召唤一次 2 只援军�
   });
 
   const second = ActionLogic.levelConfig(2);
-  assert.equal(second.bossHp, Math.round(ACTION_DATA.boss.hp * 1.15), '第 2 关沿用常规 Boss 成长');
+  assert.equal(second.bossHp, Math.round(ACTION_DATA.boss.hp * 1.10), '第 2 关沿用常规 Boss 成长');
   assert.deepEqual(second.bossMods, {
     summonThresholds: ACTION_DATA.boss.summon.thresholds,
     summonAdds: ACTION_DATA.boss.summon.adds,
@@ -408,4 +409,154 @@ test('平衡 C：塔防同一目标一秒内也只弹一条 +N 治疗飘字', ()
   });
   assert.equal(floats.length, 1, '同一目标同一秒只显示一条治疗飘字');
   assert.equal(floats[0].textContent, '+10');
+});
+
+// ── 方案3：平滑两模式逐关难度阶梯 ───────────────────────────────────────────
+
+test('平衡 D-1：塔防逐关总血量单调递增且单关增幅不超过 65%', () => {
+  const { api } = bootTower();
+  const totals = [];
+  for (let level = 1; level <= 12; level += 1) {
+    const hpMul = api.levelScaling(level).hp;
+    const total = api.levelWaves(level).reduce((sum, wave) =>
+      sum + wave.types.reduce((inner, type) => inner + api.ZOMBIES[type].hp * hpMul, 0), 0);
+    totals.push(Math.round(total));
+  }
+  for (let i = 1; i < totals.length; i += 1) {
+    const jump = totals[i] / totals[i - 1] - 1;
+    assert.ok(jump > 0, `第 ${i + 1} 关总血量不应低于上一关`);
+    assert.ok(jump <= 0.65, `第 ${i + 1} 关增幅 ${(jump * 100).toFixed(0)}% 超过 65%`);
+  }
+  assert.ok(totals[11] <= 70000, `第 12 关总血量 ${totals[11]} 应 <= 70,000`);
+  assert.ok(totals[11] / totals[0] <= 14, '第 12 关/第 1 关总血量倍率应 <= 14 倍');
+});
+
+test('平衡 D-2：横版除教学转常规的第 2 关外，逐关总血量增幅不超过 40%', () => {
+  let previous = 0;
+  let lastTotal = 0;
+  for (let level = 1; level <= 12; level += 1) {
+    const cfg = ActionLogic.levelConfig(level);
+    const types = cfg.screens.filter(screen => !screen.boss)
+      .flatMap(screen => screen.batches.flat());
+    const mobHp = types.reduce((sum, type) => sum + ACTION_DATA.enemies[type].hp * cfg.scaling.hpMul, 0);
+    const total = Math.round(mobHp + cfg.bossHp);
+    if (level >= 3) {
+      const jump = total / previous - 1;
+      assert.ok(jump > 0, `第 ${level} 关总血量不应负增长`);
+      assert.ok(jump <= 0.40, `第 ${level} 关增幅 ${(jump * 100).toFixed(0)}% 超过 40%`);
+    }
+    previous = total;
+    lastTotal = total;
+  }
+  assert.equal(lastTotal, 18729, '第 12 关总血量保持约 18,729');
+  assert.equal(ACTION_DATA.level.progression.extraScreenEvery, 5);
+  assert.equal(ACTION_DATA.level.progression.extraEnemyEvery, 3);
+  assert.equal(ACTION_DATA.level.progression.hpPerLevel, 0.08);
+});
+
+// ── 方案4：过强/过弱单位与强化口径 ──────────────────────────────────────────
+
+test('平衡 E-1：奶猪 110 奶黄、10 秒产 30，回本快于原值', () => {
+  const { api, game } = bootTower();
+  api.startLevel(1);
+  game.queue = [];
+  api.spawnCustard(300, 150, false, 500);
+  api.collectCustard(game.custards.at(-1).id);
+  assert.equal(api.placeUnit('pig', 0, 0), true);
+  const pig = game.plants.at(-1);
+  assert.equal(game.custard, 500 - 110, '奶猪成本 110');
+  assert.equal(pig.hp, 320);
+  assert.equal(pig.maxHp, 320);
+
+  api.updatePlants(3.9);
+  assert.equal(game.custards.length, 0, '4 秒前未产出');
+  api.updatePlants(0.2);
+  assert.equal(game.custards.at(-1).value, 30, '首次产出 30 奶黄');
+  assert.equal(pig.timer, 10, '后续每 10 秒产出一次');
+});
+
+test('平衡 E-2：奶虎 210 奶黄、62 伤害 / 0.95 秒，单次伤害仍为近战最高', () => {
+  const { api, game } = bootTower();
+  api.startLevel(1);
+  game.queue = [];
+  api.spawnCustard(300, 150, false, 500);
+  api.collectCustard(game.custards.at(-1).id);
+  assert.equal(api.placeUnit('tiger', 0, 2), true);
+  const tiger = game.plants.at(-1);
+  assert.equal(game.custard, 500 - 210, '奶虎成本 210');
+  api.spawnZombie('basic', 0);
+  const zombie = game.zombies.at(-1);
+  zombie.x = tiger.x + 50;
+  zombie.hp = 10000;
+  zombie.maxHp = 10000;
+  api.updatePlants(0.5);
+  assert.equal(10000 - zombie.hp, 62, '单次伤害 62');
+  tiger.timer = 0;
+  api.updatePlants(0.96);
+  assert.equal(10000 - zombie.hp, 124, '0.95 秒间隔内可打出第二击');
+});
+
+test('平衡 E-3：奶蛋打满 7 级每行 5 次、全场 25 次大笑', () => {
+  const { api, game } = bootTower({ upgrades: { egg: 7 } });
+  api.startLevel(1);
+  assert.equal(game.babies.length, 5);
+  assert.ok(game.babies.every(baby => baby.maxUses === 5));
+  assert.equal(game.babies.reduce((sum, baby) => sum + baby.maxUses, 0), 25);
+  const mid = bootTower({ upgrades: { egg: 3 } });
+  mid.api.startLevel(1);
+  assert.ok(mid.game.babies.every(baby => baby.maxUses === 3), '3 级 = 3 次/行');
+});
+
+function clickBabyOnce(level, row, spawnType, upgrades = {}) {
+  const tower = bootTower({ highestCleared: 12, selectedLevel: level, upgrades });
+  tower.api.startLevel(level);
+  tower.game.queue = [];
+  tower.game.waves = [];
+  tower.game.zombies = [];
+  tower.api.spawnZombie(spawnType, row);
+  const zombie = tower.game.zombies.at(-1);
+  const before = zombie.hp;
+  tower.game.babies[row].element.click();
+  return { before, after: zombie.hp, damage: before - zombie.hp, hpMul: tower.api.levelScaling(level).hp };
+}
+
+test('平衡 E-4：大笑对唐包/奶康随关卡缩放、不吃攻击强化，恒占 59% / 33% 最大生命', () => {
+  const lowBrute = clickBabyOnce(1, 0, 'brute');
+  assert.equal(lowBrute.before, 1100);
+  assert.equal(lowBrute.damage, 650, '第 1 关唐包吃 650');
+
+  const level12 = clickBabyOnce(12, 0, 'brute');
+  assert.equal(level12.before, Math.round(1100 * level12.hpMul));
+  assert.equal(level12.damage, Math.floor(650 * level12.hpMul));
+  assert.ok(Math.abs(level12.damage / level12.before - 650 / 1100) < 0.03, '唐包恒定约 59% 最大生命');
+
+  const boosted = clickBabyOnce(12, 0, 'brute', { ox: 7, tiger: 7, monkey: 7 });
+  assert.equal(boosted.damage, level12.damage, '大笑对唐包的伤害不吃全队攻击强化');
+
+  const boss = clickBabyOnce(12, 0, 'boss');
+  assert.equal(boss.before, Math.round(4200 * boss.hpMul));
+  assert.equal(boss.damage, Math.floor(1400 * boss.hpMul));
+  assert.ok(Math.abs(boss.damage / boss.before - 1400 / 4200) < 0.03, '奶康恒定约 33% 最大生命');
+});
+
+// ── 方案5：无尽出怪权重与唐包上限 ────────────────────────────────────────────
+
+test('平衡 F：无尽按权重出怪且每波唐包不超过 2 只', () => {
+  const { env, api, state } = bootEndless();
+  assert.equal(ACTION_DATA.endless.maxBrutePerWave, 2);
+  assert.deepEqual({ ...ACTION_DATA.endless.spawnWeights }, { basic: 5, cone: 3, bucket: 2, runner: 3, spitter: 2, brute: 1 });
+
+  vm.runInContext('Math.random = () => 0.9999;', env.global);
+  state.wave = 19;
+  state.bossCount = 0;
+  state.enemies = [];
+  state.intermission = 0.001;
+  api.update(0.01);
+  const brutes = state.enemies.filter(enemy => enemy.type === 'brute');
+  const spitters = state.enemies.filter(enemy => enemy.type === 'spitter');
+  assert.equal(state.wave, 20);
+  assert.equal(brutes.length, 2, '每波唐包上限为 2 只');
+  assert.equal(spitters.length, 10, '超限的唐包被替换为权重池中的非唐包类型');
+  assert.ok(state.enemies.some(enemy => enemy.type === 'elite'), '第 20 波仍刷精英');
+  assert.ok(state.enemies.some(enemy => enemy.type === 'boss'), '第 20 波仍刷奶康');
 });

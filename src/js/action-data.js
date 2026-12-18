@@ -30,13 +30,13 @@
         { batches: [['cone', 'cone', 'bucket', 'bucket'], ['runner', 'runner', 'basic', 'basic'], ['elite', 'cone', 'cone']] }
       ],
       progression: {
-        hpPerLevel: 0.1,
+        hpPerLevel: 0.08,
         dmgPerLevel: 0.05,
         speedPerLevel: 0.02,
         maxSpeedMul: 1.35,
-        bossHpPerLevel: 0.15,
-        extraScreenEvery: 4,
-        extraEnemyEvery: 4
+        bossHpPerLevel: 0.1,
+        extraScreenEvery: 5,
+        extraEnemyEvery: 3
       }
     },
     player: {
@@ -148,7 +148,7 @@
       shoot: { interval: 2.6, phase2Interval: 1.8, windup: 0.45, recover: 0.35, damage: 12, speed: 430 }
     },
     upgrades: [
-      { id: 'power', name: '奶香重拳', desc: '普攻伤害 +20%', apply: { attackDamageMul: 1.2 } },
+      { id: 'power', name: '奶香重拳', desc: '所有直接攻击伤害 +20%', apply: { attackDamageMul: 1.2 } },
       { id: 'ironhead', name: '铁头功', desc: '重击伤害 +30%，击退 +25%', apply: { heavyDamageMul: 1.3, heavyKnockbackMul: 1.25 } },
       { id: 'breath', name: '音波强化', desc: '音波伤害 +30%', apply: { fireDamageMul: 1.3 } },
       { id: 'deepbreath', name: '深呼吸', desc: '音波冷却 -20%', apply: { fireCooldownMul: 0.8 } },
@@ -169,6 +169,9 @@
       bossEvery: 10,
       healRatio: 0.15,
       bossHpGrowth: 0.3,
+      // 无尽每波按权重抽敌人类型，并限制同波唐包数量，避免随机刷出超过两只导致光环叠加失控。
+      spawnWeights: { basic: 5, cone: 3, bucket: 2, runner: 3, spitter: 2, brute: 1 },
+      maxBrutePerWave: 2,
       scaling: { hp: 0.08, dmg: 0.05, speed: 0.02, maxSpeedMul: 1.4 }
     }
   };

@@ -17,7 +17,7 @@ const V2 = ProgressStore.V2_SAVE_KEY;
 const V3 = ProgressStore.SAVE_KEY;
 
 const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
-  'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades'];
+  'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades'];
 
 test('a brand new player starts with 0 milkCoin and no legacy currency field', () => {
   const save = createStorage();
@@ -124,6 +124,36 @@ test('mode B levels unlock three endless waves apart', () => {
   assert.equal(ProgressStore.actionLevelsUnlocked(6), 3);
   assert.equal(ProgressStore.actionLevelsUnlocked(33), 12);
   assert.equal(ProgressStore.actionLevelsUnlocked(999), 12);
+});
+
+test('mode B levels also unlock by clearing them in order (dual route)', () => {
+  assert.equal(ProgressStore.actionLevelsUnlocked(0, []), 1);
+  assert.equal(ProgressStore.actionLevelsUnlocked(0, [1]), 2, '通关第 1 关解锁第 2 关');
+  assert.equal(ProgressStore.actionLevelsUnlocked(0, [1, 2]), 3);
+  assert.equal(ProgressStore.actionLevelsUnlocked(0, [2, 3]), 1, '未通关第 1 关时跳关记录不推进连续解锁');
+  assert.equal(ProgressStore.actionLevelsUnlocked(3, [1, 2]), 3, '双轨取更远的一档');
+  assert.equal(ProgressStore.actionLevelsUnlocked(0, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]), 12);
+  assert.equal(ProgressStore.actionLevelsUnlocked(0, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), 12);
+});
+
+test('actionCleared 规范化：只保留 1–12 的去重升序整数，旧档从 actionHighestCleared 补齐', () => {
+  assert.deepEqual(ProgressStore.normalizeActionCleared([3, 1, 3, 0, 13, '2', 'x']), [1, 2, 3]);
+  assert.deepEqual(ProgressStore.normalizeActionCleared('nope', 5), []);
+  assert.deepEqual(ProgressStore.normalizeActionCleared(undefined, 4), [1, 2, 3, 4]);
+  assert.deepEqual(ProgressStore.normalizeActionCleared(undefined, 99), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+
+  const legacy = ProgressStore.normalize({ actionHighestCleared: 3 });
+  assert.deepEqual(legacy.actionCleared, [1, 2, 3]);
+  const modern = ProgressStore.normalize({ actionHighestCleared: 8, actionCleared: [8, 2] });
+  assert.deepEqual(modern.actionCleared, [2, 8], '已有集合字段时不再按最高关回填');
+  assert.deepEqual(ProgressStore.defaultProgress().actionCleared, []);
+});
+
+test('actionSelectedLevel 被双轨解锁上限约束，跳关记录不会放开未解锁关卡', () => {
+  const cleared = ProgressStore.normalize({ actionCleared: [1, 2], actionSelectedLevel: 12, endlessBest: { wave: 0 } });
+  assert.equal(cleared.actionSelectedLevel, 3, '通关 1、2 后只能选到第 3 关');
+  const gapped = ProgressStore.normalize({ actionCleared: [5, 6], actionSelectedLevel: 9, endlessBest: { wave: 0 } });
+  assert.equal(gapped.actionSelectedLevel, 1, '只通了 5、6 关不能选到第 9 关');
 });
 
 test('stale unlocked list is completed from highestCleared when loading', () => {

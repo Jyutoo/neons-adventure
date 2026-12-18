@@ -572,6 +572,7 @@ test('Mode B tangbao aura drains the player on an interval, ignores i-frames, an
 
   state.player.shield = 10;
   state.player.maxShield = 10;
+  state.player.auraLockUntil = 0;
   brute.auraTimer = 0;
   api.update(0.05);
   assert.equal(state.player.shield, 6, '光环伤害先扣护盾');
@@ -585,6 +586,34 @@ test('Mode B tangbao aura drains the player on an interval, ignores i-frames, an
   const css = fs.readFileSync(path.resolve(__dirname, '..', 'src/css/action.css'), 'utf8');
   assert.match(css, /\.enemy\.brute::before/);
   assert.match(css, /\.combat-text\.aura/);
+});
+
+test('Mode B multiple tangbao auras share one 0.5s tick and take only the highest damage', () => {
+  const { api, state } = bootAction();
+  state.player.x = 400;
+  state.player.hp = 100;
+  state.player.shield = 0;
+  state.player.maxShield = 0;
+  state.player.invulnUntil = state.time + 100;
+  const bruteA = api.spawnEnemy('brute', 480, { speed: 0, range: -100 });
+  const bruteB = api.spawnEnemy('brute', 520, { speed: 0, range: -100 });
+  bruteA.auraTimer = 0;
+  bruteB.auraTimer = 0;
+
+  api.update(0.05);
+  assert.equal(state.player.hp, 96, '两只唐包同帧只结算一次 4 点，而不是 8 点');
+  const lock = state.player.auraLockUntil;
+  assert.ok(lock > state.time, '共享锁已写入 0.5 秒');
+
+  state.player.auraLockUntil = 0;
+  const cone = api.spawnEnemy('cone', 500, { speed: 0, range: -100 });
+  api.update(0.05);
+  assert.equal(state.player.hp, 91, '肥嘟嘟光环加成后只结算最高的一只（round(4×1.25)=5）');
+  cone.hp = 0;
+  cone.dying = 0.4;
+  state.player.auraLockUntil = 0;
+  api.update(0.05);
+  assert.equal(state.player.hp, 87, '加成失效后恢复每跳 4 点');
 });
 
 test('Mode A naikang announces the line and fires two-dimensional volleys between summons', () => {

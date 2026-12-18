@@ -26,7 +26,8 @@
     goat: 6, rooster: 7, pig: 8, horse: 9, dragon: 10
   };
   const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
-    'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades'];
+    'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel',
+    'unlocked', 'upgrades'];
 
   function intOf(value, fallback) {
     const num = Math.floor(Number(value));
@@ -49,12 +50,31 @@
       milkCoin: 0,
       highestCleared: 0,
       actionHighestCleared: 0,
+      actionCleared: [],
       endlessBest: { wave: 0, kills: 0, date: null },
       selectedLevel: 1,
       actionSelectedLevel: 1,
       unlocked: [...STARTING_UNITS],
       upgrades: defaultUpgrades()
     };
+  }
+
+  // 模式B 已通关关卡集合：只记录真实通关的关卡，升序去重并限制在 1–12。
+  // 旧存档没有该字段时，沿用旧语义把 1..actionHighestCleared 视为已通关。
+  function normalizeActionCleared(raw, actionHighestCleared = 0) {
+    if (raw !== undefined && raw !== null) {
+      if (!Array.isArray(raw)) return [];
+      const set = new Set();
+      raw.forEach(value => {
+        const level = intOf(value, 0);
+        if (level >= 1 && level <= MAX_LEVEL) set.add(level);
+      });
+      return [...set].sort((a, b) => a - b);
+    }
+    const highest = Math.max(0, Math.min(MAX_LEVEL, intOf(actionHighestCleared, 0)));
+    const list = [];
+    for (let level = 1; level <= highest; level++) list.push(level);
+    return list;
   }
 
   // `unlocked` is the authoritative owned list: keep migrated ownership and
@@ -94,15 +114,18 @@
   function normalize(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
     const highestCleared = Math.max(0, Math.min(MAX_LEVEL, intOf(source.highestCleared, 0)));
+    const actionHighestCleared = Math.max(0, Math.min(MAX_LEVEL, intOf(source.actionHighestCleared, 0)));
     const endlessBest = normalizeEndlessBest(source.endlessBest);
+    const actionCleared = normalizeActionCleared(source.actionCleared, actionHighestCleared);
     return {
       milkCoin: Math.max(0, intOf(source.milkCoin, 0)),
       highestCleared,
-      actionHighestCleared: Math.max(0, Math.min(MAX_LEVEL, intOf(source.actionHighestCleared, 0))),
+      actionHighestCleared,
+      actionCleared,
       endlessBest,
       selectedLevel: Math.max(1, Math.min(MAX_LEVEL, Math.min(highestCleared + 1,
         intOf(source.selectedLevel, 1)))),
-      actionSelectedLevel: Math.max(1, Math.min(actionLevelsUnlocked(endlessBest.wave),
+      actionSelectedLevel: Math.max(1, Math.min(actionLevelsUnlocked(endlessBest.wave, actionCleared),
         intOf(source.actionSelectedLevel, 1))),
       unlocked: normalizeUnlocked(source.unlocked, highestCleared),
       upgrades: normalizeUpgrades(source.upgrades)
@@ -116,6 +139,7 @@
       milkCoin: Math.max(0, intOf(source.coins, 0)),
       highestCleared,
       actionHighestCleared: 0,
+      actionCleared: [],
       endlessBest: { wave: 0, kills: 0, date: null },
       selectedLevel: Math.max(1, Math.min(MAX_LEVEL, Math.min(highestCleared + 1,
         intOf(source.selectedLevel, 1)))),
@@ -126,6 +150,7 @@
   }
 
   // v2 的全局钱包字段是 custard；拆分后全额转为奶币，其他记录原样保留。
+  // 旧 v2 没有 actionCleared，normalize() 会按 actionHighestCleared 补全 1..最高关。
   function migrateV2(v2Data) {
     const source = v2Data && typeof v2Data === 'object' ? v2Data : {};
     return normalize({
@@ -144,9 +169,11 @@
   // then only fields v3 actually carries.
   function mergeProgress(rawV1, rawV2, rawV3) {
     let merged = defaultProgress();
+    let carriedCleared = false;
     if (rawV1 && typeof rawV1 === 'object') merged = migrateV1(rawV1);
     if (rawV2 && typeof rawV2 === 'object') {
       const cleanedV2 = migrateV2(rawV2);
+      if (has(rawV2, 'actionCleared')) carriedCleared = true;
       for (const field of FIELDS) {
         const legacyField = field === 'milkCoin' ? 'custard' : field;
         if (has(rawV2, legacyField)) merged[field] = cleanedV2[field];
@@ -154,9 +181,13 @@
     }
     if (rawV3 && typeof rawV3 === 'object') {
       const cleanedV3 = normalize(rawV3);
+      if (has(rawV3, 'actionCleared')) carriedCleared = true;
       for (const field of FIELDS) {
         if (has(rawV3, field)) merged[field] = cleanedV3[field];
       }
+    }
+    if (!carriedCleared) {
+      merged.actionCleared = normalizeActionCleared(undefined, merged.actionHighestCleared);
     }
     return merged;
   }
@@ -230,9 +261,20 @@
     return normalized;
   }
 
-  // Mode B level track is gated by endless-mode progress: three waves per level.
-  function actionLevelsUnlocked(endlessWave) {
-    return Math.min(MAX_LEVEL, Math.floor(Math.max(0, intOf(endlessWave, 0)) / 3) + 1);
+  // Mode B level track: endless waves open a level every 3 waves, and clearing a
+  // level in order opens the next one (both routes apply, whichever is further).
+  function actionLevelsUnlocked(endlessWave, cleared) {
+    const waveUnlocked = Math.floor(Math.max(0, intOf(endlessWave, 0)) / 3) + 1;
+    let streak = 0;
+    if (Array.isArray(cleared)) {
+      const clearedSet = new Set();
+      cleared.forEach(value => {
+        const level = intOf(value, 0);
+        if (level >= 1 && level <= MAX_LEVEL) clearedSet.add(level);
+      });
+      while (streak < MAX_LEVEL && clearedSet.has(streak + 1)) streak += 1;
+    }
+    return Math.min(MAX_LEVEL, Math.max(waveUnlocked, streak + 1));
   }
 
   // Owning a character and reaching its level gate are both sufficient, so a
@@ -259,6 +301,7 @@
     CHARACTER_UNLOCK_LEVELS,
     defaultProgress,
     normalize,
+    normalizeActionCleared,
     migrateV1,
     migrateV2,
     mergeProgress,

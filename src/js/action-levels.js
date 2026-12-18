@@ -11,14 +11,15 @@ function loadProgress() {
 }
 
 function unlockedLevel() {
-  return ProgressStore.actionLevelsUnlocked(loadProgress().endlessBest.wave);
+  const progress = loadProgress();
+  return ProgressStore.actionLevelsUnlocked(progress.endlessBest.wave, progress.actionCleared);
 }
 
 function renderLevelTrack() {
   const track = document.getElementById('levelTrack');
   const unlocked = unlockedLevel();
   const progress = loadProgress();
-  const actionCleared = progress.actionHighestCleared || 0;
+  const cleared = new Set(progress.actionCleared || []);
 
   track.innerHTML = '';
   const end = Math.min(MAX_LEVEL, trackStart + PER_PAGE - 1);
@@ -28,7 +29,7 @@ function renderLevelTrack() {
     card.type = 'button';
     card.className = 'level-card';
 
-    const isCleared = i <= actionCleared;
+    const isCleared = cleared.has(i);
     const isAvailable = i <= unlocked && !isCleared;
     const isLocked = i > unlocked;
 
@@ -44,10 +45,10 @@ function renderLevelTrack() {
       ${i === MAX_LEVEL ? '<span class="boss-tag">BOSS</span>' : ''}
     `;
 
-    card.setAttribute('aria-label', `第 ${i} 关${isLocked ? `，无尽最佳达到第 ${(i - 1) * 3} 波后解锁` : ''}`);
+    card.setAttribute('aria-label', `第 ${i} 关${isLocked ? `，通关第 ${i - 1} 关或无尽最佳达到第 ${(i - 1) * 3} 波后解锁` : ''}`);
     card.addEventListener('click', () => {
       if (isLocked) {
-        document.getElementById('unlockHint').textContent = `第 ${i} 关需无尽最佳达到第 ${(i - 1) * 3} 波后解锁。`;
+        document.getElementById('unlockHint').textContent = `第 ${i} 关需通关第 ${i - 1} 关，或无尽最佳达到第 ${(i - 1) * 3} 波后解锁。`;
       } else {
         selectLevel(i);
       }
@@ -75,16 +76,15 @@ function renderUnlockHint() {
   const unlocked = unlockedLevel();
   document.getElementById('unlockHint').textContent = unlocked >= MAX_LEVEL
     ? '全部闯关关卡已解锁。'
-    : `无尽最佳达到第 ${unlocked * 3} 波，即可解锁第 ${unlocked + 1} 关。`;
+    : `通关第 ${unlocked} 关，或无尽最佳达到第 ${unlocked * 3} 波，即可解锁第 ${unlocked + 1} 关。`;
 }
 
 function renderLevelPreview() {
   const preview = document.getElementById('levelPreview');
   const isBoss = selectedLevel === MAX_LEVEL;
   const progress = loadProgress();
-  const actionCleared = progress.actionHighestCleared || 0;
-  const isCleared = selectedLevel <= actionCleared;
-  const firstClear = selectedLevel > actionCleared;
+  const isCleared = (progress.actionCleared || []).includes(selectedLevel);
+  const firstClear = !isCleared;
   const combatSegments = ActionLogic.levelConfig(selectedLevel).screens.filter(screen => !screen.boss).length;
   const reward = firstClear
     ? GameEconomy.firstClearReward(selectedLevel)
@@ -130,12 +130,15 @@ document.getElementById('trackNext').addEventListener('click', () => {
 // Initialize
 function init() {
   const progress = loadProgress();
-  document.getElementById('actionCleared').textContent = progress.actionHighestCleared || 0;
+  document.getElementById('actionCleared').textContent = (progress.actionCleared || []).length;
   const best = progress.endlessBest;
   document.getElementById('actionEndlessBest').textContent = best?.wave > 0 ? `第 ${best.wave} 波` : '暂无';
   const milkCoinEl = document.getElementById('milkCoinBalance');
   if (milkCoinEl) milkCoinEl.textContent = progress.milkCoin || 0;
   selectedLevel = progress.actionSelectedLevel || 1;
+  // 选关页打开时直接翻到已选关卡所在的那一页，而不是永远从第 1 关开始。
+  trackStart = Math.min(MAX_LEVEL - PER_PAGE + 1,
+    Math.max(1, Math.floor((selectedLevel - 1) / PER_PAGE) * PER_PAGE + 1));
   renderLevelTrack();
   renderLevelPreview();
   renderUnlockHint();

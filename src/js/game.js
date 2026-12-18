@@ -13,13 +13,13 @@ const TYPES = {
   snake: { name: '奶蛇', role: '毒液持续伤害', cardRole: '持续毒伤', cost: 90, hp: 160, cooldown: 7, rate: 1.7, damage: 16, range: Infinity, projectile: 'glob', description: '喷出毒液，命中后造成 4 秒持续毒伤。' },
   dragon: { name: '奶龙', role: '范围火焰', cost: 210, hp: 280, cooldown: 11, rate: 1.9, damage: 48, range: 330, projectile: 'fire', description: '喷出奶香火焰，对目标及附近敌人造成范围伤害，并让目标持续灼烧。' },
   rabbit: { name: '奶兔', role: '群体治疗', cost: 90, hp: 170, cooldown: 9, rate: 3, description: '每 3 秒治疗自身及周围八格的奶家人 24 点耐久。' },
-  tiger: { name: '奶虎', role: '近战爆发', cost: 180, hp: 330, cooldown: 9, rate: .85, damage: 75, range: 100, description: '近距离猛击敌人，出手快、单次伤害高。' },
+  tiger: { name: '奶虎', role: '近战爆发', cost: 210, hp: 330, cooldown: 9, rate: .95, damage: 62, range: 100, description: '近距离猛击敌人，单次伤害高，但投入更高。' },
   ox: { name: '奶牛', role: '高耐久防线', cardRole: '肉盾防线', cost: 90, hp: 900, cooldown: 11, rate: 2.2, damage: 20, range: 90, description: '拥有 900 点耐久，能长时间挡住敌人并近身顶撞。' },
   monkey: { name: '奶猴', role: '双目标攻击', cardRole: '双发果核', cost: 150, hp: 200, cooldown: 8, rate: 1.4, damage: 24, range: Infinity, projectile: 'seed', description: '灵活投掷果核，本行有 2 个目标时同时各投 1 颗果核；本行只有 1 个目标时只投 1 颗。' },
   goat: { name: '奶羊', role: '击退控制', cost: 150, hp: 250, cooldown: 9, rate: 2.2, damage: 38, range: 135, description: '用头槌造成伤害并击退敌人，击退后敌人会获得短暂抗性。' },
   horse: { name: '奶马', role: '冲锋突击', cost: 180, hp: 250, cooldown: 10, rate: 3.4, damage: 65, range: 310, description: '向远处敌人发起冲锋，造成高伤害并将其撞退，击退后有抗性窗口。' },
   rooster: { name: '奶鸡', role: '攻速增益', cost: 120, hp: 180, cooldown: 10, rate: 0, description: '晨鸣助威，使本行其他奶家人的攻击速度提高 25%。' },
-  pig: { name: '奶猪', role: '奶黄寻宝', cost: 150, hp: 280, cooldown: 9, rate: 13, produce: 25, description: '每 13 秒拱出 25 奶黄，耐久比奶蛋更高。' },
+  pig: { name: '奶猪', role: '奶黄寻宝', cost: 110, hp: 320, cooldown: 9, rate: 10, produce: 30, description: '每 10 秒拱出 30 奶黄，耐久比奶蛋更高，回本更快。' },
   dog: { name: '奶狗', role: '减速守卫', cost: 120, hp: 260, cooldown: 8, rate: 4.5, damage: 30, range: 120, description: '吠叫使本行敌人减速；敌人靠近时会直接撕咬。' }
 };
 
@@ -1520,7 +1520,8 @@ function triggerBaby(row, automatic) {
   targets.forEach(zombie => {
     const baseDamage = LAUGH_DAMAGE[zombie.type];
     if (baseDamage) {
-      const damage = Math.floor(baseDamage * upgradeEffects.babyDamageMul);
+      // 唐包 / 奶康：随关卡血量缩放且不吃攻击强化，对唐包恒占 59%（650/1100）、奶康 33%（1400/4200）最大生命。
+      const damage = Math.floor(baseDamage * game.scaling.hp);
       damageZombie(zombie, damage);
       if (!zombie.dying) {
         survivors.push(zombie);
@@ -1892,12 +1893,12 @@ function showHelp() {
   showModal(`
     <span class="modal-kicker">玩法说明</span><h2>守护奶家小院</h2>
     <div class="help-list">
-      <div><strong>关卡与奶币</strong><br>每关有多波敌人（5-10波，随关卡递增）。首次通关获得全额奶币奖励并解锁下一关；重复挑战已通关关卡获得 30% 奶币奖励；失败不扣奶币，也不会获得奶币。</div>
+      <div><strong>关卡与奶币</strong><br>每关有多波敌人（5-8 波，随关卡递增）。首次通关获得全额奶币奖励并解锁下一关；重复挑战已通关关卡获得 30% 奶币奖励；失败不扣奶币，也不会获得奶币。</div>
       <div><strong>奶黄与奶币</strong><br>每局开局奶黄从 0 开始，靠收集发光的奶黄以及奶蛋、奶猪产出；局内奶黄只在当局使用，不会带到下一关或带出。奶币只能通过通关关卡获得，只能在主页「强化奶娃」中消耗，与局内奶黄互不通用。</div>
       <div><strong>奶家人解锁</strong><br>初始可用奶蛋、奶蛇、奶牛、奶猴。其他奶家人通过通关对应关卡自动解锁（通关第 2 关解锁奶鼠，第 3 关解锁奶兔，依此类推）。</div>
-      <div><strong>收集与放置</strong><br>点击发光的奶黄收集资源。拖动左侧卡牌到空草地即可种植；也可以点击卡牌后点击草地放置。小铲子可移除角色。手机窄屏下卡牌会变成棋盘下方的横向滑动条，点选卡牌再点击空草地即可种植，不需要拖拽。</div>
-      <div><strong>奶娃的最后防线</strong><br>每行奶娃都可点击触发捧腹大笑：普通敌人会被直接笑倒，大块头与奶康不会被直接笑倒，只承受固定伤害；敌人突破时也会自动触发。升级后可增加使用次数、缩短冷却，并让同行植物在笑声中补满护盾。</div>
-      <div><strong>强化效果</strong><br>在主页「强化奶娃」消耗奶币，效果在两种模式都生效：提升全队攻击力与持续伤害（模式A 为蛇毒与灼烧）、增加奶娃大笑次数、缩短奶娃冷却（模式B 同时缩短重击、音波、冲刺）、同行回血每 5 秒触发、同行护盾由奶娃大笑补至上限；模式B 的护盾独立吸收伤害，杀敌可回血。</div>
+      <div><strong>收集与放置</strong><br>点击发光的奶黄收集资源。拖动左侧卡牌到空草地即可种植；也可以点击卡牌后点击草地放置。小铲子可移除角色。手机横屏下左侧是两列「奶家人」卡牌栏、右侧是棋盘，点选卡牌再点击空草地即可种植，不需要拖拽。</div>
+      <div><strong>奶娃的最后防线</strong><br>每行奶娃都可点击触发捧腹大笑：普通敌人会被直接笑倒；唐包与奶康不会被直接笑倒，而是按最大生命比例受伤（唐包 59%、奶康 33%）；敌人突破时也会自动触发。升级后每 2 级增加 1 次使用次数（满级 5 次/行）、缩短冷却，并让同行植物在笑声中补满护盾。</div>
+      <div><strong>强化效果</strong><br>在主页「强化奶娃」消耗奶币，效果在两种模式都生效：提升全队攻击力与持续伤害（模式A 为蛇毒与灼烧）、增加奶娃大笑次数、缩短奶娃冷却（模式B 同时缩短重击、音波、冲刺；鼠/兔/鸡三线共享 7 级上限）、同行回血每 5 秒触发、同行护盾由奶娃大笑补至上限；模式B 的护盾独立吸收伤害，杀敌可回血。</div>
       <div><strong>奶康</strong><br>第 12 关的最后一波会出现奶康。它占据上下两行，两行的奶家人都能攻击它；它也必须吃掉挡路的角色才会继续前进。</div>
       <div><strong>敌方技能</strong><br>豆脚：被击倒时让同行敌人加速 4 秒。奶豆：每秒治疗附近敌人 10 点。肥嘟嘟：附近敌人攻击 +25%。牛来：每 4 秒为附近敌人补满 60 护盾。噜噜：投掷橘子远程攻击。唐包：降智光环每 0.5 秒扣除附近植物生命。咕咕嘎嘎：一阶段远程射击，半血后狂暴近战。奶康：降维打击双发远程子弹并召唤援军。</div>
       <div><strong>快捷键</strong><br>空格暂停或继续，数字 1 / 2 切换速度，Esc 或鼠标右键取消选择。</div>

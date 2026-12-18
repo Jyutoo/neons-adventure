@@ -29,7 +29,7 @@ function readStoredV3(storage) {
 }
 
 const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
-  'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades'];
+  'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades'];
 
 // ── migrateV1：字段换算 ──────────────────────────────────────────────────────
 
@@ -75,6 +75,7 @@ test('迁移为模式B 字段写入初始值', () => {
     coins: 0, totalEarned: 0, highestCleared: 0, unlocked: []
   });
   assert.equal(v3.actionHighestCleared, 0);
+  assert.deepEqual(v3.actionCleared, []);
   assert.deepEqual(v3.endlessBest, { wave: 0, kills: 0, date: null });
 });
 
@@ -117,6 +118,7 @@ test('migrateV2 把 v2 的 custard 全额转成奶币并保留其他记录', () 
   assert.equal(v3.endlessBest.wave, 12);
   assert.equal(v3.upgrades.egg, 4);
   assert.equal(v3.upgrades.rat, 0);
+  assert.deepEqual(v3.actionCleared, [1, 2, 3], '旧 v2 没有关卡集合，按 actionHighestCleared 补齐');
 });
 
 test('migrateV2 对负余额和非数字余额归 0', () => {
@@ -252,6 +254,7 @@ test('defaultProgress() 给出正确的初始值', () => {
   assert.equal(dp.milkCoin, 0);
   assert.equal(dp.highestCleared, 0);
   assert.equal(dp.actionHighestCleared, 0);
+  assert.deepEqual(dp.actionCleared, []);
   assert.deepEqual(dp.endlessBest, { wave: 0, kills: 0, date: null });
   assert.deepEqual(dp.unlocked, ProgressStore.STARTING_UNITS);
   assert.equal(Object.keys(dp.upgrades).length, 13);

@@ -83,7 +83,8 @@
   const params = new URLSearchParams(location.search);
   const mode = params.get('mode') === 'endless' ? 'endless' : 'level';
   const levelParam = Math.max(1, Math.min(DATA.level.maxLevel, parseInt(params.get('level')) || 1));
-  if (mode === 'level' && levelParam > ProgressStore.actionLevelsUnlocked(ProgressStore.load().endlessBest.wave)) {
+  const entryProgress = ProgressStore.load();
+  if (mode === 'level' && levelParam > ProgressStore.actionLevelsUnlocked(entryProgress.endlessBest.wave, entryProgress.actionCleared)) {
     window.location.href = 'action-levels.html';
     return;
   }
@@ -158,6 +159,8 @@
       persistentSkillCooldownMul: upgradeEffects.skillCooldownMul,
       slowUntil: 0,
       slowMul: 0.55,
+      // 唐包降智光环的共享结算锁：0.5 秒内所有唐包只结算一次伤害。
+      auraLockUntil: 0,
       moving: false,
       hurtUntil: 0,
       ghostTimer: 0,
@@ -1571,17 +1574,18 @@
         });
       }
     }
-    for (const enemy of living) {
-      if (enemy.type !== 'brute') continue;
-      enemy.auraTimer -= dt;
-      if (enemy.auraTimer > 0) continue;
-      const aura = DATA.enemies.brute.aura;
-      while (enemy.auraTimer <= 0) {
-        enemy.auraTimer += aura.interval;
-        if (state.status !== 'playing') break;
-        if (Math.hypot(state.player.x - enemy.x, state.player.y - enemy.y) <= aura.radius) {
-          drainPlayer(enemyDamage(enemy, aura.damage));
-        }
+    // 唐包降智光环：每 0.5 秒共享一跳，范围内多只唐包只结算伤害最高的一只（保留无视受击无敌帧）。
+    const bruteAura = DATA.enemies.brute.aura;
+    const brutes = living.filter(enemy => enemy.type === 'brute');
+    if (brutes.length && state.status === 'playing') {
+      const player = state.player;
+      const inRange = brutes.filter(enemy =>
+        Math.hypot(player.x - enemy.x, player.y - enemy.y) <= bruteAura.radius);
+      if (inRange.length && state.time + 1e-4 >= (player.auraLockUntil || 0)) {
+        const damage = inRange.reduce((max, enemy) =>
+          Math.max(max, enemyDamage(enemy, bruteAura.damage)), 0);
+        drainPlayer(damage);
+        player.auraLockUntil = state.time + bruteAura.interval;
       }
     }
   }
@@ -2021,6 +2025,18 @@
     stageLabel.textContent = `第 ${index + 1} / ${state.levelFlow.screens.length - 1} 段`;
   }
 
+  function pickWeightedType(types, weights, random) {
+    const weightOf = type => Math.max(0, Number(weights[type]) || 1);
+    const total = types.reduce((sum, type) => sum + weightOf(type), 0);
+    if (total <= 0) return types[types.length - 1];
+    let roll = random() * total;
+    for (const type of types) {
+      roll -= weightOf(type);
+      if (roll < 0) return type;
+    }
+    return types[types.length - 1];
+  }
+
   function startWave(wave) {
     state.wave = wave;
     state.intermission = 0;
@@ -2028,8 +2044,16 @@
     const types = ['basic', 'cone', 'bucket', 'runner'];
     if (wave >= 2) types.push('spitter');
     if (wave >= 3) types.push('brute');
+    const weights = DATA.endless.spawnWeights || {};
+    const maxBrutes = Math.max(0, Number(DATA.endless.maxBrutePerWave ?? 2));
+    const nonBruteTypes = types.filter(type => type !== 'brute');
+    let brutes = 0;
     for (let i = 0; i < cfg.count; i++) {
-      const type = types[Math.floor(Math.random() * types.length)];
+      let type = pickWeightedType(types, weights, Math.random);
+      if (type === 'brute' && brutes >= maxBrutes) {
+        type = pickWeightedType(nonBruteTypes, weights, Math.random);
+      }
+      if (type === 'brute') brutes += 1;
       spawnEnemy(type, DATA.arena.width + 80 + i * 70, Logic.scaleEnemy(DATA.enemies[type], cfg));
     }
     if (cfg.hasElite) {

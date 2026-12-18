@@ -245,20 +245,20 @@ test('模式B 失败与无尽模式都不产出奶币', () => {
 // ── 强化只消耗奶币 ──────────────────────────────────────────────────────────
 
 test('强化页读取并只扣奶币，余额不足时拒绝且不产生负余额', () => {
-  const save = seedV3({ milkCoin: 150 });
+  const save = seedV3({ milkCoin: 60 });
   const env = bootShop(save);
   const card = shopCard(env, 'egg');
   assert.match(card.innerHTML, /强化：50 奶币/);
-  assert.equal(env.nodes.get('milkCoinBalance').textContent, 150);
+  assert.equal(env.nodes.get('milkCoinBalance').textContent, 60);
 
   env.global.upgradeCharacter('egg');
-  assert.equal(stored(save).milkCoin, 100);
+  assert.equal(stored(save).milkCoin, 10);
   assert.equal(stored(save).upgrades.egg, 1);
-  assert.equal(env.nodes.get('milkCoinBalance').textContent, 100);
-  assert.match(shopCard(env, 'egg').innerHTML, /强化：200 奶币/);
+  assert.equal(env.nodes.get('milkCoinBalance').textContent, 10);
+  assert.match(shopCard(env, 'egg').innerHTML, /强化：100 奶币/);
 
   env.global.upgradeCharacter('egg');
-  assert.equal(stored(save).milkCoin, 100, '余额不足时不扣款');
+  assert.equal(stored(save).milkCoin, 10, '余额不足时不扣款');
   assert.equal(stored(save).upgrades.egg, 1, '余额不足时不升级');
   assert.match(shopCard(env, 'egg').innerHTML, /奶币不足/);
 });
@@ -288,4 +288,91 @@ test('强化购买校验角色解锁与满级，未解锁或已满级不扣奶�
   envRich.global.upgradeCharacter('egg');
   assert.equal(stored(rich).milkCoin, 100000, '满级不扣奶币');
   assert.equal(stored(rich).upgrades.egg, ProgressStore.MAX_UPGRADE_LEVEL);
+});
+
+// ── 方案1 / 方案2：强化价格阶梯、冷却共享上限与模式B 真实通关集合 ─────────────
+
+test('强化价格阶梯压平：单线满级 3,150，首级 50 仍对齐首关首通', () => {
+  assert.deepEqual([...GameEconomy.UPGRADE_COSTS], [50, 100, 200, 350, 550, 800, 1100]);
+  assert.equal(GameEconomy.UPGRADE_COSTS.reduce((sum, cost) => sum + cost, 0), 3150);
+
+  const totalFirstClear = Array.from({ length: ProgressStore.MAX_LEVEL }, (_, i) =>
+    GameEconomy.firstClearReward(i + 1)).reduce((sum, reward) => sum + reward, 0);
+  assert.equal(totalFirstClear, 4450, '单模式 12 关首通合计 4,450');
+  const wholeRoster = 10 * 3150 + 3150;
+  assert.equal(wholeRoster, 34650, '全角色强化（冷却共享 7 级）合计 34,650');
+  assert.ok(totalFirstClear * 2 / wholeRoster > 0.2 && totalFirstClear * 2 / wholeRoster < 0.3,
+    '两模式全首通应覆盖全强化成本的 20%–30%');
+  assert.ok(GameEconomy.UPGRADE_COSTS[6] / GameEconomy.firstClearReward(12) <= 1.3,
+    '最高级强化价格应不高于第 12 关首通的 1.3 倍');
+});
+
+test('冷却强化三线共享 7 级阶梯：同价、封顶后拒绝且零扣费', () => {
+  const progress = ProgressStore.defaultProgress();
+  progress.highestCleared = ProgressStore.MAX_LEVEL;
+  progress.unlocked = [...ProgressStore.ALL_UNITS];
+  progress.milkCoin = 10000;
+  const plan = [['rat', 50], ['rabbit', 100], ['rooster', 200], ['rat', 350],
+    ['rabbit', 550], ['rooster', 800], ['rat', 1100]];
+  let spent = 0;
+  for (const [key, cost] of plan) {
+    const result = GameEconomy.buyUpgrade(progress, key);
+    assert.equal(result.ok, true, `${key} 应可购买`);
+    assert.equal(result.cost, cost, `${key} 按合计等级收费`);
+    spent += cost;
+  }
+  assert.equal(spent, 3150, '任意分配买满共享 7 级总价都是 3,150');
+  assert.equal(GameEconomy.cooldownUpgradeTotal(progress), 7);
+  assert.equal(progress.milkCoin, 10000 - 3150);
+
+  const snapshot = JSON.parse(JSON.stringify(progress.upgrades));
+  for (const key of ['rat', 'rabbit', 'rooster']) {
+    const result = GameEconomy.buyUpgrade(progress, key);
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, 'capped');
+  }
+  assert.equal(progress.milkCoin, 10000 - 3150, '封顶后购买不扣奶币');
+  assert.deepEqual(progress.upgrades, snapshot, '封顶后等级不再变化');
+});
+
+test('旧存档冷却合计超过 7 级时同样按封顶拒绝，且不误伤其他角色', () => {
+  const progress = ProgressStore.defaultProgress();
+  progress.highestCleared = ProgressStore.MAX_LEVEL;
+  progress.unlocked = [...ProgressStore.ALL_UNITS];
+  progress.upgrades.rat = 7;
+  progress.upgrades.rabbit = 7;
+  progress.upgrades.rooster = 7;
+  progress.milkCoin = 5000;
+  assert.equal(GameEconomy.buyUpgrade(progress, 'rat').reason, 'capped');
+  assert.equal(progress.milkCoin, 5000);
+  assert.equal(GameEconomy.buyUpgrade(progress, 'egg').ok, true, '冷却封顶不影响其他角色');
+  assert.equal(progress.upgrades.egg, 1);
+});
+
+test('模式B 跳关通关按真实关卡判定首通，低关不会因为高关记录被吞成 30%', () => {
+  const progress = ProgressStore.defaultProgress();
+  const high = GameEconomy.settleActionLevel(progress, 8);
+  assert.equal(high.firstClear, true);
+  assert.equal(high.reward, GameEconomy.firstClearReward(8));
+  assert.deepEqual(progress.actionCleared, [8]);
+  assert.equal(progress.actionHighestCleared, 8);
+
+  const low = GameEconomy.settleActionLevel(progress, 2);
+  assert.equal(low.firstClear, true, '没打过的第 2 关应发全额首通');
+  assert.equal(low.reward, GameEconomy.firstClearReward(2));
+  assert.deepEqual(progress.actionCleared, [2, 8]);
+  assert.equal(progress.actionHighestCleared, 8, '低关通关不覆盖最高记录');
+
+  const repeat = GameEconomy.settleActionLevel(progress, 2);
+  assert.equal(repeat.firstClear, false);
+  assert.equal(repeat.reward, GameEconomy.repeatReward(2));
+});
+
+test('旧版模式B 存档只有 actionHighestCleared 时回填 1..最高关，不吞已发过的首通', () => {
+  const save = seedV3({ milkCoin: 0, actionHighestCleared: 3, endlessBest: { wave: 33 } });
+  const progress = ProgressStore.load(save);
+  assert.deepEqual(progress.actionCleared, [1, 2, 3]);
+  assert.equal(GameEconomy.settleActionLevel(progress, 2).firstClear, false,
+    '旧档已视为通关的低关按重复奖励结算');
+  assert.equal(ProgressStore.load(save).actionCleared.join(','), '1,2,3');
 });

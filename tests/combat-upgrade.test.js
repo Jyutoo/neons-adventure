@@ -154,7 +154,7 @@ test('Mode A attack upgrades multiply plant direct damage (tiger)', () => {
   const baseZombie = addEnemy(base.api, 0, basePlant.x + 50);
   base.api.updatePlants(0.5);
   const baseDamage = 10000 - baseZombie.hp;
-  assert.equal(baseDamage, 75, '基准奶虎伤害');
+  assert.equal(baseDamage, 62, '基准奶虎伤害');
 
   const strong = bootTower({ ox: 7, tiger: 7, monkey: 7 });
   assert.equal(strong.api.applyModeAUpgrades().babyDamageMul.toFixed(2), '4.15');
@@ -162,7 +162,7 @@ test('Mode A attack upgrades multiply plant direct damage (tiger)', () => {
   const strongPlant = strong.game.plants.at(-1);
   const strongZombie = addEnemy(strong.api, 0, strongPlant.x + 50);
   strong.api.updatePlants(0.5);
-  closeTo(10000 - strongZombie.hp, 75 * 4.15, 0.05, '模式A 植物直接攻击应吃攻击力倍率');
+  closeTo(10000 - strongZombie.hp, 62 * 4.15, 0.05, '模式A 植物直接攻击应吃攻击力倍率');
 });
 
 test('Mode A dragon fire applies burn that scales with DoT upgrades', () => {
@@ -284,7 +284,7 @@ test('upgrade cards and tower help describe the real wired effects', () => {
   api.game.sound = false;
   tower.global.showHelp();
   const help = tower.document.getElementById('modal').innerHTML;
-  for (const phrase of ['普通敌人会被直接笑倒', '大块头与奶康', '固定伤害', '5 秒', '护盾']) {
+  for (const phrase of ['普通敌人会被直接笑倒', '唐包与奶康', '59%', '33%', '5 秒', '护盾']) {
     assert.ok(help.includes(phrase), `塔防帮助缺少「${phrase}」`);
   }
 });

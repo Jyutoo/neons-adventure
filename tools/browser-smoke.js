@@ -1058,6 +1058,7 @@ async function main() {
           cards: document.querySelectorAll('.upgrade-card').length,
           overflowX: document.documentElement.scrollWidth > innerWidth + 1,
           hasBuy: !!document.querySelector('.upgrade-button, .card-maxed, .card-locked'),
+          sharedNote: document.querySelector('.effect-shared')?.textContent || '',
           canScroll: document.body.scrollHeight > innerHeight || shell.scrollHeight > innerHeight
         };
       })()`);
@@ -1065,6 +1066,7 @@ async function main() {
       must(upgrade.cards === 13, `强化页卡片数量异常：${upgrade.cards}`);
       must(!upgrade.overflowX, '强化页出现横向溢出');
       must(upgrade.hasBuy, '强化页未渲染购买/状态区');
+      must(upgrade.sharedNote.includes('三线共享'), `强化页缺少冷却共享阶梯提示：${upgrade.sharedNote}`);
       must(upgrade.canScroll, '强化页在横屏下应可纵向滚动');
       noErrors(cdp, '强化页');
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });

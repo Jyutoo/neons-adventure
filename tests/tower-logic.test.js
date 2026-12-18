@@ -26,19 +26,19 @@ test('H-4 tower-logic 可直接在 Node 中加载且不依赖 DOM', () => {
   assert.equal(globalThis.document, undefined, '测试环境不应有 DOM');
 });
 
-test('H-4 关卡波次数量按 1–3 / 4–6 / 7–9 / 10–11 / 12 分段', () => {
-  const expected = { 1: 5, 2: 5, 3: 5, 4: 6, 5: 6, 6: 6, 7: 7, 8: 7, 9: 7, 10: 8, 11: 8, 12: 10 };
+test('H-4 关卡波次每 3 关 +1：5,5,5,6,6,6,7,7,7,8,8,8', () => {
+  const expected = { 1: 5, 2: 5, 3: 5, 4: 6, 5: 6, 6: 6, 7: 7, 8: 7, 9: 7, 10: 8, 11: 8, 12: 8 };
   for (const [level, count] of Object.entries(expected)) {
     assert.equal(logic.levelWaveCount(Number(level)), count, `第 ${level} 关波数`);
   }
-  assert.equal(logic.levelWaveCount(200), 10, '越界关卡沿用最终关波数');
+  assert.equal(logic.levelWaveCount(200), 8, '越界关卡沿用最终关波数');
 });
 
 test('H-4 关卡缩放、兵种池、难度标签与 Boss 位置', () => {
   const base = logic.levelScaling(1);
   assert.deepEqual([base.hp, base.speed, base.bite], [1, 1, 1]);
-  assert.ok(Math.abs(logic.levelScaling(2).hp - 1.15) < 1e-9);
-  assert.ok(Math.abs(logic.levelScaling(12).hp - 4.6524) < 1e-3);
+  assert.ok(Math.abs(logic.levelScaling(2).hp - 1.12) < 1e-9);
+  assert.ok(Math.abs(logic.levelScaling(12).hp - 3.47855) < 1e-3);
   assert.equal(logic.levelScaling(15).speed, 1.35);
   assert.equal(logic.levelScaling(30).bite, 1.8);
 
@@ -58,11 +58,17 @@ test('H-4 关卡缩放、兵种池、难度标签与 Boss 位置', () => {
     assert.ok(!logic.levelWaves(level).some(wave => wave.types.includes('boss')), `第 ${level} 关不应有 Boss`);
   }
   const finalWaves = logic.levelWaves(12);
-  assert.equal(finalWaves.length, 10);
+  assert.equal(finalWaves.length, 8);
   assert.ok(finalWaves.at(-1).types.includes('boss'), '第 12 关末波必须出现奶康');
   assert.ok(!finalWaves.slice(0, -1).some(wave => wave.types.includes('boss')));
-  // 固定种子：同关同波次可复现
+  // 固定种子：同关同波次可复现，且每波最多 1 只唐包
   assert.deepEqual(logic.levelWaves(7), logic.levelWaves(7));
+  for (let level = 1; level <= 12; level += 1) {
+    for (const wave of logic.levelWaves(level)) {
+      assert.ok(wave.types.filter(type => type === 'brute').length <= 1,
+        `第 ${level} 关出现多只唐包`);
+    }
+  }
 });
 
 test('H-4 levelWaveConfig 出场时间/间隔与波数一致', () => {
@@ -87,12 +93,17 @@ test('H-4 modeAUpgrades 纯函数按 13 角色等级汇总倍率并封顶冷却'
   assert.equal(plain.babyCooldownMul, 1);
 
   const raised = logic.modeAUpgrades({ egg: 2, ox: 1, tiger: 2, monkey: 1, snake: 1, dragon: 1, horse: 1, goat: 2, dog: 1, pig: 2, rat: 2, rabbit: 1 });
-  assert.equal(raised.babyUses, 3);
+  assert.equal(raised.babyUses, 2, '奶蛋 2 级：1 + ceil(2/2) = 2');
   assert.ok(Math.abs(raised.babyDamageMul - 1.6) < 1e-9, '攻击力：1 + 4 × 15%');
   assert.ok(Math.abs(raised.babyDotMul - 1.4) < 1e-9, '持续伤害：1 + 2 × 20%');
   assert.equal(raised.babyHealPerPulse, 30, '回血：3 × 10');
   assert.equal(raised.babyShieldPerUse, 60, '护盾：3 × 20');
   assert.ok(Math.abs(raised.babyCooldownMul - 0.7) < 1e-9, '冷却：1 - 3 × 10%');
+
+  // 每 2 级 +1 次大笑：0→1、1→2、2→2、3→3、5→4、7→5（满级 5 次/行）
+  for (const [egg, uses] of [[0, 1], [1, 2], [2, 2], [3, 3], [4, 3], [5, 4], [6, 4], [7, 5]]) {
+    assert.equal(logic.modeAUpgrades({ egg }).babyUses, uses, `奶蛋 ${egg} 级大笑次数`);
+  }
 
   const capped = logic.modeAUpgrades({ rat: 7, rabbit: 7, rooster: 7 });
   assert.ok(Math.abs(capped.babyCooldownMul - 0.3) < 1e-9, '冷却缩减封顶 70%');

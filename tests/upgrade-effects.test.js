@@ -100,15 +100,16 @@ test('the exposed getUpgradeMultiplier is linear in levels and percent', () => {
   }
 });
 
-test('Mode A: egg levels only add baby uses, one per level', () => {
+test('Mode A: egg adds one baby use every two levels, capped at five', () => {
   const { api, seed } = bootTower();
   assert.equal(seed().babyUses, 1, 'no upgrades: the base single use');
+  const expected = [1, 2, 2, 3, 3, 4, 4, 5];
   for (let level = 0; level <= MAX; level++) {
     const effects = seed({ egg: level });
     // Compare against the level the page actually stored, not what was asked for.
-    assert.equal(effects.babyUses, 1 + api.progress.upgrades.egg, `egg level ${level}`);
+    assert.equal(effects.babyUses, expected[api.progress.upgrades.egg], `egg level ${level}`);
   }
-  assert.equal(seed({ egg: MAX }).babyUses, 1 + MAX, '满级奶蛋给满次数');
+  assert.equal(seed({ egg: MAX }).babyUses, 5, '满级奶蛋每行 5 次（全场 25 次）');
   assert.equal(seed({ egg: 3 }).babyDamageMul, 1, 'egg must not touch damage');
   assert.equal(seed({ egg: 3 }).babyHealPerPulse, 0, 'egg must not add heal');
 });
