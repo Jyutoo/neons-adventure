@@ -927,3 +927,58 @@ html.landscape-mode .scout-button { font-size: 12px; }
 html.landscape-mode #modal .scout { padding: 10px 18px; }
 html.landscape-mode .scout-wave { gap: 6px; padding: 5px 0; }
 html.landscape-mode .scout-wave .enemy-chip { font-size: 12px; }
+
+.card-grid { align-content: start; }
+.unit-card { line-height: 1.1; }
+.card-cost { display: flex; }
+#gardenGuide {
+  flex: none;
+  margin-top: 8px;
+  padding: 10px;
+  border-left: 4px solid #81a046;
+  border-radius: 5px 12px 12px 5px;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #3c5827;
+  background: #eef5ce;
+}
+html.landscape-mode #gardenGuide { margin-top: 3px; padding: 4px 6px; font-size: 11px; }
+html.landscape-mode .small-hand .unit-card { height: clamp(42px, calc(var(--vl-height) * .15), 64px); }
+html.landscape-mode .small-hand .card-name { font-size: 12px; }
+html.landscape-mode .small-hand .card-cost { font-size: 11px; }
+html.landscape-mode .small-hand .unit-card img { height: 39px; width: 28px; }
+.card-grid .unit-card.locked { display: none; }
+.arrival {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  margin-top: 12px;
+  border-radius: 15px;
+  background: #fff0ce;
+  color: #773d1c;
+  border: 1px solid #e2c18b;
+  text-align: left;
+}
+.arrival img { width: 40px; height: 48px; object-fit: contain; }
+.arrival strong { font: 400 17px var(--display); }
+.arrival span { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; }
+#arrivalFlag:not([hidden]) {
+  display: grid;
+  position: absolute;
+  right: 0;
+  z-index: 5;
+  width: 5.6%;
+  place-items: center;
+  font: 400 clamp(18px, 2.4vw, 32px) var(--display);
+  pointer-events: none;
+  color: white;
+  background: #9c411f;
+  border-block: 4px solid #ffdb62;
+  clip-path: polygon(0 50%, 28% 0, 100% 0, 100% 100%, 28% 100%);
+}
+html.landscape-mode .arrival { flex: none; margin-top: 3px; padding: 4px; gap: 4px; border-radius: 9px; }
+html.landscape-mode .arrival img { width: 24px; height: 32px; }
+html.landscape-mode .arrival strong { font-size: 12px; }
+html.landscape-mode .arrival span { font-size: 10px; margin-top: 0; }

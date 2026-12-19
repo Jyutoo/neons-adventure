@@ -201,6 +201,7 @@ function applyCardLocks() {
     card.setAttribute('aria-disabled', String(locked));
     card.title = locked && CHARACTER_UNLOCK_LEVELS[key] ? `通关第 ${CHARACTER_UNLOCK_LEVELS[key]} 关解锁${TYPES[key].name}` : '';
   });
+  $('cardGrid').classList.toggle('small-hand', progress.unlocked.length <= 6);
   $('unitCount').textContent = `可用 ${progress.unlocked.length} / ${Object.keys(TYPES).length}`;
 }
 
@@ -556,7 +557,7 @@ function startLevel(level) {
   resetGame(true, target);
   initAudio();
   sound('start');
-  toast(remembered ? `第 ${target} 关开始：先种奶蛋，收集奶黄` : '选关保存失败，本局仍可继续');
+  toast(remembered ? `第 ${target} 关开始：点落下的奶黄，再种奶蛋` : '选关保存失败，本局仍可继续');
 }
 
 function restartLevel() {
@@ -880,7 +881,8 @@ function updateWaves() {
     if (currentWave > 0) sound('wave');
   }
   while (game.queue.length && game.queue[0].time <= game.time) {
-    spawnZombie(game.queue.shift().type);
+    const { type, row } = game.queue.shift();
+    spawnZombie(type, row);
   }
 }
 
@@ -1710,6 +1712,61 @@ function setHudText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+const arrivalTips = {
+  basic: '治疗同伴', cone: '鼓舞加攻', bucket: '群体护盾', runner: '倒地加速',
+  brute: '近身光环', spitter: '远程投掷', jumper: '半血突进', boss: '双行首领'
+};
+
+function renderGardenGuide() {
+  const guide = $('gardenGuide');
+  const active = game.levelIndex === 1 && !progress.highestCleared && game.placed < 4 &&
+    game.plants.every(plant => plant.type === 'egg');
+  if (guide.hidden !== !active) guide.hidden = !active;
+  if (!active) return;
+  const saving = !game.plants.length;
+  const key = saving ? 'egg' : 'snake';
+  const cost = TYPES[key].cost;
+  const ready = game.custard >= cost;
+  if (game.selected === key) {
+    setHudText(guide, saving ? '点左侧空格种奶蛋，持续产奶黄。' : '对准来敌那一行，点空格放奶蛇。');
+  } else if (ready) {
+    setHudText(guide, saving ? '选奶蛋，再点左侧的空格。' : '选奶蛇，守住来敌那一行。');
+  } else {
+    setHudText(guide, saving ? `点金色水滴收集奶黄，攒到 ${cost} 放奶蛋。` : `再收集 ${cost - game.custard} 奶黄，放奶蛇迎敌。`);
+  }
+}
+
+function renderArrival() {
+  const next = game.queue[0];
+  const flag = $('arrivalFlag');
+  const portrait = $('arrivalPortrait');
+  if (!next) {
+    flag.hidden = true;
+    portrait.hidden = true;
+    setHudText($('arrivalName'), '出兵完毕');
+    setHudText($('arrivalText'), '清理最后的敌人');
+    return;
+  }
+  const enemy = ZOMBIES[next.type];
+  const seconds = Math.ceil(next.time - game.time);
+  const boss = next.type === 'boss';
+  const lane = boss ? `${next.row + 1}、${next.row + 2}` : next.row + 1;
+  if (portrait.dataset.type !== next.type) {
+    portrait.dataset.type = next.type;
+    portrait.src = enemy.image;
+    setHudText($('arrivalName'), `${enemy.name} · ${arrivalTips[next.type]}`);
+  }
+  if (portrait.hidden) portrait.hidden = false;
+  setHudText($('arrivalText'), `第 ${lane} 行 · ${seconds} 秒后`);
+  const visible = seconds <= 5;
+  if (flag.hidden !== !visible) flag.hidden = !visible;
+  if (visible) {
+    flag.style.top = pctY(next.row * ROW_H);
+    flag.style.height = boss ? '40%' : '20%';
+    setHudText(flag, String(seconds));
+  }
+}
+
 function syncBabyButtons() {
   game.babies.forEach(baby => {
     if (!baby || !baby.element) return;
@@ -1720,6 +1777,8 @@ function syncBabyButtons() {
 }
 
 function render() {
+  renderGardenGuide();
+  renderArrival();
   syncBabyButtons();
   const shieldCap = Math.max(1, applyModeAUpgrades().babyShieldPerUse);
   syncCollection('plants', game.plants, plant => {

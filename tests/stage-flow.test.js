@@ -156,3 +156,42 @@ test('奶康冲锋预告只画到场边，落地预告锁定目标，出招后�
   Object.assign(boss, { action: 'shoot', actionTimer: 0, hp: 0 });
   assert.equal(logic.bossWarning(boss, bounds), null);
 });
+
+test('庭院实时预报与出兵共用行号，奶康占两行，清场后不残留上局预告', () => {
+  const { global, nodes } = boot({ files: tower });
+  const api = global.__nailongTower;
+  api.game.sound = false;
+  api.startLevel(1);
+  const first = api.game.queue[0];
+  assert.ok(first.row >= 0 && first.row < 5);
+  assert.match(nodes.get('arrivalText').textContent, new RegExp('第 ' + (first.row + 1) + ' 行'));
+  api.game.time = first.time - .01;
+  api.update(.02);
+  assert.equal(api.game.zombies[0].row, first.row);
+  api.game.queue = [];
+  api.render();
+  assert.equal(nodes.get('arrivalFlag').hidden, true);
+  assert.match(nodes.get('arrivalText').textContent, /最后/);
+  const logic = require('../src/js/tower-logic');
+  assert.equal(logic.buildQueue([{ start: 1, interval: 1, types: ['boss'] }], () => .99)[0].row, 3);
+});
+
+test('庭院首局引导跟随实际收集和种植，不强制阵容或发放资源', () => {
+  const { global, nodes } = boot({ files: tower });
+  const api = global.__nailongTower;
+  api.game.sound = false;
+  api.startLevel(1);
+  const guide = nodes.get('gardenGuide');
+  assert.match(guide.textContent, /收集/);
+  assert.equal(api.game.custard, 0);
+  for (let i = 0; i < 3; i++) {
+    api.spawnCustard(500, 100);
+    api.collectCustard(api.game.custards[0].id);
+  }
+  assert.match(guide.textContent, /选奶蛋/);
+  api.placeUnit('egg', 0, 0);
+  assert.match(guide.textContent, /奶蛇/);
+  api.game.custard = 150;
+  api.placeUnit('monkey', 1, 1);
+  assert.equal(guide.hidden, true);
+});

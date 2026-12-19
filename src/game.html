@@ -134,10 +134,15 @@
     <main class="game-layout">
       <aside class="deck-panel glass-panel">
         <div class="panel-heading">
-          <div><span class="eyebrow">NAI FAMILY</span><h2>选择奶家人</h2></div>
+          <div><h2>选择奶家人</h2></div>
           <span id="unitCount" class="unit-count">可用 4 / 13</span>
         </div>
         <div id="cardGrid" class="card-grid" aria-label="奶家人卡牌"></div>
+        <div id="gardenGuide" hidden></div>
+        <div class="arrival">
+          <img id="arrivalPortrait" alt="">
+          <div><strong id="arrivalName"></strong><span id="arrivalText"></span></div>
+        </div>
         <div id="unitDetail" class="unit-detail">
           <div class="detail-placeholder">拖动卡牌到草地种植<br>也可以点击卡牌再选格子</div>
         </div>
@@ -157,6 +162,7 @@
             <div class="fence"></div>
             <div class="porch"><span>奶家</span></div>
             <div id="grid" class="grid"></div>
+            <div id="arrivalFlag" aria-hidden="true" hidden></div>
             <div id="babyLayer" class="entity-layer"></div>
             <div id="plantLayer" class="entity-layer"></div>
             <div id="projectileLayer" class="entity-layer"></div>

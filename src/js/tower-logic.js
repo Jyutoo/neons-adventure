@@ -149,10 +149,12 @@
     };
   }
 
-  function buildQueue(waves) {
+  function buildQueue(waves, random = Math.random) {
     return waves.flatMap((wave, waveIndex) => wave.types.map((type, index) => ({
       time: wave.start + index * wave.interval,
       type,
+      // Roll once so the preview and the actual arrival always agree.
+      row: Math.min(Math.floor(random() * ROWS), ROWS - (type === 'boss' ? 2 : 1)),
       wave: waveIndex
     }))).sort((a, b) => a.time - b.time);
   }
