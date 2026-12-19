@@ -50,6 +50,17 @@
       }
       if (index >= 3) combat[combat.length - 1].batches.push(['spitter', 'basic']);
       if (index >= 6) combat[combat.length - 1].batches.push(['brute', 'cone']);
+      // Exchange the opening milk beans with existing enemies. Batch sizes,
+      // spawn times, enemy counts and total XP stay identical.
+      const encounter = L.encounters[step];
+      const opening = combat[0].batches[0];
+      const later = combat.slice(1).flatMap(screen => screen.batches);
+      encounter.lead.forEach((type, slot) => {
+        if (opening[slot] === type) return;
+        const batch = later.find(group => group.includes(type));
+        batch[batch.indexOf(type)] = opening[slot];
+        opening[slot] = type;
+      });
       const screens = combat.concat([{ boss: true }]);
       const pacing = isFirst && L.firstPacing
         ? { batchDelay: L.firstPacing.batchDelay, spawnInterval: L.firstPacing.spawnInterval }
@@ -68,6 +79,8 @@
           };
       return {
         index,
+        encounter,
+        chapter: L.chapters[Math.floor(step / 3)],
         screens,
         pacing,
         bossMods,

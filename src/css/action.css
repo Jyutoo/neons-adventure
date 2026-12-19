@@ -51,12 +51,49 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 
 .stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; overflow: hidden; transform-origin: center center; background: #bfe8ff; }
 .scene { position: absolute; inset: 0; overflow: hidden; }
-.parallax { position: absolute; left: 0; top: 0; height: 100%; width: calc(100% + 3400px); will-change: transform; }
-.sky { background: linear-gradient(180deg, #bfe8ff 0%, #e7f6d4 62%, #d8edb8 100%); }
-.hills { background: radial-gradient(ellipse at 18% 78%, #b9dd8f 0 32%, transparent 33%), radial-gradient(ellipse at 78% 82%, #a9d47e 0 38%, transparent 39%); }
-.fence { top: auto; bottom: 160px; height: 80px; background: repeating-linear-gradient(90deg, rgba(230,197,143,.85) 0 14px, transparent 14px 58px); border-top: 8px solid rgba(201,154,92,.9); }
-.bushes { top: auto; bottom: 120px; height: 120px; background: radial-gradient(ellipse at 10% 100%, #7fb85c 0 18%, transparent 19%), radial-gradient(ellipse at 32% 100%, #8fc45f 0 14%, transparent 15%), radial-gradient(ellipse at 62% 100%, #7fb85c 0 20%, transparent 21%), radial-gradient(ellipse at 88% 100%, #8fc45f 0 16%, transparent 17%); }
-.ground { position: absolute; left: 0; right: 0; bottom: 0; height: 160px; background: linear-gradient(180deg, #a6d273 0%, #8cc05f 32%, #7ab052 100%); border-top: 6px solid #c9a26a; }
+#landscape {
+  position: absolute;
+  width: 114%;
+  height: 100%;
+  background: var(--chapter-art) center / 100% 100% no-repeat;
+  will-change: transform;
+}
+#road {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  height: 176px;
+  mask-image: linear-gradient(transparent, black 32%);
+  pointer-events: none;
+}
+#road > div {
+  flex: 0 0 1280px;
+  background: var(--chapter-art) bottom / 1280px 720px no-repeat;
+}
+#road > div:nth-child(even) { transform: scaleX(-1); }
+#weather { position: absolute; inset: 0; pointer-events: none; }
+#weather i {
+  position: absolute;
+  top: -12px;
+  width: 10px;
+  height: 6px;
+  border-radius: 90% 10% 90% 15%;
+  background: #fff6f5;
+  box-shadow: inset 1px 2px #ffd1db;
+  animation: drift linear infinite;
+}
+#weather[data-season="summer"] i { background: #b5db54; box-shadow: inset 1px 2px #79b94a; }
+#weather[data-season="autumn"] i { background: #f67134; box-shadow: inset 1px 2px #ffd962; }
+#weather[data-season="winter"] i { width: 6px; height: 6px; border-radius: 50%; background: white; box-shadow: 0 0 6px white; }
+@keyframes drift {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  20% { opacity: .88; }
+  45% { transform: translate(-92px, 230px) rotate(235deg); }
+  72% { opacity: .75; }
+  100% { transform: translate(-48px, 505px) rotate(430deg); opacity: 0; }
+}
+body.overlay-open #weather i { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { #weather { display: none; } }
 .world { position: absolute; inset: 0; width: 5120px; will-change: transform; }
 .layer { position: absolute; inset: 0; }
 
@@ -85,6 +122,13 @@ body.touch-ui .hud-button.hud-settings-button { display: inline-flex; }
 .xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #7fc95e, #4f9f48); transition: width .2s linear; }
 .hp-track span, .xp-track span, .shield-track span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; line-height: 1; font-weight: 800; color: #25432b; text-shadow: 0 1px 1px rgba(255,255,243,.75); font-variant-numeric: tabular-nums; }
 .hud-center { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); text-align: center; color: var(--ink); font-weight: 900; font-size: 15px; letter-spacing: 1px; text-shadow: 0 1px 3px #fffff3; }
+#stageLabel {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 14px;
+  background: rgba(255,255,243,.91);
+  box-shadow: 0 2px 8px rgba(38,65,42,.12);
+}
 .combo { margin-top: 6px; font-size: 26px; color: #e07a2f; text-shadow: 0 2px 0 #fff; opacity: 0; transition: opacity .15s ease, transform .15s ease; }
 .combo.show { opacity: 1; transform: scale(1.05); }
 .hud-button { pointer-events: auto; height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid #d5e1bf; background: rgba(255,255,243,.94); color: var(--ink); font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; cursor: pointer; box-shadow: 0 3px 10px rgba(59,89,30,.06); transition: background .18s ease, border-color .18s ease; }

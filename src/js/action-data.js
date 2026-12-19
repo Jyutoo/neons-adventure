@@ -4,6 +4,26 @@
     progression: { xpBase: 30, xpStep: 20, upgradeCount: 3 },
     level: {
       maxLevel: 12,
+      chapters: [
+        { name: '草莓牧场', image: 'assets/chapters/meadow.webp', season: 'spring' },
+        { name: '水车茶坊', image: 'assets/chapters/canal.webp', season: 'summer' },
+        { name: '红枫廊桥', image: 'assets/chapters/maple.webp', season: 'autumn' },
+        { name: '雪夜云宫', image: 'assets/chapters/moon.webp', season: 'winter' }
+      ],
+      encounters: [
+        { title: '牧场初遇', lead: ['basic', 'basic', 'basic'], tip: '奶豆会互相治疗，集中攻击一只。' },
+        { title: '疾风穿田', lead: ['runner', 'runner', 'basic'], tip: '豆脚冲得快，试试用音波收尾。' },
+        { title: '飞橘来袭', lead: ['spitter', 'basic', 'cone'], tip: '跳过噜噜的橘子，落地后贴身打。' },
+        { title: '桥头铁壁', lead: ['bucket', 'basic', 'basic'], tip: '牛来会给同伴套盾，先破盾再追击。' },
+        { title: '急流追兵', lead: ['cone', 'runner', 'runner'], tip: '引豆脚离开肥嘟嘟的加攻圈。' },
+        { title: '茶坊怪客', lead: ['brute', 'basic', 'basic'], tip: '唐包身边会持续掉血，拉远用音波。' },
+        { title: '廊桥伏击', lead: ['spitter', 'runner', 'runner'], tip: '先拉开快慢敌人的距离，再跳过飞橘。' },
+        { title: '枫林狂客', lead: ['elite', 'basic', 'runner'], tip: '咕咕嘎嘎半血后会猛冲，留好冲刺。' },
+        { title: '落日重围', lead: ['bucket', 'cone', 'spitter'], tip: '绕过牛来的护盾，先打远处的噜噜。' },
+        { title: '雪关压境', lead: ['brute', 'runner', 'runner'], tip: '不要被豆脚减速困在唐包的光环里。' },
+        { title: '灯下双影', lead: ['elite', 'spitter', 'basic'], tip: '两路投掷交错，跳起后再冲刺接近。' },
+        { title: '云宫决战', lead: ['brute', 'bucket', 'cone'], tip: '先分开护盾和光环，给自己留条退路。' }
+      ],
       screenWidth: 1280,
       startX: 200,
       edgeMargin: 70,

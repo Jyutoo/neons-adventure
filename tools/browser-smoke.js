@@ -1072,6 +1072,27 @@ async function main() {
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       return `选关横屏 ${levels.cards} 张（开始按钮可点）、强化 ${upgrade.cards} 张（可滚动）均无横向溢出`;
     });
+    await step('四季插画加载、首批敌人与战斗路面', async () => {
+      await cdp.viewport(1280, 720);
+      await cdp.navigate(`${base}/action-levels.html`);
+      await cdp.evaluate('ProgressStore.update(p => { p.endlessBest.wave = 33; })');
+      for (const level of [1, 4, 7, 12]) {
+        await cdp.navigate(`${base}/action.html?mode=level&level=${level}`);
+        const scene = await cdp.evaluate(`(async () => {
+          const flow = window.__nailong.state.levelFlow;
+          const image = new Image();
+          image.src = getComputedStyle(document.querySelector('#landscape')).backgroundImage.slice(5, -2);
+          await image.decode();
+          return image.src.endsWith(flow.chapter.image) && image.naturalWidth >= 1280 &&
+            document.querySelector('#road').children.length === flow.screens.length &&
+            document.querySelector('#weather').dataset.season === flow.chapter.season;
+        })()`);
+        must(scene, `第 ${level} 关背景缺失或路面长度异常`);
+        noErrors(cdp, '章节场景');
+      }
+      await cdp.evaluate('ProgressStore.update(p => { p.endlessBest.wave = 0; })');
+    });
+
     await step('切出暂停、保存失败重试与横版连续闯关', async () => {
       await cdp.viewport(844, 390);
       await cdp.navigate(`${base}/game.html`);

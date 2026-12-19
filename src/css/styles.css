@@ -120,7 +120,23 @@ a.icon-button { text-decoration: none; color: #52705a; }
 .legend-dot.boss { background: #d94f3a; }
 .board-frame { padding: 8px; border-radius: 22px; background: #fffff5; box-shadow: 0 6px 22px rgba(49,81,40,.09); border: 1px solid #d6e2c5; }
 .board { position: relative; width: 100%; aspect-ratio: 1080 / 550; overflow: hidden; border-radius: 19px; background: #9ac769; isolation: isolate; }
-.sky-glow { position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 60% 0, rgba(255,255,194,.38), transparent 48%), linear-gradient(90deg, #bad88a, #90bf60); }
+/* The atlas has four quadrants. Overscan by 1% to exclude neighboring edges. */
+[data-season="spring"] { --field: 0% 0%; }
+[data-season="summer"] { --field: 100% 0%; }
+[data-season="autumn"] { --field: 0% 100%; }
+[data-season="winter"] { --field: 100% 100%; }
+.sky-glow {
+  position: absolute;
+  inset: 0 5.56% 0 11.11%;
+  z-index: -1;
+  background: url("../assets/chapters/boards.webp") var(--field) / 202% 202% no-repeat;
+}
+.board[data-season="autumn"] { background: #e6b851; --checker: rgba(148,79,24,.13); }
+.board[data-season="winter"] { background: #c9dcee; --checker: rgba(60,108,175,.15); }
+
+.board[data-season="winter"] .porch { background: #c8d9e4; }
+.board[data-season="winter"] .fence { background: linear-gradient(90deg, #a2bfce, #edf6ff); }
+.board[data-season="autumn"] .porch { background: #edd1a2; }
 .fence { position: absolute; z-index: 0; right: 0; top: 0; bottom: 0; width: 5.6%; background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(255,255,255,.2) 9px 11px), linear-gradient(90deg, #b6cda0, #d5dfbd); border-left: 3px solid rgba(74,105,57,.18); box-shadow: inset 8px 0 15px #5a71472a; }
 .fence::before { content: ""; position: absolute; top: 0; bottom: 0; left: 8px; width: 5px; background: repeating-linear-gradient(0deg, #8eaa75 0 12px, transparent 12px 30px); opacity: .45; }
 .porch { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; width: 11.11%; background: linear-gradient(90deg, #d9d3a4, #c6ca8e); border-right: 2px solid rgba(255,255,255,.3); box-shadow: inset -8px 0 16px #6275471c; }
@@ -128,7 +144,7 @@ a.icon-button { text-decoration: none; color: #52705a; }
 .porch span { position: absolute; left: 10px; top: 8px; writing-mode: vertical-rl; font-size: 10px; letter-spacing: 4px; color: #718061; font-weight: 900; opacity: .65; }
 .grid { position: absolute; left: 11.111%; top: 0; width: 83.334%; height: 100%; display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(5, 1fr); z-index: 1; }
 .cell { position: relative; border: 0; border-right: 1px solid rgba(255,255,255,.09); border-bottom: 1px solid rgba(255,255,255,.1); padding: 0; cursor: pointer; background: rgba(255,255,255,.035); }
-.cell.alt { background: rgba(52,104,42,.065); }
+.cell.alt { background: var(--checker, rgba(52,104,42,.09)); }
 .cell:hover { background: rgba(255,249,176,.22); box-shadow: inset 0 0 0 2px rgba(255,255,211,.45); }
 .cell.valid { background: rgba(255,245,139,.22); }
 .cell.invalid { cursor: not-allowed; }
@@ -323,7 +339,10 @@ body.home-open #app > .home-footer { visibility: hidden; pointer-events: none; }
 .node-lock svg { width: 13px; height: 13px; }
 
 .level-preview { position: relative; overflow: hidden; margin-top: 18px; min-height: 190px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 22px; padding: 22px; border-radius: 16px; border: 1px solid #dae5c7; background: #f1f7e6; }
-.level-preview::before { content: none; }
+.level-preview[data-season] {
+  background: linear-gradient(90deg, rgba(255,255,243,.94), rgba(255,255,243,.68)),
+    url("../assets/chapters/boards.webp") var(--field) / 202% 202% no-repeat;
+}
 .preview-main { position: relative; z-index: 1; min-width: 0; }
 .preview-kicker { display: inline-block; padding: 4px 8px; border-radius: 999px; background: #e2efcf; color: #72865f; font-size: 8px; font-weight: 900; letter-spacing: 1.4px; }
 .preview-main h3 { margin: 8px 0 5px; font-size: 30px; color: #345c38; line-height: 1.1; }

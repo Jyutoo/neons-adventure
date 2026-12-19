@@ -101,3 +101,21 @@ test('unlock guidance points to the first gap after skipping levels', () => {
   assert.match(locked.getAttribute('aria-label'), /第 2 关/);
   assert.match(page.nodes.get('unlockHint').textContent, /第 2 关/);
 });
+
+test('four chapters share artwork between stage and preview across all twelve levels', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const logic = require('../src/js/action-logic');
+  const names = ['草莓牧场', '水车茶坊', '红枫廊桥', '雪夜云宫'];
+  for (let level = 1; level <= 12; level++) {
+    const chapter = logic.levelConfig(level).chapter;
+    assert.equal(chapter.name, names[Math.floor((level - 1) / 3)]);
+    const file = path.join(__dirname, '../src', chapter.image);
+    assert.ok(fs.statSync(file).size < 360 * 1024);
+    const page = bootLevels({ endlessBest: { wave: 33 } });
+    page.global.selectLevel(level);
+    const preview = page.nodes.get('levelPreview');
+    assert.ok(preview.innerHTML.includes(chapter.name));
+    assert.ok(preview.style.getPropertyValue('--chapter-art').includes(chapter.image));
+  }
+});

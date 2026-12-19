@@ -50,14 +50,16 @@ function renderLevelTrack() {
 
     if (i === selectedLevel && !isLocked) card.classList.add('selected');
 
+    const { chapter, encounter } = ActionLogic.levelConfig(i);
     card.innerHTML = `
-      <span class="level-number">LEVEL ${String(i).padStart(2, '0')}</span>
+      <span class="level-number">${chapter.name}</span>
       <span class="level-title">第 ${i} 关</span>
+      <span class="level-name">${encounter.title}</span>
       ${i === MAX_LEVEL ? '<span class="boss-tag">BOSS</span>' : ''}
     `;
 
     const requirement = isLocked ? unlockRequirement(i, cleared) : '';
-    card.setAttribute('aria-label', `第 ${i} 关${isLocked ? `，${requirement}后解锁` : ''}`);
+    card.setAttribute('aria-label', `第 ${i} 关，${encounter.title}${isLocked ? `，${requirement}后解锁` : ''}`);
     card.addEventListener('click', () => {
       if (isLocked) {
         document.getElementById('unlockHint').textContent = `第 ${i} 关需${requirement}后解锁。`;
@@ -98,15 +100,24 @@ function renderLevelPreview() {
   const progress = loadProgress();
   const isCleared = (progress.actionCleared || []).includes(selectedLevel);
   const firstClear = !isCleared;
-  const combatSegments = ActionLogic.levelConfig(selectedLevel).screens.filter(screen => !screen.boss).length;
+  const { chapter, screens, encounter } = ActionLogic.levelConfig(selectedLevel);
+  preview.style.setProperty('--chapter-art', `url("../${chapter.image}")`);
+  const combatSegments = screens.filter(screen => !screen.boss).length;
   const reward = firstClear
     ? GameEconomy.firstClearReward(selectedLevel)
     : GameEconomy.repeatReward(selectedLevel);
 
   preview.innerHTML = `
     <div class="preview-main">
-      <span class="preview-kicker">LEVEL ${String(selectedLevel).padStart(2, '0')} · ${isBoss ? 'BOSS 关' : '闯关'}</span>
-      <h3>第 ${selectedLevel} 关</h3>
+      <span class="preview-kicker">${['春', '夏', '秋', '冬'][Math.floor((selectedLevel - 1) / 3)]} · ${chapter.name}${isBoss ? ' · 最终决战' : ''}</span>
+      <div class="preview-title"><h3>第 ${selectedLevel} 关</h3><strong>${encounter.title}</strong></div>
+      <div class="preview-tip">
+        <div class="vanguard" aria-label="首批敌人">${encounter.lead.map(type => {
+          const enemy = ACTION_DATA.enemies[type];
+          return `<img src="${enemy.image}" alt="${enemy.name}" title="${enemy.name}">`;
+        }).join('')}</div>
+        <span>${encounter.tip}</span>
+      </div>
       <p class="preview-desc">${isCleared ? '已通关 · ' : ''}${combatSegments} 段战斗 + 奶康 Boss 战</p>
       <p class="preview-reward">${firstClear ? '首通奖励' : '重复通关奖励（30%）'}：<strong>+${reward} 奶币</strong> · 奶币余额 ${progress.milkCoin || 0}</p>
     </div>

@@ -13,7 +13,9 @@
 
   const stage = document.getElementById('stage');
   const world = document.getElementById('world');
-  const parallax = Array.from(document.querySelectorAll('.parallax'));
+  const landscape = document.getElementById('landscape');
+  const road = document.getElementById('road');
+  const weather = document.getElementById('weather');
   const playerLayer = document.getElementById('playerLayer');
   const enemyLayer = document.getElementById('enemyLayer');
   const effectLayer = document.getElementById('effectLayer');
@@ -2263,9 +2265,11 @@
   function render() {
     const shakeX = !prefersReducedMotion() && state.shake > 0 ? (Math.random() - 0.5) * state.shake * 26 : 0;
     world.style.transform = `translate3d(${-state.cameraX + shakeX}px, 0, 0)`;
-    parallax.forEach(el => {
-      el.style.transform = `translate3d(${-state.cameraX * Number(el.dataset.factor) + shakeX * 0.4}px, 0, 0)`;
-    });
+    // 14% overscan reserves 2% at either edge for camera shake.
+    const travel = state.worldWidth - DATA.arena.width;
+    const pan = travel ? state.cameraX / travel : 0.5;
+    const offset = DATA.arena.width * (0.02 + 0.10 * pan);
+    landscape.style.transform = `translate3d(${-offset + shakeX * 0.4}px, 0, 0)`;
     const p = state.player;
     playerEl.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) translate(-50%, -100%)`;
     playerEl.classList.toggle('flip', p.facing < 0);
@@ -2561,6 +2565,20 @@
   document.getElementById('pauseButton').addEventListener('click', togglePause);
   updateSoundButton();
 
+  const chapter = levelFlow ? levelFlow.chapter : DATA.level.chapters[0];
+  stage.style.setProperty('--chapter-art', `url("../${chapter.image}")`);
+  weather.dataset.season = chapter.season;
+  for (let i = 0; i < 12; i++) {
+    const mote = document.createElement('i');
+    mote.style.left = `${(i * 37) % 104}%`;
+    mote.style.animationDelay = `-${i * 1.7}s`;
+    mote.style.animationDuration = `${8 + (i * 3) % 7}s`;
+    weather.appendChild(mote);
+  }
+  // Alternate mirrored strips to join the road at matching pixels.
+  for (let i = 0; i < (levelFlow ? levelFlow.screens.length : 1); i++) {
+    road.appendChild(document.createElement('div'));
+  }
   world.style.width = `${state.worldWidth}px`;
   resize();
   if (state.mode === 'level') {

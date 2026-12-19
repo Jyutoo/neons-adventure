@@ -68,3 +68,14 @@ test('tower blur pauses once and requires explicit resume', () => {
   nodes.get('resumeButton').click();
   assert.equal(api.game.state, 'running');
 });
+
+test('tower terrain follows three-level seasons without changing the board grid', () => {
+  const env = boot({ files: tower });
+  const api = env.global.__nailongTower;
+  api.game.sound = false;
+  for (const [level, season] of [[3, 'spring'], [4, 'summer'], [9, 'autumn'], [12, 'winter']]) {
+    api.resetGame(true, level);
+    assert.equal(env.nodes.get('board').dataset.season, season);
+    assert.equal(env.nodes.get('grid').children.length, 45);
+  }
+});

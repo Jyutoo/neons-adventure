@@ -43,6 +43,12 @@ const STARTING_UNITS = ProgressStore.STARTING_UNITS;
 const UNIT_ORDER = ['egg', 'snake', 'ox', 'monkey', 'rat', 'rabbit', 'dog', 'tiger', 'goat', 'rooster', 'pig', 'horse', 'dragon'];
 const CHARACTER_UNLOCK_LEVELS = ProgressStore.CHARACTER_UNLOCK_LEVELS;
 const MAX_LEVEL = ProgressStore.MAX_LEVEL;
+const GARDENS = [
+  { season: 'spring', name: '春日莓园' },
+  { season: 'summer', name: '夏日荷塘' },
+  { season: 'autumn', name: '秋日枫庭' },
+  { season: 'winter', name: '冬日梅园' }
+];
 function saveProgress(mutator) {
   const updated = ProgressStore.update(mutator);
   if (updated) progress = updated;
@@ -522,7 +528,9 @@ function resetGame(autostart = false, level = progress.selectedLevel) {
   $('speedButton').textContent = '1×';
   $('shovelButton').classList.remove('selected');
   $('statusText').textContent = '先放奶蛋攒奶黄，再布置攻击角色';
-  $('brandLevel').textContent = `第 ${level} 关`;
+  const garden = GARDENS[Math.floor((level - 1) / 3)];
+  $('board').dataset.season = garden.season;
+  $('brandLevel').textContent = `第 ${level} 关 · ${garden.name}`;
   applyCardLocks();
   hideModal();
   updatePauseButton();
@@ -702,9 +710,11 @@ function renderLevelPreview() {
   const enemies = enemyTypesForLevel(level)
     .map(type => `<span class="enemy-chip ${type}"><i></i>${ZOMBIES[type].name}</span>`)
     .join('');
+  const garden = GARDENS[Math.floor((level - 1) / 3)];
+  $('levelPreview').dataset.season = garden.season;
   $('levelPreview').innerHTML = `
     <div class="preview-main">
-      <span class="preview-kicker">LEVEL ${level} · ${boss ? 'BOSS 关' : '庭院守护'}</span>
+      <span class="preview-kicker">守护${garden.name}${boss ? ' · 最终决战' : ''}</span>
       <h3>第 ${level} 关<small>${levelWaveCount(level)} 波敌人</small></h3>
       <div class="preview-tags">
         <span>${levelWaveCount(level)} 波</span>

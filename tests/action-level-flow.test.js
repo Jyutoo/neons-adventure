@@ -91,3 +91,18 @@ test('level enemies carry the level scaling into the fight', () => {
   assert.equal(enemy.cfg.damage, base.damage * scaling.dmgMul);
   assert.equal(enemy.cfg.speed, base.speed * scaling.speedMul);
 });
+
+test('each level has a distinct opening formation and keeps its original enemy health budget', () => {
+  const opening = new Set();
+  const hp = [1470, 2740, 2872, 3977, 3977, 4897, 5802, 5802, 5802, 6627, 8622, 8622];
+  for (const [index, expected] of hp.entries()) {
+    const cfg = Logic.levelConfig(index + 1);
+    const first = cfg.screens[0].batches[0].slice(0, 3);
+    opening.add(first.join(','));
+    assert.deepEqual(first, cfg.encounter.lead);
+    const enemies = cfg.screens.slice(0, -1).flatMap(screen => screen.batches.flat());
+    assert.equal(enemies.reduce((sum, type) => sum + DATA.enemies[type].hp, 0), expected);
+    assert.ok(cfg.encounter.tip.length > 0);
+  }
+  assert.equal(opening.size, hp.length);
+});

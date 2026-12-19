@@ -30,23 +30,21 @@
       <button id="backButton" class="ghost-button">返回主菜单</button>
     </header>
 
-    <div class="unlock-guidance">
-      <p>解锁规则：无尽最佳每提高 3 波，或按顺序通关上一关，即可解锁下一关；选关页会显示当前解锁目标与通关奖励。</p>
-      <p>通关闯关关卡获得奶币：首次通关全额，重复通关 30%；无尽模式不产出奶币。</p>
-      <p id="unlockHint" role="status" aria-live="polite"></p>
-      <a href="action.html?mode=endless">去挑战无尽 →</a>
-    </div>
+    <div id="levelPreview" class="level-preview"></div>
 
     <div class="level-track-wrap">
-      <button class="track-arrow" id="trackPrev">&#8249;</button>
+      <button class="track-arrow" id="trackPrev" aria-label="上一组关卡">&#8249;</button>
       <div class="level-track-shell">
         <span class="track-range" id="trackRange">第 1 – 5 关</span>
         <div id="levelTrack" class="level-track"></div>
       </div>
-      <button class="track-arrow" id="trackNext">&#8250;</button>
+      <button class="track-arrow" id="trackNext" aria-label="下一组关卡">&#8250;</button>
     </div>
 
-    <div id="levelPreview" class="level-preview"></div>
+    <div class="unlock-guidance">
+      <p id="unlockHint" role="status" aria-live="polite"></p>
+      <a href="action.html?mode=endless">去挑战无尽 →</a>
+    </div>
   </div>
 
   <script src="js/progress.js"></script>
