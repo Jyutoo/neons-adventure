@@ -141,3 +141,18 @@ test('通关星级只记本关单局最佳，跳关、低星重玩与失败不�
     assert.deepEqual(store.load(save).stars, { tower: best ? { 1: best } : {}, action: { 4: 3 } });
   }
 });
+
+test('奶康冲锋预告只画到场边，落地预告锁定目标，出招后清除', () => {
+  const logic = require('../src/js/action-logic');
+  const bounds = { min: 60, max: 1220 };
+  const boss = { hp: 10, x: 100, facing: -1, action: 'charge', actionTimer: 0.25, windup: 0.5 };
+  assert.deepEqual(logic.bossWarning(boss, bounds), { action: 'charge', ratio: .5, left: 60, width: 40 });
+  boss.facing = 1;
+  assert.equal(logic.bossWarning(boss, bounds).width, 350);
+  Object.assign(boss, { action: 'slam', targetX: 850 });
+  assert.equal(logic.bossWarning(boss, bounds).left, 790);
+  boss.actionTimer = .5;
+  assert.equal(logic.bossWarning(boss, bounds), null);
+  Object.assign(boss, { action: 'shoot', actionTimer: 0, hp: 0 });
+  assert.equal(logic.bossWarning(boss, bounds), null);
+});

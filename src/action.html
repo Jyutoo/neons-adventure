@@ -24,6 +24,7 @@
         <div id="weather" aria-hidden="true"></div>
         <div id="world" class="world">
           <div id="road" aria-hidden="true"></div>
+          <div id="bossPath" hidden aria-hidden="true"></div>
           <div id="enemyLayer" class="layer"></div>
           <div id="playerLayer" class="layer"></div>
           <div id="effectLayer" class="layer"></div>
@@ -43,7 +44,9 @@
         <div class="hud-center">
           <span id="stageLabel">第 1 / 3 段</span>
           <div id="comboText" class="combo"></div>
-          <div id="bossBar" class="boss-bar"><span>奶康</span><div class="boss-track"><div id="bossFill" class="boss-fill"></div></div></div>
+          <div id="bossBar" class="boss-bar"><span>奶康</span><div class="boss-track"><div id="bossFill" class="boss-fill"></div></div>
+            <div id="bossCue" hidden></div>
+          </div>
         </div>
         <div class="hud-right">
           <div class="skill-row">

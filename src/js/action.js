@@ -30,6 +30,14 @@
   const comboText = document.getElementById('comboText');
   const bossBar = document.getElementById('bossBar');
   const bossFill = document.getElementById('bossFill');
+  const bossPath = document.getElementById('bossPath');
+  const bossCue = document.getElementById('bossCue');
+  const bossCues = {
+    slam: '重砸 · 起跳躲开冲击波',
+    charge: '冲锋 · 离开路线',
+    shoot: '降维子弹 · 留意弹道',
+    summon: '召唤 · 援军将至'
+  };
   const overlay = document.getElementById('overlay');
   const touchSettingsPanel = document.getElementById('touchSettings');
   const joystickEl = document.getElementById('touchJoystick');
@@ -448,6 +456,8 @@
     });
   }
 
+  // Convert controls into stage coordinates only on layout changes.
+  const controlRects = [];
   function applyTouchSettings(next) {
     touchSettings = sanitizeTouchSettings(next);
     if (selectedControlId && !touchSettings.buttons[selectedControlId]) selectedControlId = null;
@@ -456,6 +466,8 @@
     }
     const vp = touchViewport();
     const topInset = isTouchEditing() ? selectorTopInset() : 0;
+    controlRects.length = 0;
+    const scale = Math.min(vp.width / DATA.arena.width, vp.height / DATA.arena.height);
     const rootStyle = document.documentElement && document.documentElement.style;
     for (const id of TOUCH_CONTROL_IDS) {
       const btn = touchSettings.buttons[id];
@@ -471,6 +483,14 @@
       }
       const el = controlElement(id);
       if (el && el.style && typeof el.style.setProperty === 'function') {
+        if (isControlVisible(id) && document.body.classList.contains('touch-ui')) {
+          controlRects.push({
+            el,
+            x: (resolved.x - resolved.w / 2 - vp.width / 2) / scale + DATA.arena.width / 2,
+            y: (resolved.y - resolved.h / 2 - vp.height / 2) / scale + DATA.arena.height / 2,
+            w: resolved.w / scale, h: resolved.h / scale
+          });
+        }
         el.style.setProperty('--ctrl-x', `${xPct}%`);
         el.style.setProperty('--ctrl-y', `${yPct}%`);
         el.style.setProperty('--ctrl-w', `${resolved.w.toFixed(1)}px`);
@@ -2298,22 +2318,48 @@
     renderHud();
   }
 
+  function setHudText(element, text) {
+    if (element.textContent !== text) element.textContent = text;
+  }
+
+  function renderBossWarning(boss) {
+    const cue = boss && Logic.bossWarning(boss, bossBounds());
+    if (!cue) {
+      if (!bossCue.hidden) bossCue.hidden = true;
+      if (!bossPath.hidden) bossPath.hidden = true;
+      return;
+    }
+    bossCue.hidden = false;
+    setHudText(bossCue, bossCues[cue.action]);
+    bossCue.style.setProperty('--cast', cue.ratio);
+    bossPath.hidden = !cue.width;
+    if (cue.width) {
+      bossPath.dataset.action = cue.action;
+      bossPath.style.left = `${cue.left}px`;
+      bossPath.style.top = `${DATA.arena.groundY}px`;
+      bossPath.style.width = `${cue.width}px`;
+      bossPath.style.setProperty('--direction', boss.facing);
+      bossPath.style.setProperty('--cast', cue.ratio);
+    }
+  }
+
   function renderHud() {
     const p = state.player;
     hpFill.style.width = `${Math.max(0, p.hp / state.stats.maxHp) * 100}%`;
-    hpText.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${state.stats.maxHp}`;
+    setHudText(hpText, `${Math.max(0, Math.ceil(p.hp))} / ${state.stats.maxHp}`);
     if (p.maxShield > 0) {
       shieldTrack.hidden = false;
       shieldFill.style.width = `${Math.max(0, p.shield / p.maxShield) * 100}%`;
-      shieldText.textContent = `护盾 ${Math.max(0, Math.ceil(p.shield))} / ${p.maxShield}`;
+      setHudText(shieldText, `护盾 ${Math.max(0, Math.ceil(p.shield))} / ${p.maxShield}`);
     } else {
       shieldTrack.hidden = true;
     }
-    levelText.textContent = `Lv.${state.level}`;
+    setHudText(levelText, `Lv.${state.level}`);
     xpFill.style.width = `${Math.min(1, state.xp / Logic.xpToNext(state.level)) * 100}%`;
-    comboText.textContent = state.combo.count > 1 ? `${state.combo.count} 连击` : '';
+    setHudText(comboText, state.combo.count > 1 ? `${state.combo.count} 连击` : '');
     comboText.classList.toggle('show', state.combo.count > 1);
     playerEl.classList.toggle('slowed', state.time < p.slowUntil);
+    renderBossWarning(state.boss);
     if (state.boss && state.boss.hp > 0) {
       bossBar.classList.add('visible');
       bossFill.style.width = `${Math.max(0, state.boss.hp / state.boss.maxHp) * 100}%`;
@@ -2332,6 +2378,12 @@
     const offset = DATA.arena.width * (0.02 + 0.10 * pan);
     landscape.style.transform = `translate3d(${-offset + shakeX * 0.4}px, 0, 0)`;
     const p = state.player;
+    if (controlRects.length && !isTouchEditing()) {
+      const body = { x: p.x - state.cameraX - 52, y: p.y - 132, w: 104, h: 132 };
+      for (const rect of controlRects) {
+        rect.el.classList.toggle('over-player', Logic.rectsOverlap(rect, body));
+      }
+    }
     playerEl.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) translate(-50%, -100%)`;
     playerEl.classList.toggle('flip', p.facing < 0);
     playerEl.classList.toggle('invulnerable', state.time < p.invulnUntil || state.time < p.dashIframesUntil);
@@ -2648,7 +2700,7 @@
   updateSoundButton();
 
   const chapter = levelFlow ? levelFlow.chapter : DATA.level.chapters[0];
-  stage.style.setProperty('--chapter-art', `url("../${chapter.image}")`);
+  document.body.style.setProperty('--chapter-art', `url("../${chapter.image}")`);
   weather.dataset.season = chapter.season;
   for (let i = 0; i < 12; i++) {
     const mote = document.createElement('i');

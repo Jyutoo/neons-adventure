@@ -152,7 +152,23 @@
       return { chain, healthy, stars: 1 + Number(chain) + Number(healthy) };
     }
 
-    return { victoryStars, xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
+    // Mark the path of the boss centre, not a second damage hitbox.
+    function bossWarning(boss, bounds) {
+      if (!boss.action || boss.hp <= 0 || boss.actionResolved || boss.actionTimer >= boss.windup) return null;
+      const warning = { action: boss.action, ratio: boss.actionTimer / boss.windup };
+      if (boss.action === 'charge') {
+        const { speed, duration } = DATA.boss.charge;
+        const end = Math.max(bounds.min, Math.min(bounds.max, boss.x + boss.facing * speed * duration));
+        warning.left = Math.min(end, boss.x);
+        warning.width = Math.abs(end - boss.x);
+      } else if (boss.action === 'slam') {
+        warning.left = boss.targetX - 60;
+        warning.width = 120;
+      }
+      return warning;
+    }
+
+    return { bossWarning, victoryStars, xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
   }
 
   if (typeof module === 'object' && module.exports) module.exports = createLogic(require('./action-data.js'));

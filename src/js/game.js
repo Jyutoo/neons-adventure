@@ -1706,6 +1706,10 @@ function updateHealth(element, entity) {
   element.querySelector('.health-fill').style.width = `${ratio * 100}%`;
 }
 
+function setHudText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
 function syncBabyButtons() {
   game.babies.forEach(baby => {
     if (!baby || !baby.element) return;
@@ -1792,15 +1796,15 @@ function render() {
     return element;
   }, setEntityPosition);
 
-  $('custardCount').textContent = game.custard;
-  $('waveLabel').textContent = `第 ${Math.max(0, game.wave) + 1} / ${game.waves.length} 波`;
+  setHudText($('custardCount'), String(game.custard));
+  setHudText($('waveLabel'), `第 ${Math.max(0, game.wave) + 1} / ${game.waves.length} 波`);
   $('levelProgress').style.width = `${game.kills / game.total * 100}%`;
-  $('progressText').textContent = `${game.kills} / ${game.total}`;
+  setHudText($('progressText'), `${game.kills} / ${game.total}`);
   const boss = game.zombies.find(zombie => zombie.type === 'boss' && !zombie.dying);
   $('bossHud').classList.toggle('visible', Boolean(boss));
   if (boss) {
     $('bossHealthFill').style.width = `${Math.max(0, boss.hp / boss.maxHp * 100)}%`;
-    $('bossPhase').textContent = boss.enraged ? '暴怒：加速移动 · 技能更频繁' : '降维打击 · 召唤援军';
+    setHudText($('bossPhase'), boss.enraged ? '暴怒：加速移动 · 技能更频繁' : '降维打击 · 召唤援军');
   }
   updateCards();
 }
@@ -1813,7 +1817,7 @@ function updateCards() {
     card.classList.toggle('unaffordable', game.custard < TYPES[key].cost);
     const ratio = cooling ? game.cooldowns[key] / TYPES[key].cooldown : 0;
     card.querySelector('.cooldown-mask').style.height = `${ratio * 100}%`;
-    card.querySelector('.cooldown-text').textContent = cooling ? Math.ceil(game.cooldowns[key]) : '';
+    setHudText(card.querySelector('.cooldown-text'), cooling ? String(Math.ceil(game.cooldowns[key])) : '');
   }
 }
 

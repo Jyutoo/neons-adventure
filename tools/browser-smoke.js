@@ -789,6 +789,22 @@ async function main() {
       const advanced = await cdp.evaluate(`window.__nailong.state.time`);
       must(advanced > portrait.time, '自动横屏后战场被冻结，时间未推进');
 
+      const fade = await cdp.evaluate(`(async () => {
+        const a = window.__nailong;
+        const jump = document.querySelector('[data-touch="Jump"]');
+        const original = a.state.player.x;
+        const move = async x => {
+          a.state.player.x = x;
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          return jump.classList.contains('over-player');
+        };
+        const fades = await move(105);
+        const restores = !(await move(640));
+        a.state.player.x = original;
+        return fades && restores;
+      })()`);
+      must(fade, '按键重叠奶娃时未淡出，或移开后未恢复');
       const portraitSettings = await cdp.evaluate(`(() => {
         const a = window.__nailong;
         const btn = document.getElementById('touchSettingsButton');
