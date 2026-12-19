@@ -232,3 +232,23 @@ html.landscape-mode #enemyProfile p { line-height: 1.5; margin-top: .5em; }
   html:not(.landscape-mode) #enemyChoices { display: grid; grid-template-columns: repeat(4,1fr); }
   html:not(.landscape-mode) #enemyProfile { flex-direction: column; }
 }
+
+#backup { font-size: 15px; line-height: 1.6; color: #375134; }
+#backup p { margin: .6em 0; }
+.backup-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: .75em; }
+.backup-actions button {
+  border: 2px solid #b0c491;
+  border-radius: 14px;
+  padding: .45em .95em;
+  color: #254523;
+  background: #edf6d5;
+  font: 400 18px var(--display);
+}
+#downloadSave { background: #ffdb63; border-color: #a9691c; color: #623613; }
+#backupReview { background: #edeed8; border-radius: 15px; padding: .8em; }
+#backupReview strong { color: #9d3f2b; }
+#replaceSave { border-color: #a1412a; background: #fff5e4; color: #9d3f2b; }
+.backup-actions button:hover { filter: brightness(.94); }
+html.landscape-mode #backup { font-size: 12px; line-height: 1.45; }
+html.landscape-mode .backup-actions button { font-size: 15px; }
+html.landscape-mode #backupReview { padding: 4px 8px 8px; }

@@ -173,3 +173,41 @@ test('旧档每个实通关卡保底一星，越界星数截断，未过关无�
     stars: { tower: { 1: 7, 3: 3 }, action: { 1: -3, 2: 3, 7: 2 } } });
   assert.deepEqual(p.stars, { tower: { 1: 3, 2: 1 }, action: { 1: 1, 7: 2 } });
 });
+
+test('备份保留跳关、星级和强化，导入预览不写入，确认时检查当前进度', () => {
+  const from = createStorage();
+  const source = ProgressStore.update(p => {
+    p.milkCoin = 147;
+    p.highestCleared = 3;
+    p.upgrades.egg = 2;
+    p.actionCleared = [3];
+    p.actionHighestCleared = 3;
+    p.stars.action[3] = 3;
+    p.endlessBest = { wave: 12, kills: 204, date: '2026-12-19' };
+  }, from);
+  const text = ProgressStore.exportBackup(from);
+  const target = createStorage();
+  const before = ProgressStore.load(target);
+  assert.deepEqual(ProgressStore.parseBackup(text), source);
+  assert.deepEqual(ProgressStore.load(target), before);
+  const newer = ProgressStore.update(p => { p.milkCoin = 50; }, target);
+  assert.equal(ProgressStore.restoreBackup(text, before, target), 'changed');
+  assert.deepEqual(ProgressStore.load(target), newer);
+  assert.equal(ProgressStore.restoreBackup(text, newer, target), 'ok');
+  assert.deepEqual(ProgressStore.load(target), source);
+});
+
+test('损坏、未知版本、越界与无法落盘的备份都不覆盖原进度', () => {
+  const target = createStorage();
+  const before = ProgressStore.update(p => { p.milkCoin = 80; }, target);
+  const file = ProgressStore.exportBackup(target);
+  for (const bad of ['{','{}','null',file.replace('"version":1','"version":10'),
+      file.replace('"milkCoin":80','"milkCoin":-8'),file.replace('"date":null','"date":{}')]) {
+    assert.equal(ProgressStore.parseBackup(bad), null);
+    assert.equal(ProgressStore.restoreBackup(bad, before, target), 'invalid');
+    assert.deepEqual(ProgressStore.load(target), before);
+  }
+  target.setItem = () => { throw Error('quota'); };
+  assert.equal(ProgressStore.restoreBackup(ProgressStore.exportBackup(createStorage()), before, target), 'storage');
+  assert.deepEqual(ProgressStore.load(target), before);
+});

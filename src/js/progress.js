@@ -273,6 +273,37 @@
     return save(normalized, store) ? normalized : null;
   }
 
+  const BACKUP_LIMIT = 64 * 1024;
+
+  function exportBackup(storage) {
+    return JSON.stringify({ game: SAVE_KEY, version: 1, progress: load(storage) });
+  }
+
+  function parseBackup(text) {
+    if (typeof text !== 'string' || text.length > BACKUP_LIMIT) return null;
+    const file = parseJson(text);
+    if (file?.game !== SAVE_KEY || file.version !== 1 || !file.progress) return null;
+    const raw = file.progress;
+    const date = raw.endlessBest?.date;
+    if (date !== null && typeof date !== 'string') return null;
+    // Accept only complete snapshots in the canonical format produced above.
+    // Never silently turn a partial, damaged or newer backup into defaults.
+    try {
+      const progress = normalize(raw);
+      return JSON.stringify(progress) === JSON.stringify(raw) ? progress : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Explicit replacement, never a balance merge. Re-check the preview before writing.
+  function restoreBackup(text, expected, storage) {
+    const progress = parseBackup(text);
+    if (!progress) return 'invalid';
+    if (JSON.stringify(load(storage)) !== JSON.stringify(expected)) return 'changed';
+    return save(progress, storage) ? 'ok' : 'storage';
+  }
+
   // Mode B level track: endless waves open a level every 3 waves, and clearing a
   // level in order opens the next one (both routes apply, whichever is further).
   function actionLevelsUnlocked(endlessWave, cleared) {
@@ -304,6 +335,10 @@
 
   const api = {
     SAVE_KEY,
+    BACKUP_LIMIT,
+    exportBackup,
+    parseBackup,
+    restoreBackup,
     V2_SAVE_KEY,
     V1_SAVE_KEY,
     MAX_LEVEL,

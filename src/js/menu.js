@@ -82,10 +82,85 @@
   document.querySelectorAll('[data-guide]').forEach(button => {
     button.addEventListener('click', () => {
       const page = button.dataset.guide;
+      if (page !== 'backup') clearReview();
       if (page === 'enemies') initEnemies();
       document.querySelectorAll('.guide-page').forEach(panel => { panel.hidden = panel.id !== page; });
       document.querySelectorAll('[data-guide]').forEach(tab => tab.setAttribute('aria-pressed', String(tab === button)));
     });
+  });
+
+  const picker = document.getElementById('backupFile');
+  const review = document.getElementById('backupReview');
+  const notice = document.getElementById('backupNotice');
+  let pending = null;
+
+  function clearReview(message = '') {
+    picker.value = '';
+    pending = null;
+    review.hidden = true;
+    notice.textContent = message;
+  }
+
+  function describe(p) {
+    const ranks = Object.values(p.upgrades).reduce((a, b) => a + b, 0);
+    const stars = [...Object.values(p.stars.action), ...Object.values(p.stars.tower)].reduce((a, b) => a + b, 0);
+    return `庭院 ${p.highestCleared} 关 · 横版 ${p.actionCleared.length} 关 · ${stars} 星 · 无尽 ${p.endlessBest.wave} 波 · 强化 ${ranks} 级 · ${p.milkCoin} 奶币`;
+  }
+
+  document.getElementById('downloadSave').addEventListener('click', () => {
+    const data = new Blob([ProgressStore.exportBackup()], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(data);
+    link.download = `奶家人的奇妙冒险-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    notice.textContent = '已请求下载，请在浏览器下载列表里检查文件。';
+  });
+  document.getElementById('chooseSave').addEventListener('click', () => {
+    clearReview();
+    picker.click();
+  });
+  picker.addEventListener('change', async () => {
+    const file = picker.files[0];
+    if (!file) return;
+    if (file.size > ProgressStore.BACKUP_LIMIT) return clearReview('文件过大，请选择游戏导出的备份。');
+    let text;
+    try {
+      text = await file.text();
+    } catch {
+      if (picker.files[0] === file) clearReview('无法读取文件，请重试。');
+      return;
+    }
+    if (picker.files[0] !== file) return;
+    const after = ProgressStore.parseBackup(text);
+    if (!after) return clearReview('文件损坏或版本不匹配，当前进度未改变。');
+    const before = ProgressStore.load();
+    pending = { text, before };
+    document.getElementById('backupBefore').textContent = '本机　' + describe(before);
+    document.getElementById('backupAfter').textContent = '备份　' + describe(after);
+    review.hidden = false;
+    document.getElementById('cancelSave').focus();
+  });
+  document.getElementById('cancelSave').addEventListener('click', () => {
+    clearReview('已取消，当前进度未改变。');
+    document.getElementById('chooseSave').focus();
+  });
+  document.getElementById('replaceSave').addEventListener('click', () => {
+    if (!pending) return;
+    const result = ProgressStore.restoreBackup(pending.text, pending.before);
+    if (result === 'ok') {
+      renderMilkCoin();
+      renderBest();
+    }
+    clearReview({
+      ok: '已恢复备份。请重新打开其他正在游戏的页面。',
+      changed: '本机进度已变化，请重新选择文件并核对。',
+      invalid: '备份无效，当前进度未改变。',
+      storage: '写入失败，请检查浏览器的存储空间。'
+    }[result]);
+    document.getElementById('chooseSave').focus();
   });
 
   function open(id) {
@@ -97,6 +172,7 @@
 
   function close(modal) {
     if (!modal) return;
+    if (modal.id === 'helpModal') clearReview();
     DialogA11y.close(modal);
   }
 

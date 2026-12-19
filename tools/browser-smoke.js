@@ -1230,6 +1230,53 @@ async function main() {
       await noHorizontalOverflow(cdp, '四季图鉴');
       noErrors(cdp, '四季图鉴');
     });
+
+    await step('存档搬家：下载、预览、取消、进度冲突和恢复', async () => {
+      await cdp.viewport(844, 390);
+      await cdp.navigate(`${base}/index.html`);
+      const folder = path.join(browser.profile, 'backups');
+      fs.mkdirSync(folder);
+      await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: folder });
+      await cdp.evaluate(`(() => {
+        document.querySelector('[data-open=helpModal]').click();
+        document.querySelector('[data-guide=backup]').click();
+        document.querySelector('#downloadSave').click();
+      })()`);
+      let file;
+      for (let i = 0; i < 30 && !file; i++) {
+        await sleep(100);
+        file = fs.readdirSync(folder).find(name => name.endsWith('.json'));
+      }
+      must(file, '未生成备份文件');
+      const snapshot = fs.readFileSync(path.join(folder, file), 'utf8');
+      const restored = await cdp.evaluate(`(async () => {
+        const original = ${JSON.stringify(snapshot)};
+        const select = async () => {
+          const dt = new DataTransfer();
+          dt.items.add(new File([original], 'backup.json', { type: 'application/json' }));
+          const input = document.querySelector('#backupFile');
+          input.files = dt.files;
+          input.dispatchEvent(new Event('change'));
+          for (let i = 0; i < 30 && document.querySelector('#backupReview').hidden; i++) {
+            await new Promise(resolve => setTimeout(resolve, 20));
+          }
+          return !document.querySelector('#backupReview').hidden;
+        };
+        const balance = ProgressStore.load().milkCoin;
+        ProgressStore.update(p => { p.milkCoin++; });
+        if (!await select()) return false;
+        document.querySelector('#cancelSave').click();
+        if (ProgressStore.load().milkCoin !== balance + 1 || !await select()) return false;
+        ProgressStore.update(p => { p.milkCoin++; });
+        document.querySelector('#replaceSave').click();
+        if (ProgressStore.load().milkCoin !== balance + 2 || !await select()) return false;
+        document.querySelector('#replaceSave').click();
+        return ProgressStore.exportBackup() === original &&
+          document.querySelector('[data-milkcoin-balance]').textContent === String(balance);
+      })()`);
+      must(restored, '取消、跨页变更保护或恢复备份失败');
+      noErrors(cdp, '存档搬家');
+    });
   } finally {
     try { await cdp.send('Browser.close'); } catch {}
     try { ws.close(); } catch {}

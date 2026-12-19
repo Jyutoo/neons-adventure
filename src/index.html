@@ -83,6 +83,7 @@
       <nav class="guide-nav" aria-label="玩法说明分类">
         <button data-guide="basics" aria-pressed="true">怎么玩</button>
         <button data-guide="enemies" aria-pressed="false">敌人手册</button>
+        <button data-guide="backup" aria-pressed="false">存档搬家</button>
       </nav>
       <div id="basics" class="guide-page">
         <div class="help-grid">
@@ -103,6 +104,24 @@
             <p>两种玩法的关卡首通给全额奶币，重玩给三成。无尽只记成绩。奶币只能用于永久强化，两种玩法共享。</p>
             <p><b>敌方技能</b>　想躲开唐包的降智光环、奶康的降维子弹，或应对半血狂暴的咕咕嘎嘎？点上方「敌人手册」查看。</p>
           </section>
+        </div>
+      </div>
+      <div id="backup" class="guide-page" hidden>
+        <p>进度存在当前浏览器。换设备或网址前，先下载一份备份。文件只在本机处理，不含声音和按键设置。</p>
+        <div class="backup-actions">
+          <button id="downloadSave">下载当前存档</button>
+          <button id="chooseSave">选择备份文件</button>
+          <input type="file" id="backupFile" accept=".json,application/json" hidden>
+        </div>
+        <p id="backupNotice" role="status"></p>
+        <div id="backupReview" hidden>
+          <p id="backupBefore"></p>
+          <p id="backupAfter"></p>
+          <strong>恢复会覆盖当前进度，奶币不会相加。建议先下载当前存档。</strong>
+          <div class="backup-actions">
+            <button id="cancelSave">取消</button>
+            <button id="replaceSave">确认覆盖并恢复</button>
+          </div>
         </div>
       </div>
       <div id="enemies" class="guide-page" hidden>
