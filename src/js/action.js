@@ -105,31 +105,9 @@
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  function loadActionProgress() {
-    return ProgressStore.load();
-  }
-
-  function getUpgradeMultiplier(totalLevels, percentPerLevel) {
-    return 1 + (totalLevels * percentPerLevel / 100);
-  }
-
+  const { getUpgradeMultiplier } = Logic;
   function applyModeBUpgrades() {
-    const progress = loadActionProgress();
-    const upgrades = progress.upgrades || {};
-    return {
-      autoHealPerSec: (upgrades.egg || 0) * 1,
-      skillCooldownMul: 1 - Math.min(0.7,
-        ((upgrades.rat || 0) + (upgrades.rabbit || 0) + (upgrades.rooster || 0)) * 0.1
-      ),
-      attackDamageMul: getUpgradeMultiplier(
-        (upgrades.ox || 0) + (upgrades.tiger || 0) + (upgrades.monkey || 0), 15
-      ),
-      dotDamageMul: getUpgradeMultiplier(
-        (upgrades.snake || 0) + (upgrades.dragon || 0), 20
-      ),
-      healOnKill: ((upgrades.horse || 0) + (upgrades.goat || 0)) * 2,
-      shieldHp: ((upgrades.dog || 0) + (upgrades.pig || 0)) * 30
-    };
+    return Logic.modeBUpgrades(ProgressStore.load().upgrades);
   }
 
   function createPlayer(mode) {
@@ -1724,7 +1702,12 @@
     const ranged = enemy.cfg.ranged;
     if (!ranged) return;
     const dist = Math.abs(dx);
-    if (dist > ranged.range) {
+    // Spawn and knockback can leave ranged enemies outside the locked screen.
+    // Require the body to enter before aiming, even when the player hugs an edge.
+    const left = state.mode === 'level' ? state.screenIndex * DATA.level.screenWidth : 0;
+    const halfWidth = 34 * enemy.cfg.scale;
+    const outside = enemy.x < left + halfWidth || enemy.x > left + DATA.arena.width - halfWidth;
+    if (outside || dist > ranged.range) {
       enemy.state = 'walk';
       enemy.x += Math.sign(dx) * enemy.cfg.speed * dt;
       return;

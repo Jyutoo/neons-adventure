@@ -220,3 +220,52 @@ test('无尽每五波换季，第 21 波轮回春天，重开恢复第一季', (
   api.resetActionGame();
   assert.equal(nodes.get('weather').dataset.season, 'spring');
 });
+
+test('贴边时远程敌人先入场再蓄力，击退到左侧也会重新入场', () => {
+  for (const search of ['?mode=endless', '?mode=level&level=1']) {
+    const { global } = boot({ files: action, search });
+    const api = global.__nailong;
+    const s = api.state;
+    s.sound = false;
+    s.spawnQueue = [];
+    s.intermission = 99;
+    const start = s.mode === 'endless' ? 0 : 1280;
+    if (start) { api.startScreen(1); s.spawnQueue = []; }
+    s.player.x = start + 1200;
+    const elite = api.spawnEnemy('elite', start + 1390);
+    for (let i = 0; i < 60; i++) api.update(1/60);
+    assert.ok(elite.x < start + 1390);
+    assert.equal(s.enemyShots.length, 0);
+    for (let i = 0; i < 300; i++) api.update(1/60);
+    assert.ok(elite.x < start + 1280);
+    assert.equal(elite.state === 'windup' || elite.state === 'idle', true);
+    s.player.x = start + 80;
+    const spitter = api.spawnEnemy('spitter', start - 70);
+    api.update(.03);
+    assert.ok(spitter.x > start - 70);
+  }
+});
+
+test('商店展示实际前后值，覆盖隔级生效、同类叠加、持续伤害取整及总静音', () => {
+  const save = createStorage();
+  store.update(p => {
+    p.highestCleared = 10;
+    p.milkCoin = 500;
+    Object.assign(p.upgrades, { egg: 1, ox: 2, tiger: 1, rabbit: 3 });
+  }, save);
+  let sounds = 0;
+  const { global, nodes } = boot({
+    files: ['progress.js', 'economy.js', 'upgrade.js'], save,
+    globals: { AudioContext: class { constructor() { sounds++; } } }
+  });
+  const card = key => nodes.get('upgradeGrid').children.find(c => c.innerHTML.includes('data-upgrade="' + key + '"')).innerHTML;
+  assert.match(card('egg'), /2 → 2 次/);
+  assert.match(card('egg'), /1 → 2 HP/);
+  assert.match(card('ox'), /45 → 60%/);
+  assert.match(card('snake'), /4\/2 → 4\/2/);
+  assert.match(card('rat'), /30 → 40%/);
+  global.SeasonMusic.saveSound(false);
+  global.upgradeCharacter('egg');
+  assert.equal(sounds, 0);
+  assert.equal(store.load(save).milkCoin, 400);
+});

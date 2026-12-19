@@ -6,6 +6,27 @@
       'dashCooldownMul', 'thirdHitRangeMul', 'thirdHitDamageMul'
     ];
 
+    function getUpgradeMultiplier(totalLevels, percentPerLevel) {
+      return 1 + (totalLevels * percentPerLevel / 100);
+    }
+
+    function modeBUpgrades(upgrades = {}) {
+      return {
+        autoHealPerSec: (upgrades.egg || 0) * 1,
+        skillCooldownMul: 1 - Math.min(0.7,
+          ((upgrades.rat || 0) + (upgrades.rabbit || 0) + (upgrades.rooster || 0)) * 0.1
+        ),
+        attackDamageMul: getUpgradeMultiplier(
+          (upgrades.ox || 0) + (upgrades.tiger || 0) + (upgrades.monkey || 0), 15
+        ),
+        dotDamageMul: getUpgradeMultiplier(
+          (upgrades.snake || 0) + (upgrades.dragon || 0), 20
+        ),
+        healOnKill: ((upgrades.horse || 0) + (upgrades.goat || 0)) * 2,
+        shieldHp: ((upgrades.dog || 0) + (upgrades.pig || 0)) * 30
+      };
+    }
+
     function xpToNext(level) {
       const P = DATA.progression;
       return P.xpBase + P.xpStep * (level - 1);
@@ -168,7 +189,7 @@
       return warning;
     }
 
-    return { bossWarning, victoryStars, xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
+    return { getUpgradeMultiplier, modeBUpgrades, bossWarning, victoryStars, xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
   }
 
   if (typeof module === 'object' && module.exports) module.exports = createLogic(require('./action-data.js'));

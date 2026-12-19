@@ -273,7 +273,7 @@ test('upgrade cards and tower help describe the real wired effects', () => {
     save: seedSave({})
   });
   const cards = env.document.getElementById('upgradeGrid').children.map(card => card.innerHTML).join('\n');
-  for (const phrase of ['全队攻击力', '蛇毒伤害', '灼烧伤害', '同行回血', '+10HP/5秒', '同行护盾', '独立护盾', '技能冷却']) {
+  for (const phrase of ['全队攻击力', '蛇毒伤害', '灼烧伤害', '同行回血', '0 → 10 HP/5秒', '同行护盾', '独立护盾', '技能冷却']) {
     assert.ok(cards.includes(phrase), `强化卡片文案缺少「${phrase}」`);
   }
   const desc = env.document.getElementById('milkCoinBalance');

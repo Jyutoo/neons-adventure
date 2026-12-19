@@ -130,6 +130,15 @@
     return 1 + (totalLevels * percentPerLevel / 100);
   }
 
+  const DRAGON_BURN = { dps: 4, interval: .5, seconds: 3 };
+
+  function tickDamage(multiplier) {
+    return {
+      poison: Math.floor(4 * multiplier),
+      burn: Math.floor(DRAGON_BURN.dps * DRAGON_BURN.interval * multiplier)
+    };
+  }
+
   function modeAUpgrades(upgrades = {}) {
     const levels = upgrades || {};
     return {
@@ -177,7 +186,7 @@
   }
 
   const api = {
-    victoryStars,
+    victoryStars, tickDamage, DRAGON_BURN,
     MAX_LEVEL,
     BOARD,
     BOARD_W, BOARD_H, GRID_LEFT, COL_W, ROW_H, ROWS, COLS,

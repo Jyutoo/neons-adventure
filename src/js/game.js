@@ -35,7 +35,7 @@ const ZOMBIES = {
 };
 
 const LAUGH_DAMAGE = { brute: 650, boss: 1400 };
-const DRAGON_BURN = { dps: 4, interval: .5, seconds: 3 };
+const { DRAGON_BURN } = TowerLogic;
 const HEAL_PULSE_INTERVAL = 5;
 const DEATH_DURATION = { basic: 850, cone: 850, bucket: 850, runner: 850, spitter: 850, jumper: 850, brute: 1050, boss: 1400 };
 
@@ -1193,18 +1193,18 @@ function updateZombieSupport(dt) {
 }
 
 function updateZombies(dt) {
-  const dotMul = applyModeAUpgrades().babyDotMul;
+  const ticks = TowerLogic.tickDamage(applyModeAUpgrades().babyDotMul);
   updateZombieSupport(dt);
   for (const zombie of [...game.zombies]) {
     if (zombie.dying) continue;
     if (zombie.poisonUntil > game.time && game.time >= zombie.poisonTick) {
       zombie.poisonTick += .5;
-      damageZombie(zombie, Math.floor(4 * dotMul));
+      damageZombie(zombie, ticks.poison);
       if (zombie.dying) continue;
     }
     if (zombie.burnUntil > game.time && game.time >= zombie.burnTick) {
       zombie.burnTick += DRAGON_BURN.interval;
-      damageZombie(zombie, Math.floor(DRAGON_BURN.dps * DRAGON_BURN.interval * dotMul));
+      damageZombie(zombie, ticks.burn);
       if (zombie.dying) continue;
     }
     if (zombie.type === 'boss') updateBossSkill(zombie);

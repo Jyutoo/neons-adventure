@@ -274,3 +274,7 @@ html.landscape-mode .card-locked, html.landscape-mode .card-maxed { min-height: 
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   .upgrade-card:hover, .upgrade-button:hover:not(:disabled) { transform: none; }
 }
+
+.effect-row strong { display: block; color: #366725; font-size: 16px; font-variant-numeric: tabular-nums; }
+.effect-row > span:last-child { flex: 1; }
+html.landscape-mode .effect-row strong { font-size: 12px; }

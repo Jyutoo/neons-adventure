@@ -143,10 +143,13 @@ function boot({ files = [], search = '', save = createStorage(), globals = {} } 
   };
   const global = vm.createContext(context);
   vm.runInContext('globalThis.window = globalThis;', global);
-  // Both battle pages load the shared score just before their controller.
-  const scripts = files.flatMap(file =>
-    (file === 'game.js' || file === 'action.js') && !files.includes('music.js')
-      ? ['music.js', file] : [file]);
+  // Shared dependencies appear before the page controllers, as in the HTML.
+  const scripts = files.flatMap(file => {
+    const deps = file === 'upgrade.js'
+      ? ['tower-logic.js', 'action-data.js', 'action-logic.js', 'music.js']
+      : file === 'game.js' || file === 'action.js' ? ['music.js'] : [];
+    return [...deps.filter(dep => !files.includes(dep)), file];
+  });
   for (const file of scripts) {
     vm.runInContext(readFile(file), global, { filename: file });
   }
