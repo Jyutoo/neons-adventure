@@ -1072,6 +1072,48 @@ async function main() {
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       return `选关横屏 ${levels.cards} 张（开始按钮可点）、强化 ${upgrade.cards} 张（可滚动）均无横向溢出`;
     });
+    await step('切出暂停、保存失败重试与横版连续闯关', async () => {
+      await cdp.viewport(844, 390);
+      await cdp.navigate(`${base}/game.html`);
+      const tower = await cdp.evaluate(`(() => {
+        const api = window.__nailongTower;
+        api.game.sound = false;
+        api.startLevel(1);
+        window.dispatchEvent(new Event('blur'));
+        const paused = api.game.state === 'paused';
+        document.querySelector('#resumeButton').click();
+        return paused && api.game.state === 'running';
+      })()`);
+      must(tower, '塔防切出或手动恢复失败');
+      noErrors(cdp, '塔防暂停');
+      for (const [width, height] of [[1280, 900], [390, 844]]) {
+        await cdp.viewport(width, height);
+        await cdp.navigate(`${base}/action.html?mode=level&level=1`);
+        const ok = await cdp.evaluate(`(() => {
+          const api = window.__nailong;
+          api.state.sound = false;
+          const write = Storage.prototype.setItem;
+          Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); };
+          try { api.winLevel(); } finally { Storage.prototype.setItem = write; }
+          const retry = document.querySelector('#retrySave');
+          if (!retry || document.querySelector('#nextActionLevel')) return false;
+          retry.click();
+          return !!document.querySelector('#nextActionLevel');
+        })()`);
+        must(ok, '横版保存重试失败');
+        await sleep(300);
+        const hit = await cdp.evaluate(`Array.from(document.querySelectorAll('#overlay .result-actions > *')).filter(el => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }).length`);
+        must(hit === 3, '结算操作被遮挡');
+        noErrors(cdp, '横版结算');
+        await cdp.evaluate("document.querySelector('#nextActionLevel').click()");
+        await sleep(550);
+        must(await cdp.evaluate('window.__nailong?.state.levelParam === 2 && ProgressStore.load().actionSelectedLevel === 2'), '未进入第 2 关或选关未同步');
+        noErrors(cdp, '下一关');
+      }
+    });
   } finally {
     try { await cdp.send('Browser.close'); } catch {}
     try { ws.close(); } catch {}

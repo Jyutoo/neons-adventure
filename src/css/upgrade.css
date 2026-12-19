@@ -24,6 +24,19 @@ body {
 button { font: inherit; -webkit-tap-highlight-color: transparent; }
 button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 
+#saveError:empty { display: none; }
+#saveError:not(:empty) {
+  position: sticky;
+  top: 6px;
+  z-index: 2;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #fff4dc;
+  color: #893b19;
+  font-weight: 700;
+  text-align: center;
+}
+
 .upgrade-shell {
   width: min(1360px, calc(100% - 64px));
   margin: 0 auto;

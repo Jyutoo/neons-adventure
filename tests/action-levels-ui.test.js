@@ -92,3 +92,12 @@ test('cleared state follows the real cleared set instead of the highest record',
   assert.equal(cards[0].classList.contains('cleared'), false, '第 1 关没有真实通关过');
   assert.equal(page.nodes.get('actionCleared').textContent, 1);
 });
+
+test('unlock guidance points to the first gap after skipping levels', () => {
+  const page = bootLevels({ endlessBest: { wave: 6 }, actionCleared: [1, 3] });
+  assert.match(page.nodes.get('unlockHint').textContent, /第 2 关.*第 9 波.*第 4 关/);
+  const locked = page.nodes.get('levelTrack').children[3];
+  locked.click();
+  assert.match(locked.getAttribute('aria-label'), /第 2 关/);
+  assert.match(page.nodes.get('unlockHint').textContent, /第 2 关/);
+});

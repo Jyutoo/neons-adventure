@@ -15,6 +15,17 @@ function unlockedLevel() {
   return ProgressStore.actionLevelsUnlocked(progress.endlessBest.wave, progress.actionCleared);
 }
 
+function unlockRequirement(target, cleared) {
+  const missing = [];
+  for (let level = 1; level < target; level++) {
+    if (!cleared.has(level)) missing.push(level);
+  }
+  const route = missing.length === 1
+    ? `通关第 ${missing[0]} 关`
+    : `从第 ${missing[0]} 关起补齐前 ${target - 1} 关`;
+  return `${route}，或无尽最佳达到第 ${(target - 1) * 3} 波`;
+}
+
 function renderLevelTrack() {
   const track = document.getElementById('levelTrack');
   const unlocked = unlockedLevel();
@@ -45,10 +56,11 @@ function renderLevelTrack() {
       ${i === MAX_LEVEL ? '<span class="boss-tag">BOSS</span>' : ''}
     `;
 
-    card.setAttribute('aria-label', `第 ${i} 关${isLocked ? `，通关第 ${i - 1} 关或无尽最佳达到第 ${(i - 1) * 3} 波后解锁` : ''}`);
+    const requirement = isLocked ? unlockRequirement(i, cleared) : '';
+    card.setAttribute('aria-label', `第 ${i} 关${isLocked ? `，${requirement}后解锁` : ''}`);
     card.addEventListener('click', () => {
       if (isLocked) {
-        document.getElementById('unlockHint').textContent = `第 ${i} 关需通关第 ${i - 1} 关，或无尽最佳达到第 ${(i - 1) * 3} 波后解锁。`;
+        document.getElementById('unlockHint').textContent = `第 ${i} 关需${requirement}后解锁。`;
       } else {
         selectLevel(i);
       }
@@ -66,17 +78,18 @@ function selectLevel(level) {
   const picked = Math.floor(Number(level));
   const safe = Number.isFinite(picked) ? picked : 1;
   selectedLevel = Math.max(1, Math.min(MAX_LEVEL, unlockedLevel(), safe));
-  ProgressStore.update(saved => { saved.actionSelectedLevel = selectedLevel; });
+  const remembered = ProgressStore.update(saved => { saved.actionSelectedLevel = selectedLevel; });
   renderLevelTrack();
   renderLevelPreview();
   renderUnlockHint();
+  if (!remembered) document.getElementById('unlockHint').textContent = '选关保存失败，本次仍可开始闯关。';
 }
 
 function renderUnlockHint() {
   const unlocked = unlockedLevel();
   document.getElementById('unlockHint').textContent = unlocked >= MAX_LEVEL
     ? '全部闯关关卡已解锁。'
-    : `通关第 ${unlocked} 关，或无尽最佳达到第 ${unlocked * 3} 波，即可解锁第 ${unlocked + 1} 关。`;
+    : `${unlockRequirement(unlocked + 1, new Set(loadProgress().actionCleared))}，即可解锁第 ${unlocked + 1} 关。`;
 }
 
 function renderLevelPreview() {

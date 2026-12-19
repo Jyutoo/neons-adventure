@@ -1774,14 +1774,39 @@
     if (state.status !== 'playing') return;
     state.status = 'won';
     keys.clear();
-    // 闯关通关结算奶币：只在模式B 关卡模式结算，无尽不经过这里。
+    settleWin();
+  }
+
+  function showSaveFailure(message, retrySave) {
+    openOverlay(`
+      <div class="result-card">
+        <h2>保存失败</h2>
+        <p>${message}请检查浏览器存储空间后重试。</p>
+        <div class="result-actions">
+          <button class="primary-button" id="retrySave">重新保存</button>
+          <a class="primary-button ghost" href="${state.mode === 'level' ? 'action-levels.html' : 'index.html'}">放弃保存并返回</a>
+        </div>
+      </div>`);
+    const retry = document.getElementById('retrySave');
+    retry.addEventListener('click', () => {
+      retry.disabled = true;
+      retrySave();
+    });
+  }
+
+  function settleWin() {
+    let progress;
     let settlement = { firstClear: false, reward: 0 };
     if (state.mode === 'level') {
-      ProgressStore.update(saved => {
+      progress = ProgressStore.update(saved => {
         settlement = GameEconomy.settleActionLevel(saved, state.levelParam);
       });
+      if (!progress) return showSaveFailure('已通关，进度和奶币尚未保存。', settleWin);
     }
-    const milkCoin = ProgressStore.load().milkCoin;
+    const milkCoin = progress?.milkCoin;
+    const next = state.levelParam + 1;
+    const canAdvance = progress && next <= ProgressStore.actionLevelsUnlocked(
+      progress.endlessBest.wave, progress.actionCleared);
     const total = Math.floor(state.time);
     const minutes = Math.floor(total / 60);
     const seconds = total % 60;
@@ -1795,11 +1820,17 @@
         <p>用时 ${minutes} 分 ${seconds} 秒，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
         ${rewardLine}
         <div class="result-actions">
-          <button id="retryButton" class="primary-button">再玩一次</button>
+          ${canAdvance ? `<a id="nextActionLevel" class="primary-button" href="action.html?mode=level&level=${next}">下一关 · 第 ${next} 关</a>` : ''}
+          <button id="retryButton" class="primary-button${canAdvance ? ' ghost' : ''}">再玩一次</button>
           <a class="primary-button ghost" href="action-levels.html">返回关卡选择</a>
         </div>
       </div>`);
     document.getElementById('retryButton').addEventListener('click', resetActionGame);
+    if (canAdvance) {
+      document.getElementById('nextActionLevel').addEventListener('click', () => {
+        ProgressStore.update(saved => { saved.actionSelectedLevel = next; });
+      });
+    }
     sound('win');
   }
 
@@ -2085,13 +2116,14 @@
     const previousBest = ProgressStore.load().endlessBest.wave;
     const newRecord = state.wave > previousBest;
     if (newRecord) {
-      ProgressStore.update(saved => {
+      const updated = ProgressStore.update(saved => {
         saved.endlessBest = {
           wave: state.wave,
           kills: state.kills,
           date: new Date().toISOString().slice(0, 10)
         };
       });
+      if (!updated) return showSaveFailure('无尽新纪录尚未保存。', finishEndless);
     }
     openOverlay(`
       <div class="result-card">
@@ -2512,9 +2544,13 @@
     setTimeout(resize, 160);
     setTimeout(resize, 360);
   });
-  window.addEventListener('blur', () => {
+  function pauseOnBlur() {
     keys.clear();
     if (state.status === 'playing') togglePause();
+  }
+  window.addEventListener('blur', pauseOnBlur);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseOnBlur();
   });
   window.addEventListener('pointerdown', initAudio);
 

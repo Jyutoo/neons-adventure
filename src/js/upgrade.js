@@ -127,10 +127,16 @@ function playUpgradeSound() {
 
 function upgradeCharacter(key) {
   let result = { ok: false, reason: 'unknown' };
-  ProgressStore.update(saved => {
+  const error = document.getElementById('saveError');
+  error.textContent = '';
+  const updated = ProgressStore.update(saved => {
     result = GameEconomy.buyUpgrade(saved, key);
   });
   if (!result.ok) return result;
+  if (!updated) {
+    error.textContent = '保存失败，未扣除奶币。请检查浏览器存储空间后重试。';
+    return { ok: false, reason: 'storage' };
+  }
 
   renderUpgradeCards();
   playUpgradeSound();

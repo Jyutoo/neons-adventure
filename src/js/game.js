@@ -44,7 +44,9 @@ const UNIT_ORDER = ['egg', 'snake', 'ox', 'monkey', 'rat', 'rabbit', 'dog', 'tig
 const CHARACTER_UNLOCK_LEVELS = ProgressStore.CHARACTER_UNLOCK_LEVELS;
 const MAX_LEVEL = ProgressStore.MAX_LEVEL;
 function saveProgress(mutator) {
-  progress = ProgressStore.update(mutator);
+  const updated = ProgressStore.update(mutator);
+  if (updated) progress = updated;
+  return Boolean(updated);
 }
 
 let progress = ProgressStore.load();
@@ -343,7 +345,13 @@ window.addEventListener('pointerup', event => {
   else cardPress = null;
 });
 window.addEventListener('pointercancel', () => cancelCardDrag());
-window.addEventListener('blur', () => cancelCardDrag());
+function pauseOnBlur() {
+  if (game.state === 'running') togglePause();
+}
+window.addEventListener('blur', pauseOnBlur);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseOnBlur();
+});
 document.addEventListener('click', event => {
   if (performance.now() >= dragClickUntil) return;
   event.preventDefault();
@@ -536,11 +544,11 @@ function startLevel(level) {
     sound('deny');
     return;
   }
-  saveProgress(saved => { saved.selectedLevel = target; });
+  const remembered = saveProgress(saved => { saved.selectedLevel = target; });
   resetGame(true, target);
   initAudio();
   sound('start');
-  toast(`第 ${target} 关开始：先种奶蛋，收集奶黄`);
+  toast(remembered ? `第 ${target} 关开始：先种奶蛋，收集奶黄` : '选关保存失败，本局仍可继续');
 }
 
 function restartLevel() {
@@ -745,7 +753,10 @@ function selectLevel(level) {
     return;
   }
   if (progress.selectedLevel !== level) {
-    saveProgress(saved => { saved.selectedLevel = level; });
+    if (!saveProgress(saved => { saved.selectedLevel = level; })) {
+      toast('选关保存失败，请检查浏览器存储空间');
+      return;
+    }
     sound('select');
   }
   renderHome();
@@ -768,9 +779,14 @@ function showResetConfirm() {
     </div>`, 'compact', { onEscape: hideModal });
   $('resetCancel').addEventListener('click', hideModal);
   $('resetConfirm').addEventListener('click', () => {
-    progress = ProgressStore.defaultProgress();
+    const fresh = ProgressStore.defaultProgress();
+    if (!ProgressStore.save(fresh)) {
+      hideModal();
+      toast('重置失败，原进度已保留');
+      return;
+    }
+    progress = fresh;
     homeTrackStart = 1;
-    ProgressStore.save(progress);
     hideModal();
     resetGame(false);
     toast('进度已重置，重新开始吧');
@@ -1562,13 +1578,31 @@ function finishGame(won) {
   stopBabyPerformances();
   updatePauseButton();
   sound(won ? 'win' : 'lose');
+  settleGame(won);
+}
+
+function settleGame(won) {
   const level = game.levelIndex;
   const unlockedBefore = [...progress.unlocked];
   let settlement = { firstClear: false, reward: 0 };
-  saveProgress(saved => {
-    // 只按通关结果结算奶币；局内剩余奶黄不结转、不入账。
+  if (won && !saveProgress(saved => {
     settlement = GameEconomy.settleTowerLevel(saved, level, won);
-  });
+  })) {
+    showModal(`
+      <h2>守护成功，保存失败</h2>
+      <p>本关进度和奶币尚未保存。请检查浏览器存储空间后重试。</p>
+      <div class="result-actions">
+        <button class="primary-button" id="retrySave">重新保存</button>
+        <button class="ghost-button" id="discardResult">放弃奖励并返回</button>
+      </div>`, 'compact');
+    const retry = $('retrySave');
+    retry.addEventListener('click', () => {
+      retry.disabled = true;
+      settleGame(true);
+    });
+    $('discardResult').addEventListener('click', leaveToHome);
+    return;
+  }
   const firstClear = settlement.firstClear;
   const reward = settlement.reward;
   if (firstClear) checkCharacterUnlocks(unlockedBefore);

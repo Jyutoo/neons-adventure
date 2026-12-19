@@ -251,14 +251,13 @@
     return progress;
   }
 
-  // Read-modify-write that always persists a complete save.
+  // Return null on failure so callers never present an uncommitted balance.
   function update(mutator, storage) {
     const store = storage || localStorage;
     const progress = load(store);
     mutator(progress);
     const normalized = normalize(progress);
-    save(normalized, store);
-    return normalized;
+    return save(normalized, store) ? normalized : null;
   }
 
   // Mode B level track: endless waves open a level every 3 waves, and clearing a
