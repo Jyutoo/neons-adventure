@@ -164,3 +164,19 @@ html.landscape-mode #resetProgressButton { font-size: 12px; }
 
 .star-goals { font-size: 14px; color: #844913; font-weight: 700; margin: .5em 0; }
 html.landscape-mode .star-goals { font-size: 12px; margin: .2em 0; }
+
+.music-toggle {
+  display: inline-block;
+  padding: 6px 12px;
+  margin: 8px 0 0;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 700;
+  color: #53694c;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.music-toggle[aria-pressed="true"] { color: #215e31; }
+html.landscape-mode .music-toggle { margin: 0; font-size: 13px; }

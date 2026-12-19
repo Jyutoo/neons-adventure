@@ -188,7 +188,7 @@
     levelParam,
     levelFlow,
     status: 'playing',
-    sound: true,
+    sound: SeasonMusic.soundEnabled(),
     time: 0,
     cameraX: 0,
     shake: 0,
@@ -1930,6 +1930,7 @@
     state.screenCleared = false;
     state.levelPhase = 'combat';
     state.wave = 0;
+    if (!levelFlow) setSeason(0);
     state.bossCount = 0;
     state.intermission = 0;
     state.kills = 0;
@@ -2152,6 +2153,8 @@
 
   function startWave(wave) {
     state.wave = wave;
+    const index = Math.floor((wave - 1) / DATA.endless.eliteEvery) % DATA.level.chapters.length;
+    if (seasonIndex !== index) setSeason(index);
     state.intermission = 0;
     const cfg = Logic.waveConfig(wave, state.bossCount);
     const types = ['basic', 'cone', 'bucket', 'runner'];
@@ -2179,7 +2182,8 @@
       state.bossCount += 1;
     }
     stageLabel.textContent = `第 ${wave} 波`;
-    announceWave(`第 ${wave} 波`);
+    announceWave((wave - 1) % DATA.endless.eliteEvery === 0
+      ? `${DATA.level.chapters[index].name} · 第 ${wave} 波` : `第 ${wave} 波`);
   }
 
   function updateEndless(dt) {
@@ -2436,12 +2440,14 @@
     last = now;
     if (state.status === 'playing') update(dt);
     render();
+    SeasonMusic.sync(audioContext, state.sound && state.status === 'playing',
+      seasonIndex, Boolean(state.boss && state.boss.hp > 0));
     requestAnimationFrame(frame);
   }
 
   function updateSoundButton() {
     if (naikangEntranceAudio) naikangEntranceAudio.muted = !state.sound;
-    document.getElementById('soundButton').textContent = state.sound ? '音效开' : '音效关';
+    document.getElementById('soundButton').textContent = state.sound ? '声音开' : '声音关';
   }
 
   function buildJournal() {
@@ -2475,8 +2481,10 @@
           <a class="primary-button ghost" href="index.html">返回主菜单</a>
         </div>
         ${buildJournal()}
+        <button class="music-toggle" id="musicToggle" type="button"></button>
         <small>Esc 或 P 继续</small>
       </div>`);
+    SeasonMusic.bind(document.getElementById('musicToggle'));
     document.getElementById('resumeButton').addEventListener('click', resumeGame);
     document.getElementById('pauseHelp').addEventListener('click', showHelp);
     document.getElementById('pauseRestart').addEventListener('click', resetActionGame);
@@ -2694,14 +2702,20 @@
 
   document.getElementById('soundButton').addEventListener('click', () => {
     state.sound = !state.sound;
+    SeasonMusic.saveSound(state.sound);
     updateSoundButton();
   });
   document.getElementById('pauseButton').addEventListener('click', togglePause);
   updateSoundButton();
 
-  const chapter = levelFlow ? levelFlow.chapter : DATA.level.chapters[0];
-  document.body.style.setProperty('--chapter-art', `url("../${chapter.image}")`);
-  weather.dataset.season = chapter.season;
+  let seasonIndex;
+  function setSeason(index) {
+    const chapter = DATA.level.chapters[index];
+    seasonIndex = index;
+    document.body.style.setProperty('--chapter-art', `url("../${chapter.image}")`);
+    weather.dataset.season = chapter.season;
+  }
+  setSeason(levelFlow ? Math.floor((levelParam - 1) / 3) : 0);
   for (let i = 0; i < 12; i++) {
     const mote = document.createElement('i');
     mote.style.left = `${(i * 37) % 104}%`;

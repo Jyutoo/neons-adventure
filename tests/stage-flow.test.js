@@ -195,3 +195,28 @@ test('庭院首局引导跟随实际收集和种植，不强制阵容或发放�
   api.placeUnit('monkey', 1, 1);
   assert.equal(guide.hidden, true);
 });
+
+test('总静音跨模式保留，独立于音乐和游戏进度', () => {
+  const save = createStorage();
+  const garden = boot({ files: tower, save });
+  garden.nodes.get('soundButton').click();
+  const runner = boot({ files: action, save });
+  assert.equal(runner.global.__nailong.state.sound, false);
+  runner.nodes.get('soundButton').click();
+  assert.equal(boot({ files: tower, save }).global.__nailongTower.game.sound, true);
+});
+
+test('无尽每五波换季，第 21 波轮回春天，重开恢复第一季', () => {
+  const { global, nodes } = boot({ files: action, search: '?mode=endless' });
+  const api = global.__nailong;
+  api.state.sound = false;
+  for (const [wave, season] of [[5,'spring'], [6,'summer'], [11,'autumn'], [16,'winter'], [21,'spring'], [8,'summer']]) {
+    api.state.wave = wave - 1;
+    api.state.intermission = .001;
+    api.state.enemies = [];
+    api.update(.02);
+    assert.equal(nodes.get('weather').dataset.season, season);
+  }
+  api.resetActionGame();
+  assert.equal(nodes.get('weather').dataset.season, 'spring');
+});

@@ -1167,6 +1167,35 @@ async function main() {
       }
     });
 
+    await step('声音偏好跨模式、配乐切换和无尽换季', async () => {
+      await cdp.viewport(1280, 720);
+      await cdp.navigate(`${base}/game.html`);
+      await cdp.evaluate(`(() => {
+        document.getElementById('soundButton').click();
+        __nailongTower.startLevel(1);
+        document.getElementById('pauseButton').click();
+        document.getElementById('musicToggle').click();
+      })()`);
+      noErrors(cdp, '庭院声音');
+      await cdp.navigate(`${base}/action.html?mode=endless`);
+      const shared = await cdp.evaluate(`(() => {
+        const api = __nailong;
+        const muted = !api.state.sound;
+        document.getElementById('pauseButton').click();
+        const button = document.getElementById('musicToggle');
+        const musicOff = button.getAttribute('aria-pressed') === 'false';
+        button.click();
+        document.getElementById('resumeButton').click();
+        document.getElementById('soundButton').click();
+        api.state.wave = 5;
+        api.state.intermission = .001;
+        api.update(.02);
+        return muted && musicOff && api.state.sound && document.getElementById('weather').dataset.season === 'summer';
+      })()`);
+      must(shared, '声音偏好未保留或无尽换季失败');
+      noErrors(cdp, '横版声音');
+    });
+
     await step('四季图鉴：自动横屏、徽章点亮与镀金、跳关不补星', async () => {
       await cdp.viewport(390, 844);
       await cdp.navigate(`${base}/index.html`);

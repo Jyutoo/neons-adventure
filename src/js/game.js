@@ -122,7 +122,7 @@ const game = {
   time: 0,
   custard: GameEconomy.START_CUSTARD,
   speed: 1,
-  sound: true,
+  sound: SeasonMusic.soundEnabled(),
   plants: [],
   zombies: [],
   projectiles: [],
@@ -1924,6 +1924,7 @@ function shakeCard(key) {
 }
 
 function showModal(content, className = '', options = {}) {
+  $('toast').classList.remove('show');
   $('modal').innerHTML = `<div class="modal-card ${className}">${content}</div>`;
   DialogA11y.open($('modal'), options);
 }
@@ -1934,7 +1935,9 @@ function showPauseModal() {
   showModal(`
     <i class="reaction rest" aria-hidden="true"></i><h2>游戏已暂停</h2><p>奶家人和敌人都在原地等你。</p>
     <div class="result-actions"><button class="primary-button" id="resumeButton">继续游戏<svg><use href="#i-play"></use></svg></button><button class="ghost-button" id="pauseScout">每波阵容</button><button class="secondary-button" id="pauseRestart">重新开局</button><button class="ghost-button" id="pauseHome">返回主页</button></div>
+    <button class="music-toggle" id="musicToggle" type="button"></button>
     <small>按空格或 Esc 也可以继续</small>`, 'compact', { onEscape: resumeGame });
+  SeasonMusic.bind($('musicToggle'));
   $('resumeButton').addEventListener('click', resumeGame);
   $('pauseScout').addEventListener('click', () => showScout(game.levelIndex, game.waves, showPauseModal));
   $('pauseRestart').addEventListener('click', restartLevel);
@@ -2120,6 +2123,8 @@ function frame(now) {
     update(dt * game.speed);
     render();
   }
+  SeasonMusic.sync(audioContext, game.sound && game.state === 'running' && !activeBabyVideos.size,
+    Math.floor((game.levelIndex - 1) / 3), $('bossHud').classList.contains('visible'));
   requestAnimationFrame(frame);
 }
 
@@ -2148,12 +2153,18 @@ $('speedButton').addEventListener('click', () => {
 });
 $('soundButton').addEventListener('click', () => {
   game.sound = !game.sound;
+  SeasonMusic.saveSound(game.sound);
   if (game.sound) initAudio();
   activeBabyVideos.forEach(video => { video.muted = !game.sound; });
   if (naikangEntranceAudio) naikangEntranceAudio.muted = !game.sound;
+  updateSoundButton();
+});
+function updateSoundButton() {
   $('soundButton').innerHTML = `<svg><use href="#i-${game.sound ? 'sound' : 'muted'}"></use></svg>`;
   $('soundButton').title = game.sound ? '关闭声音' : '打开声音';
-});
+  $('soundButton').setAttribute('aria-label', $('soundButton').title);
+}
+updateSoundButton();
 $('board').addEventListener('contextmenu', event => {
   event.preventDefault();
   cancelCardDrag();
