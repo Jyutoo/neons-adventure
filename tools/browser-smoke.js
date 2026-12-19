@@ -312,6 +312,18 @@ async function main() {
       must(info.opened.focusInCard, '打开帮助后焦点未进入弹窗面板');
       must(info.opened.labelled === '两种玩法', '帮助弹窗未指向标题');
       must(info.bg.includes('menu-courtyard.webp'), '首页背景未使用 WebP');
+      const profiles = await cdp.evaluate(`(async () => {
+        document.querySelector('[data-guide="enemies"]').click();
+        const entries = [...document.querySelectorAll('#enemyChoices button')];
+        for (const entry of entries) {
+          entry.click();
+          const portrait = document.getElementById('enemyPortrait');
+          await portrait.decode();
+          if (!document.querySelector('#enemyProfile').textContent.includes(entry.textContent)) return false;
+        }
+        return entries.length === 8 && document.querySelector('#enemyProfile').textContent.includes('冲击波');
+      })()`);
+      must(profiles, '敌人手册未展示全部八位敌人');
       for (let i = 0; i < 7; i += 1) await cdp.key('Tab', 'Tab', 9);
       must(await cdp.evaluate(`!!document.activeElement.closest('#helpModal')`), 'Tab 焦点逃出弹窗');
       await cdp.key('Escape', 'Escape', 27);

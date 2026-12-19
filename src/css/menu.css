@@ -194,3 +194,41 @@ html.landscape-mode .album-rules span { font-size: 11px; }
   html:not(.landscape-mode) .header-actions { gap: 5px; }
   html:not(.landscape-mode) .upgrade-entry { font-size: 14px; padding: 0 7px; }
 }
+
+.guide-nav, #enemyChoices { display: flex; gap: 8px; margin-bottom: 1em; }
+.guide-nav button, #enemyChoices button {
+  border: 0;
+  padding: .5em 1em;
+  background: #e9f1d8;
+  color: #365524;
+  border-radius: 12px;
+  font: 400 19px var(--display);
+}
+.guide-nav [aria-pressed="true"] { background: #406737; color: white; }
+.help-grid p + p { margin-top: .7em; }
+#enemyChoices button {
+  flex: 1;
+  padding: 6px 0;
+  font-size: 15px;
+  white-space: nowrap;
+}
+#enemyChoices button:hover { background: #d2e4aa; }
+#enemyChoices img { display: block; margin: 0 auto .35em; width: 50px; height: 58px; object-fit: contain; }
+#enemyChoices [aria-pressed="true"] { background: #ffe893; box-shadow: inset 0 0 0 2px #df9c27; color: #714913; }
+#enemyProfile { display: flex; align-items: center; gap: 1em; padding: 1em; background: #f3edd2; border-radius: 20px; }
+#enemyPortrait { width: 26%; height: 175px; object-fit: contain; filter: drop-shadow(0 6px 4px #6f470838); }
+#enemyTitle { margin: 0; font: 400 27px var(--display); color: #6b4216; }
+#enemyProfile p { display: flex; gap: 10px; line-height: 1.65; margin: .7em 0 0; }
+#enemyProfile b { flex: none; color: #77501f; }
+html.landscape-mode .guide-nav, html.landscape-mode #enemyChoices { gap: 5px; margin-bottom: 6px; }
+html.landscape-mode .guide-nav button { font-size: 15px; padding: 5px 12px; }
+html.landscape-mode #enemyChoices button { font-size: 12px; padding: 4px 0; }
+html.landscape-mode #enemyChoices img { width: 34px; height: 36px; }
+html.landscape-mode #enemyPortrait { width: 20%; height: 108px; }
+html.landscape-mode #enemyTitle { font-size: 20px; }
+html.landscape-mode #enemyProfile { padding: 8px; font-size: 12px; }
+html.landscape-mode #enemyProfile p { line-height: 1.5; margin-top: .5em; }
+@media (max-width: 680px) {
+  html:not(.landscape-mode) #enemyChoices { display: grid; grid-template-columns: repeat(4,1fr); }
+  html:not(.landscape-mode) #enemyProfile { flex-direction: column; }
+}
