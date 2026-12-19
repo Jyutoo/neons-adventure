@@ -1851,11 +1851,13 @@
   }
 
   function settleWin() {
+    const { chain, healthy, stars } = Logic.victoryStars(state);
     let progress;
     let settlement = { firstClear: false, reward: 0 };
     if (state.mode === 'level') {
       progress = ProgressStore.update(saved => {
         settlement = GameEconomy.settleActionLevel(saved, state.levelParam);
+        saved.stars.action[state.levelParam] = Math.max(stars, saved.stars.action[state.levelParam] || 0);
       });
       if (!progress) return showSaveFailure('已通关，进度和奶币尚未保存。', settleWin);
     }
@@ -1872,9 +1874,10 @@
     openOverlay(`
       <div class="result-card">
         <i class="reaction victory" aria-hidden="true"></i>
-        <span class="eyebrow">闯关成功 · ${levelFlow.encounter.title}</span>
+        <span class="eyebrow">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} 闯关成功 · ${levelFlow.encounter.title}</span>
         <h2>第 ${state.levelParam} 关通过！</h2>
         <p>用时 ${minutes} 分 ${seconds} 秒，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
+        <div class="star-goals">${chain ? '★' : '○'} 8 连击　${healthy ? '★' : '○'} 剩余生命 ≥ 60%</div>
         ${rewardLine}
         <div class="result-actions">
           ${canAdvance ? `<a id="nextActionLevel" class="primary-button" href="action.html?mode=level&level=${next}">下一关 · 第 ${next} 关</a>` : ''}

@@ -170,7 +170,12 @@
     return zombie.type === 'boss' ? [zombie.row, zombie.row + 1] : [zombie.row];
   }
 
+  function victoryStars({ autoLaughs, lostPlants }) {
+    return 1 + Number(!autoLaughs) + Number(!lostPlants);
+  }
+
   const api = {
+    victoryStars,
     MAX_LEVEL,
     BOARD,
     BOARD_W, BOARD_H, GRID_LEFT, COL_W, ROW_H, ROWS, COLS,

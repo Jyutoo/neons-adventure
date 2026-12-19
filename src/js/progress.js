@@ -27,7 +27,7 @@
   };
   const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
     'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel',
-    'unlocked', 'upgrades'];
+    'unlocked', 'upgrades', 'stars'];
 
   function intOf(value, fallback) {
     const num = Math.floor(Number(value));
@@ -55,7 +55,7 @@
       selectedLevel: 1,
       actionSelectedLevel: 1,
       unlocked: [...STARTING_UNITS],
-      upgrades: defaultUpgrades()
+      upgrades: defaultUpgrades(), stars: { tower: {}, action: {} }
     };
   }
 
@@ -110,6 +110,16 @@
     };
   }
 
+  function normalizeStars(raw, highestCleared, actionCleared) {
+    const stars = { tower: {}, action: {} };
+    const score = value => Math.max(1, Math.min(3, intOf(value, 1)));
+    for (let level = 1; level <= highestCleared; level++) {
+      stars.tower[level] = score(raw?.tower?.[level]);
+    }
+    for (const level of actionCleared) stars.action[level] = score(raw?.action?.[level]);
+    return stars;
+  }
+
   // Turns any object into a complete, in-range save.
   function normalize(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
@@ -128,7 +138,8 @@
       actionSelectedLevel: Math.max(1, Math.min(actionLevelsUnlocked(endlessBest.wave, actionCleared),
         intOf(source.actionSelectedLevel, 1))),
       unlocked: normalizeUnlocked(source.unlocked, highestCleared),
-      upgrades: normalizeUpgrades(source.upgrades)
+      upgrades: normalizeUpgrades(source.upgrades),
+      stars: normalizeStars(source.stars, highestCleared, actionCleared)
     };
   }
 
@@ -145,7 +156,8 @@
         intOf(source.selectedLevel, 1)))),
       actionSelectedLevel: 1,
       unlocked: normalizeUnlocked(source.unlocked, highestCleared),
-      upgrades: defaultUpgrades()
+      upgrades: defaultUpgrades(),
+      stars: normalizeStars(null, highestCleared, [])
     };
   }
 
@@ -189,6 +201,7 @@
     if (!carriedCleared) {
       merged.actionCleared = normalizeActionCleared(undefined, merged.actionHighestCleared);
     }
+    merged.stars = normalizeStars(rawV3?.stars, merged.highestCleared, merged.actionCleared);
     return merged;
   }
 

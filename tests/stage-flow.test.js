@@ -119,3 +119,25 @@ test('scouting the actual tower encounter from pause never resumes the match', (
   assert.equal(api.game.state, 'paused');
   assert.match(nodes.get('modal').innerHTML, /继续游戏/);
 });
+
+test('通关星级只记本关单局最佳，跳关、低星重玩与失败不污染记录', () => {
+  const save = createStorage();
+  store.update(p => { p.endlessBest.wave = 9; }, save);
+  for (const [max, hp, best] of [[7,59,1],[8,59,2],[7,60,2],[8,60,3],[0,20,3]]) {
+    const { global } = boot({ files: action, save, search: '?mode=level&level=4' });
+    const api = global.__nailong;
+    api.state.combo.max = max;
+    api.state.player.hp = api.state.stats.maxHp * hp / 100;
+    api.winLevel();
+    assert.deepEqual(store.load(save).stars.action, { 4: best });
+  }
+  for (const [lostPlants,autoLaughs,won,best] of [[0,0,false,0],[1,1,true,1],[0,1,true,2],[1,0,true,2],[0,0,true,3],[1,1,true,3]]) {
+    const { global } = boot({ files: tower, save });
+    const api = global.__nailongTower;
+    api.game.sound = false;
+    api.startLevel(1);
+    Object.assign(api.game, { lostPlants, autoLaughs });
+    api.finishGame(won);
+    assert.deepEqual(store.load(save).stars, { tower: best ? { 1: best } : {}, action: { 4: 3 } });
+  }
+});

@@ -3,6 +3,7 @@
     arena: { width: 1280, height: 720, groundY: 560, minX: 60, maxX: 1220, endlessStartX: 240 },
     progression: { xpBase: 30, xpStep: 20, upgradeCount: 3 },
     level: {
+      starGoals: { combo: 8, healthRatio: 0.6 },
       maxLevel: 12,
       chapters: [
         { name: '草莓牧场', image: 'assets/chapters/meadow.webp', season: 'spring' },

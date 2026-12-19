@@ -52,7 +52,7 @@ function renderLevelTrack() {
 
     const { chapter, encounter } = ActionLogic.levelConfig(i);
     card.innerHTML = `
-      <span class="level-number">${chapter.name}</span>
+      <span class="level-number">${isCleared ? '★'.repeat(progress.stars.action[i]) : chapter.name}</span>
       <span class="level-title">第 ${i} 关</span>
       <span class="level-name">${encounter.title}</span>
       ${i === MAX_LEVEL ? '<span class="boss-tag">BOSS</span>' : ''}
@@ -109,7 +109,7 @@ function renderLevelPreview() {
 
   preview.innerHTML = `
     <div class="preview-main">
-      <span class="preview-kicker">${['春', '夏', '秋', '冬'][Math.floor((selectedLevel - 1) / 3)]} · ${chapter.name}${isBoss ? ' · 最终决战' : ''}</span>
+      <span class="preview-kicker">${['春', '夏', '秋', '冬'][Math.floor((selectedLevel - 1) / 3)]} · ${chapter.name} · 8 连击 / 剩余生命 ≥ 60%${isBoss ? ' · 最终决战' : ''}</span>
       <div class="preview-title"><h3>第 ${selectedLevel} 关</h3><strong>${encounter.title}</strong></div>
       <div class="preview-tip">
         <div class="vanguard" aria-label="首批敌人">${encounter.lead.map(type => {

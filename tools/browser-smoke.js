@@ -1150,6 +1150,29 @@ async function main() {
         noErrors(cdp, '下一关');
       }
     });
+
+    await step('四季图鉴：自动横屏、徽章点亮与镀金、跳关不补星', async () => {
+      await cdp.viewport(390, 844);
+      await cdp.navigate(`${base}/index.html`);
+      const album = await cdp.evaluate(`(async () => {
+        ProgressStore.update(p => {
+          p.highestCleared = 8;
+          p.actionCleared = [1,2,3,4,5,6,8];
+          p.stars = { tower: {1:3,2:3,3:3}, action: {1:3,2:3,3:3} };
+        });
+        document.querySelector('[data-open=albumModal]').click();
+        const pin = new Image();
+        pin.src = getComputedStyle(document.querySelector('#album .pin')).backgroundImage.slice(5,-2);
+        await pin.decode();
+        return document.querySelectorAll('.badge.gold').length === 1 &&
+          document.querySelectorAll('.badge.lit').length === 1 &&
+          document.querySelector('#starCount').textContent === '★ 27 / 72' &&
+          document.querySelector('#album .badge:nth-child(3)').textContent.includes('3/6');
+      })()`);
+      must(album, '图鉴星数、跳关或徽章状态错误');
+      await noHorizontalOverflow(cdp, '四季图鉴');
+      noErrors(cdp, '四季图鉴');
+    });
   } finally {
     try { await cdp.send('Browser.close'); } catch {}
     try { ws.close(); } catch {}

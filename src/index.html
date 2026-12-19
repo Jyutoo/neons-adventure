@@ -26,6 +26,7 @@
           <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="24" cy="24" r="13" fill="currentColor" opacity=".18"/><path d="M24 13c2.7 4.6 7.3 6.2 7.3 11.2a7.3 7.3 0 1 1-14.6 0C16.7 19.2 21.3 17.6 24 13Z" fill="currentColor"/></svg>
           <strong data-milkcoin-balance>--</strong><span>奶币</span>
         </div>
+        <button class="upgrade-entry album-entry" type="button" data-open="albumModal"><i class="pin" aria-hidden="true"></i>四季图鉴</button>
         <button class="text-button" aria-label="玩法说明" type="button" data-open="helpModal"><span aria-hidden="true">?</span> 玩法说明</button>
         <a class="upgrade-entry" href="upgrade.html"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h2l2.4 12h11.2L21 7H6M8 15l-1 3h12"/><circle cx="9" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></g></svg>强化奶娃</a>
       </nav>
@@ -58,6 +59,19 @@
           <strong>无尽模式</strong>
           <span data-best-wave>暂无记录</span>
         </a>
+      </div>
+    </div>
+  </div>
+  <div class="modal" id="albumModal" role="dialog" aria-modal="true" aria-labelledby="albumTitle" aria-hidden="true">
+    <div class="modal-card">
+      <button class="modal-close" type="button" data-close aria-label="关闭">×</button>
+      <h2 id="albumTitle">四季图鉴 <span id="starCount"></span></h2>
+      <p>每季双线共 6 关，全过点亮徽章，集齐 18 星镀金。</p>
+      <div id="album"></div>
+      <p>每关通关得 1 星，同一局完成下列目标各加 1 星，保留最好成绩。</p>
+      <div class="album-rules">
+        <a href="game.html">庭院守护 › <span>无自动救场 · 无角色阵亡</span></a>
+        <a href="action-levels.html">亲自上阵 › <span>8 连击 · 剩余生命 ≥ 60%</span></a>
       </div>
     </div>
   </div>

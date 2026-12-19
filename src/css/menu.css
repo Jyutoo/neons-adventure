@@ -154,3 +154,43 @@ html.landscape-mode .mode-option strong { font-size: 22px; }
 html.landscape-mode .mode-option span { font-size: 13px; }
 html.landscape-mode .help-grid { grid-template-columns: 1fr 1fr; }
 html.landscape-mode .help-grid p { font-size: 13px; line-height: 1.6; }
+
+.pin {
+  display: block;
+  width: 7em;
+  aspect-ratio: 1;
+  margin: auto;
+  background: url("../assets/ui/medals.webp") 0 0 / 200% 200% no-repeat;
+}
+.album-entry .pin { width: 2.3em; margin-left: -.65em; }
+#albumModal .modal-card { width: min(820px, 98%); text-align: center; }
+#albumModal h2 { margin-bottom: .25em; }
+#starCount { font-size: .75em; color: #945016; }
+#albumModal p { margin: .4em 0; font-size: 14px; }
+#album { display: grid; grid-template-columns: repeat(4, 1fr); gap: .65em; margin: 1.1em 0; }
+.badge { padding: .6em; background: #f2e9d5; border-radius: 1em; color: #715332; }
+.badge:nth-child(2) .pin { background-position: 100% 0; }
+.badge:nth-child(3) .pin { background-position: 0 100%; }
+.badge:nth-child(4) .pin { background-position: 100% 100%; }
+.badge:not(.lit,.gold) .pin { filter: grayscale(.8); opacity: .68; }
+.badge.lit { background: #e4f3c4; }
+.badge.gold { background: #ffe795; box-shadow: inset 0 0 0 2px #d69129; }
+.badge h3 { margin: .25em 0 .55em; font: 400 1.25em var(--display); }
+.badge div { display: grid; grid-template-columns: 2.6em repeat(3,1fr); font-weight: bold; line-height: 1.6; font-size: .9em; }
+.badge div:first-of-type { color: #796c58; border-bottom: 1px dashed #ac885b; }
+.album-rules { display: flex; justify-content: space-evenly; gap: 8px; margin-top: 1em; }
+.album-rules a { font: 400 20px var(--display); text-decoration: none; padding: .35em .7em; border-radius: 1em; background: #dfefbd; }
+.album-rules a:hover { background: #c5e898; }
+.album-rules span { font: 600 13px system-ui; }
+html.landscape-mode #album { font-size: 12px; margin: 6px 0; }
+html.landscape-mode .badge { padding: 4px; }
+html.landscape-mode .badge .pin { width: min(62px, calc(var(--vl-height) * .16)); }
+html.landscape-mode #albumModal p { font-size: 12px; }
+html.landscape-mode .album-rules { margin: 4px 0; }
+html.landscape-mode .album-rules a { font-size: 15px; }
+html.landscape-mode .album-rules span { font-size: 11px; }
+@media (max-width: 640px) {
+  html:not(.landscape-mode) #album { grid-template-columns: repeat(2, 1fr); font-size: 12px; }
+  html:not(.landscape-mode) .header-actions { gap: 5px; }
+  html:not(.landscape-mode) .upgrade-entry { font-size: 14px; padding: 0 7px; }
+}

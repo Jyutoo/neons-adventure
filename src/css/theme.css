@@ -161,3 +161,6 @@ html.landscape-mode .result-card .result-actions .primary-button:not(.ghost) { f
 .result-actions:has(#pauseScout) { grid-template-columns: repeat(3, auto); }
 html.landscape-mode :is(#backButton, .home-actions .back-to-menu) { min-height: 32px; font-size: 14px; padding: 5px 10px; }
 html.landscape-mode #resetProgressButton { font-size: 12px; }
+
+.star-goals { font-size: 14px; color: #844913; font-weight: 700; margin: .5em 0; }
+html.landscape-mode .star-goals { font-size: 12px; margin: .2em 0; }

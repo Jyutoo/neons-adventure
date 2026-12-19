@@ -506,7 +506,7 @@ function resetGame(autostart = false, level = progress.selectedLevel) {
     time: 0, custard: GameEconomy.START_CUSTARD, speed: 1,
     plants: [], zombies: [], projectiles: [], enemyProjectiles: [], custards: [], babies: [],
     selected: null, queue, spawned: 0, kills: 0,
-    collected: 0, placed: 0, wave: -1, naturalTimer: PACING.naturalDropStart, healTimer: HEAL_PULSE_INTERVAL,
+    collected: 0, placed: 0, lostPlants: 0, autoLaughs: 0, wave: -1, naturalTimer: PACING.naturalDropStart, healTimer: HEAL_PULSE_INTERVAL,
     total: queue.length
   });
   Object.keys(game.cooldowns).forEach(key => game.cooldowns[key] = 0);
@@ -665,9 +665,9 @@ function renderLevelTrack() {
       ? '<span class="node-lock"><svg><use href="#i-lock"></use></svg></span>'
       : `<span class="node-reward"><svg><use href="#i-coin"></use></svg>+${reward}</span>`;
     nodes.push(`
-      <button class="level-node ${cleared ? 'cleared' : ''} ${current ? 'current' : ''} ${locked ? 'locked' : ''} ${selected ? 'selected' : ''}" data-level="${level}" aria-pressed="${selected}" aria-label="第 ${level} 关${locked ? '，未解锁' : cleared ? '，已通关' : '，待挑战'}">
+      <button class="level-node ${cleared ? 'cleared' : ''} ${current ? 'current' : ''} ${locked ? 'locked' : ''} ${selected ? 'selected' : ''}" data-level="${level}" aria-pressed="${selected}" aria-label="第 ${level} 关${locked ? '，未解锁' : cleared ? `，已通关${progress.stars.tower[level]}星` : '，待挑战'}">
         ${boss ? '<span class="node-boss">BOSS</span>' : ''}
-        <span class="node-index">${levelWaveCount(level)} 波</span>
+        <span class="node-index">${cleared ? '★'.repeat(progress.stars.tower[level]) : levelWaveCount(level) + ' 波'}</span>
         <strong class="node-title">第 ${level} 关</strong>
         ${status}
         ${rewardMarkup}
@@ -692,7 +692,7 @@ function renderLevelPreview() {
   $('levelPreview').innerHTML = `
     <div class="preview-main">
       <span class="preview-kicker">守护${garden.name}${boss ? ' · 最终决战' : ''}</span>
-      <h3>第 ${level} 关<small>${levelWaveCount(level)} 波敌人</small></h3>
+      <h3>第 ${level} 关<small>${levelWaveCount(level)} 波敌人 · 无自动救场 / 无阵亡</small></h3>
       <div class="preview-tags">
         <span>${waves.reduce((count, wave) => count + wave.types.length, 0)} 名敌人</span>
         <span>${difficultyLabel(level)}</span>
@@ -1083,7 +1083,10 @@ function damagePlant(plant, amount) {
   }
   plant.hp -= amount;
   animateEntity('plants', plant.id, 'hurt', 180);
-  if (plant.hp <= 0) removePlant(plant);
+  if (plant.hp <= 0) {
+    game.lostPlants++;
+    removePlant(plant);
+  }
 }
 
 function updateBossSkill(zombie) {
@@ -1523,6 +1526,7 @@ function triggerBaby(row, automatic) {
   }
 
   baby.usesLeft--;
+  if (automatic) game.autoLaughs++;
 
   // Update baby button state
   baby.element.title = `奶娃 (${baby.usesLeft}/${baby.maxUses} 次)`;
@@ -1590,10 +1594,12 @@ function finishGame(won) {
 
 function settleGame(won) {
   const level = game.levelIndex;
+  const stars = TowerLogic.victoryStars(game);
   const unlockedBefore = [...progress.unlocked];
   let settlement = { firstClear: false, reward: 0 };
   if (won && !saveProgress(saved => {
     settlement = GameEconomy.settleTowerLevel(saved, level, won);
+    saved.stars.tower[level] = Math.max(stars, saved.stars.tower[level] || 0);
   })) {
     showModal(`
       <h2>守护成功，保存失败</h2>
@@ -1615,7 +1621,7 @@ function settleGame(won) {
   if (firstClear) checkCharacterUnlocks(unlockedBefore);
   renderHome();
   lastResult = {
-    won, level, reward, firstClear, milkCoin: progress.milkCoin,
+    won, level, stars, reward, firstClear, milkCoin: progress.milkCoin,
     kills: game.kills, collected: game.collected, placed: game.placed
   };
   showResult(lastResult);
@@ -1652,9 +1658,10 @@ function showResult(result) {
       </div>`;
   showModal(`
     <i class="reaction ${won ? 'victory' : 'defeat'}" aria-hidden="true"></i>
-    <span class="modal-kicker">${won ? `第 ${level} 关 · 守护成功` : '本局结束'}</span>
+    <span class="modal-kicker">${won ? '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars) : '本局结束'}</span>
     <h2>${title}</h2>
     <p>${copy}</p>
+    ${won ? `<div class="star-goals">${game.autoLaughs ? '○' : '★'} 无自动救场　${game.lostPlants ? '○' : '★'} 无角色阵亡</div>` : ''}
     <div class="result-stats">
       <div><strong>${result.kills}</strong><span>击退敌人</span></div>
       <div><strong>${result.collected}</strong><span>收集奶黄</span></div>

@@ -146,7 +146,13 @@
       return Math.max(0, Math.min(targetX, worldWidth - viewWidth));
     }
 
-    return { xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
+    function victoryStars({ combo, player, stats }) {
+      const chain = combo.max >= DATA.level.starGoals.combo;
+      const healthy = player.hp >= stats.maxHp * DATA.level.starGoals.healthRatio;
+      return { chain, healthy, stars: 1 + Number(chain) + Number(healthy) };
+    }
+
+    return { victoryStars, xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
   }
 
   if (typeof module === 'object' && module.exports) module.exports = createLogic(require('./action-data.js'));

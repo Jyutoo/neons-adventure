@@ -17,7 +17,7 @@ const V2 = ProgressStore.V2_SAVE_KEY;
 const V3 = ProgressStore.SAVE_KEY;
 
 const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
-  'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades'];
+  'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades', 'stars'];
 
 test('a brand new player starts with 0 milkCoin and no legacy currency field', () => {
   const save = createStorage();
@@ -165,4 +165,11 @@ test('stale unlocked list is completed from highestCleared when loading', () => 
   assert.equal(progress.unlocked.length, ProgressStore.ALL_UNITS.length);
   assert.equal(progress.unlocked.includes('dragon'), true);
   assert.equal(JSON.parse(save.getItem(V3)).unlocked.length, ProgressStore.ALL_UNITS.length);
+});
+
+test('旧档每个实通关卡保底一星，越界星数截断，未过关无星', () => {
+  assert.deepEqual(ProgressStore.migrateV1({ highestCleared: 2 }).stars, { tower: { 1: 1, 2: 1 }, action: {} });
+  const p = ProgressStore.normalize({ highestCleared: 2, actionHighestCleared: 7, actionCleared: [1,7],
+    stars: { tower: { 1: 7, 3: 3 }, action: { 1: -3, 2: 3, 7: 2 } } });
+  assert.deepEqual(p.stars, { tower: { 1: 3, 2: 1 }, action: { 1: 1, 7: 2 } });
 });
