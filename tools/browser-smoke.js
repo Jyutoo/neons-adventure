@@ -368,6 +368,26 @@ async function main() {
       return '自动横屏、模式卡首屏可见可点、减动效过渡为 0s';
     });
 
+    await step('小屏入口（568×320 / 320×568）：两个模式完整可点，选关标题不换行', async () => {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      for (const [width, height] of [[568, 320], [320, 568]]) {
+        await cdp.viewport(width, height);
+        await cdp.navigate(`${base}/index.html`);
+        const visible = await cdp.evaluate(`[...document.querySelectorAll('.mode-card,.header-actions button,.header-actions a')].every(el => {
+          const r = el.getBoundingClientRect();
+          return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1 &&
+            el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        })`);
+        must(visible, '小屏模式入口出界或被遮挡');
+        noErrors(cdp, '小屏首页');
+        await cdp.navigate(`${base}/action-levels.html`);
+        const title = await cdp.evaluate(`document.querySelector('.header-info h1').offsetHeight`);
+        must(title > 0 && title < 36, '小屏选关标题被挤成多行');
+        noErrors(cdp, '小屏选关');
+      }
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    });
+
     await step('塔防桌面（1280×900）：选关主页、开局种植、帮助弹窗键盘恢复', async () => {
       await cdp.viewport(1280, 900);
       await cdp.navigate(`${base}/game.html`);

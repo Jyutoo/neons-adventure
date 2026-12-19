@@ -241,8 +241,9 @@ header {
 /* 手机横屏（真实横屏与 force-landscape 旋转回退）：压缩头部与卡片，列表可纵向滚动 */
 html.landscape-mode .upgrade-shell { width: calc(100% - 20px); padding: 6px 0 20px; gap: 8px; }
 html.landscape-mode header { min-height: 0; padding: 6px 12px; gap: 10px; border-radius: 12px; flex-wrap: nowrap; }
+html.landscape-mode .header-info { flex: 1; }
 html.landscape-mode .header-info h1 { font-size: 18px; line-height: 1.2; }
-html.landscape-mode .header-stats { font-size: 11px; }
+html.landscape-mode .header-stats { flex: none; font-size: 11px; }
 html.landscape-mode .milkcoin-display { padding: 5px 8px; font-size: 11px; gap: 5px; }
 html.landscape-mode .header-stats strong { font-size: 16px; }
 html.landscape-mode .ghost-button { padding: 6px 10px; min-height: 32px; font-size: 12px; border-radius: 9px; }

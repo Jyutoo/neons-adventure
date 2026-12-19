@@ -778,11 +778,11 @@ function showScout(level, waves, close) {
 function showResetConfirm() {
   showModal(`
     <span class="modal-kicker">重置进度</span>
-    <h2>重新开始庭院守护？</h2>
-    <p>奶币、强化等级、两个模式的通关与选关记录、无尽最佳、已解锁角色都会清空（回到初始四人），无法恢复。</p>
+    <h2>清空两种玩法的进度？</h2>
+    <p>奶币、强化等级、两个模式的通关星级、徽章、选关记录和无尽最佳都会清空。已解锁角色只保留初始四人。可先到首页「玩法说明」下载存档备份。</p>
     <div class="result-actions">
       <button class="secondary-button" id="resetCancel">取消</button>
-      <button class="danger-button" id="resetConfirm">确认重置</button>
+      <button class="danger-button" id="resetConfirm">清空全部进度</button>
     </div>`, 'compact', { onEscape: hideModal });
   $('resetCancel').addEventListener('click', hideModal);
   $('resetConfirm').addEventListener('click', () => {

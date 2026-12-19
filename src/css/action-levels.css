@@ -282,8 +282,9 @@ html.landscape-mode .level-preview { grid-template-columns: minmax(0, 1fr) auto;
 html.landscape-mode .level-select-shell { padding: 4px 0 8px; gap: 6px; }
 html.landscape-mode header { min-height: 0; padding: 4px 10px; gap: 8px; border-radius: 12px; flex-wrap: nowrap; }
 html.landscape-mode .eyebrow { display: none; }
+html.landscape-mode .header-info { flex: 1; min-width: max-content; }
 html.landscape-mode .header-info h1 { font-size: 18px; }
-html.landscape-mode .header-stats { flex-direction: row; flex-wrap: nowrap; gap: 4px 12px; padding-top: 0; border-top: 0; font-size: 10px; }
+html.landscape-mode .header-stats { flex: 0 1 auto; order: 0; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; padding-top: 0; border-top: 0; font-size: 10px; }
 html.landscape-mode .ghost-button { min-height: 30px; padding: 5px 9px; font-size: 11px; border-radius: 9px; }
 html.landscape-mode .unlock-guidance { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 10px; padding: 4px 10px; border-radius: 10px; font-size: 10px; line-height: 1.35; }
 html.landscape-mode .unlock-guidance p { margin: 0; }

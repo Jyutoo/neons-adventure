@@ -14,6 +14,7 @@ button:focus-visible,a:focus-visible { outline:3px solid #527b37; outline-offset
   min-height: var(--h);
   margin: auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   padding: max(14px, env(safe-area-inset-top)) 0 max(24px, calc(var(--h) * .055));
 }
@@ -120,7 +121,7 @@ html.landscape-mode :is(.text-button,.milkcoin-balance,.upgrade-entry) { height:
 html.landscape-mode .milkcoin-balance svg { width: 22px; height: 22px; }
 html.landscape-mode .milkcoin-balance strong { font-size: 18px; }
 html.landscape-mode .hero { min-height: 0; padding-bottom: 0; }
-html.landscape-mode .mode-card { min-height: 100px; width: min(44%, calc(var(--h) * .88)); }
+html.landscape-mode .mode-card { min-width: 0; min-height: 100px; width: min(44%, calc(var(--h) * .88)); }
 html.landscape-mode .modal { padding: 6px; }
 html.landscape-mode .modal-card { width: min(600px, 96%); max-height: calc(var(--vl-height, 380px) - 12px); padding: 14px 16px; border-radius: 16px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 html.landscape-mode .modal-card h2 { margin: 4px 0 8px; font-size: 20px; }
