@@ -231,7 +231,11 @@ class Cdp {
   pageErrors() {
     const failed = this.events
       .filter(event => event.method === 'Network.loadingFailed')
-      .map(event => `请求失败: ${event.params.errorText}`);
+      .map(event => {
+        const source = this.events.find(entry => entry.method === 'Network.requestWillBeSent'
+          && entry.params.requestId === event.params.requestId);
+        return `请求失败: ${event.params.errorText} ${source?.params.request.url || event.params.type}`;
+      });
     const exceptions = this.events
       .filter(event => event.method === 'Runtime.exceptionThrown')
       .map(event => `页面异常: ${event.params.exceptionDetails.exception?.description || event.params.exceptionDetails.text}`);
@@ -268,8 +272,8 @@ function noErrors(cdp, label) {
   must(errors.length === 0, `${label}: ${errors.join(' | ')}`);
 }
 
-function noHorizontalOverflow(cdp, label) {
-  must(cdp.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), `${label}: 出现横向溢出`);
+async function noHorizontalOverflow(cdp, label) {
+  must(await cdp.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), `${label}: 出现横向溢出`);
 }
 
 async function main() {
@@ -381,20 +385,31 @@ async function main() {
           a.spawnZombie('basic', 0);
           baby.element.click();
         };
-        HTMLMediaElement.prototype.play = () => Promise.reject(new Error('blocked'));
+        // Check the real asset separately. The failure injections below remove
+        // the element immediately and must not start a network transfer.
+        const response = await fetch('assets/baby-laugh.mp4');
+        if (!response.ok || !(await response.arrayBuffer()).byteLength) throw Error('奶娃视频缺失');
         try {
+          HTMLMediaElement.prototype.play = function () {
+            this.preload = 'none';
+            return Promise.reject(new Error('blocked'));
+          };
           trigger();
           await new Promise(resolve => setTimeout(resolve, 120));
+          const afterBlocked = layer.querySelectorAll('.baby-performance').length;
+          HTMLMediaElement.prototype.play = function () {
+            this.preload = 'none';
+            return Promise.resolve();
+          };
+          trigger();
+          const video = layer.querySelector('.baby-performance video');
+          const hasVideo = Boolean(video);
+          if (video) video.dispatchEvent(new Event('error'));
+          const afterError = layer.querySelectorAll('.baby-performance').length;
+          return { afterBlocked, hasVideo, afterError };
         } finally {
           HTMLMediaElement.prototype.play = originalPlay;
         }
-        const afterBlocked = layer.querySelectorAll('.baby-performance').length;
-        trigger();
-        const video = layer.querySelector('.baby-performance video');
-        const hasVideo = Boolean(video);
-        if (video) video.dispatchEvent(new Event('error'));
-        const afterError = layer.querySelectorAll('.baby-performance').length;
-        return { afterBlocked, hasVideo, afterError };
       })()`);
       must(babyCleanup.afterBlocked === 0 && babyCleanup.hasVideo && babyCleanup.afterError === 0,
         `奶娃演出播放被拒/加载错误后未回收：${JSON.stringify(babyCleanup)}`);

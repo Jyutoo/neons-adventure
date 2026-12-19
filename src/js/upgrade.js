@@ -48,7 +48,10 @@ function renderUpgradeCards() {
   const sharedCooldown = GameEconomy.cooldownUpgradeTotal(progress);
   const cooldownReduction = Math.round(Math.min(0.7, sharedCooldown * 0.1) * 100);
 
-  for (const [key, info] of Object.entries(CHARACTER_UPGRADES)) {
+  const order = key => isUnlocked(key, progress) ? 0 : CHARACTER_UNLOCK_LEVELS[key];
+  const roster = Object.keys(CHARACTER_UPGRADES).sort((a, b) => order(a) - order(b));
+  for (const key of roster) {
+    const info = CHARACTER_UPGRADES[key];
     const level = (progress.upgrades && progress.upgrades[key]) || 0;
     const unlocked = isUnlocked(key, progress);
     const isCooldown = GameEconomy.isCooldownUpgrade(key);
@@ -66,27 +69,28 @@ function renderUpgradeCards() {
     if (!unlocked) card.classList.add('locked');
     if (blocked) card.classList.add('maxed');
 
-    // Build level bar
-    const filledDots = '\u25CF'.repeat(level);
-    const emptyDots = '\u25CB'.repeat(MAX_UPGRADE_LEVEL - level);
+    const slots = Array.from({ length: MAX_UPGRADE_LEVEL }, (_, i) =>
+      `<i class="${i < level ? 'filled' : ''}"></i>`).join('');
 
     card.innerHTML = `
       <div class="card-header">
         <img src="assets/${key}.png" alt="${info.name}" class="char-icon">
-        <span class="char-name">${info.name}</span>
-      </div>
-      <div class="card-level">
-        <span class="level-label">Lv.${level}</span>
-        <span class="level-bar">${filledDots}<span class="empty">${emptyDots}</span></span>
+        <div>
+          <span class="char-name">${info.name}</span>
+          <div class="card-level">
+            <span class="level-label">Lv.${level}</span>
+            <span class="level-bar" aria-hidden="true">${slots}</span>
+          </div>
+        </div>
       </div>
       <div class="card-effects">
-        <div class="effect-row"><span class="effect-mode">模式A</span><span>${info.modeA} ${perLevelLabel(info.perLevel.modeA)}</span></div>
-        <div class="effect-row"><span class="effect-mode">模式B</span><span>${info.modeB} ${perLevelLabel(info.perLevel.modeB)}</span></div>
+        <div class="effect-row"><span class="effect-mode">庭院</span><span>${info.modeA} ${perLevelLabel(info.perLevel.modeA)}</span></div>
+        <div class="effect-row"><span class="effect-mode">横版</span><span>${info.modeB} ${perLevelLabel(info.perLevel.modeB)}</span></div>
         ${isCooldown ? `<div class="effect-shared">冷却缩减合计 ${cooldownReduction}%（三线共享 ${Math.min(sharedCooldown, MAX_UPGRADE_LEVEL)}/${MAX_UPGRADE_LEVEL} 级）</div>` : ''}
       </div>
-      ${!unlocked ? `<div class="card-locked">通关第 ${CHARACTER_UNLOCK_LEVELS[key]} 关解锁</div>` : ''}
+      ${!unlocked ? `<div class="card-locked">守住庭院第 ${CHARACTER_UNLOCK_LEVELS[key]} 关解锁</div>` : ''}
       ${unlocked && !blocked ? `<div class="card-action">
-        <span class="upgrade-cost">强化：${cost} 奶币</span>
+        <span class="upgrade-cost">强化：${cost} 奶币${canAfford ? '' : `<small>还差 ${cost - progress.milkCoin}</small>`}</span>
         <button class="upgrade-button" data-upgrade="${key}" ${canAfford ? '' : 'disabled'}>
           ${canAfford ? '强化' : '奶币不足'}
         </button>
@@ -99,11 +103,19 @@ function renderUpgradeCards() {
 
   // Attach click handlers
   grid.querySelectorAll('.upgrade-button:not([disabled])').forEach(btn => {
-    btn.addEventListener('click', () => upgradeCharacter(btn.dataset.upgrade));
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.upgrade;
+      const result = upgradeCharacter(key);
+      if (result.ok) {
+        const next = grid.querySelector(`[data-upgrade="${key}"]:not([disabled])`);
+        next?.focus({ preventScroll: true });
+      }
+    });
   });
 }
 
 let upgradeAudioContext;
+let upgradeNoticeTimer;
 
 function playUpgradeSound() {
   try {
@@ -129,16 +141,25 @@ function upgradeCharacter(key) {
   let result = { ok: false, reason: 'unknown' };
   const error = document.getElementById('saveError');
   error.textContent = '';
+  const status = document.getElementById('purchaseStatus');
+  status.textContent = '';
   const updated = ProgressStore.update(saved => {
     result = GameEconomy.buyUpgrade(saved, key);
   });
-  if (!result.ok) return result;
+  if (!result.ok) {
+    renderUpgradeCards();
+    error.textContent = '没有购买，角色状态或余额已更新。';
+    return result;
+  }
   if (!updated) {
     error.textContent = '保存失败，未扣除奶币。请检查浏览器存储空间后重试。';
     return { ok: false, reason: 'storage' };
   }
 
   renderUpgradeCards();
+  status.textContent = `${CHARACTER_UPGRADES[key].name}升至 ${result.level} 级，花费 ${result.cost} 奶币`;
+  clearTimeout(upgradeNoticeTimer);
+  upgradeNoticeTimer = setTimeout(() => { status.textContent = ''; }, 2600);
   playUpgradeSound();
   return result;
 }

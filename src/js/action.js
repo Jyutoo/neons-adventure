@@ -199,6 +199,8 @@
     xp: 0,
     pendingLevelUps: 0,
     ownedUpgrades: [],
+    synergies: new Map(),
+    rerolls: 1,
     upgradeChoices: [],
     enemies: [],
     enemyShots: [],
@@ -962,8 +964,15 @@
         state.player.slowUntil = state.time + 2.5;
         spawnEffect('减速！', state.player.x, state.player.y - 150, 'combat-text slow');
       }
-      if (state.stats.lifesteal > 0) healPlayer(state.stats.lifesteal);
-      if (state.player.healOnKill > 0) healPlayer(state.player.healOnKill);
+      const healing = state.stats.lifesteal + state.player.healOnKill;
+      if (healing > 0) {
+        const p = state.player;
+        const overflow = Math.max(0, p.hp + healing - state.stats.maxHp);
+        healPlayer(healing);
+        if (overflow && state.synergies.has('guard')) {
+          p.shield = Math.min(p.maxShield, p.shield + overflow);
+        }
+      }
       gainXp(enemy.cfg.xp);
     }
   }
@@ -983,20 +992,38 @@
     if (state.status !== 'playing') return;
     state.status = 'upgrading';
     keys.clear();
-    state.upgradeChoices = Logic.rollUpgrades(DATA.upgrades, state.ownedUpgrades, 3);
+    offerUpgrades(DATA.upgrades);
+  }
+
+  function rerollUpgrades() {
+    if (state.status !== 'upgrading' || !state.rerolls) return;
+    state.rerolls--;
+    offerUpgrades(DATA.upgrades.filter(up => !state.upgradeChoices.includes(up.id)));
+  }
+
+  function offerUpgrades(pool) {
+    state.upgradeChoices = Logic.rollUpgrades(pool, state.ownedUpgrades);
     const cards = state.upgradeChoices.map((id, index) => {
       if (id === 'recover') {
-        return `<button class="upgrade-option" data-upgrade="recover"><b>${index + 1}</b><strong>元气恢复</strong><span>回复 30% 最大生命</span></button>`;
+        return `<button class="upgrade-option" data-upgrade="recover"><b>${index + 1}</b><i class="perk recover" aria-hidden="true"></i><strong>元气恢复</strong><span>回复 30% 最大生命</span></button>`;
       }
       const up = DATA.upgrades.find(item => item.id === id);
-      return `<button class="upgrade-option" data-upgrade="${id}"><b>${index + 1}</b><strong>${up.name}</strong><span>${up.desc}</span></button>`;
+      const link = DATA.synergies.find(item => item.pair.includes(id));
+      const partner = link && DATA.upgrades.find(item => item.id !== id && link.pair.includes(item.id));
+      const ready = partner && state.ownedUpgrades.includes(partner.id);
+      const hint = !link || state.synergies.has(link.id) ? '' : ready
+        ? `<small class="link-ready">激活${link.name} · ${link.desc}</small>`
+        : `<small>搭配${partner.name} · ${link.name}</small>`;
+      return `<button class="upgrade-option" data-upgrade="${id}"><b>${index + 1}</b><i class="perk ${id}" aria-hidden="true"></i><strong>${up.name}</strong><span>${up.desc}</span>${hint}</button>`;
     }).join('');
     openOverlay(`
       <div class="upgrade-card">
-        <span class="eyebrow">LEVEL ${state.level}</span>
+        <span class="eyebrow">奶娃升至 ${state.level} 级</span>
         <h2>选择一项强化</h2>
         <div class="upgrade-grid">${cards}</div>
+        ${state.rerolls ? '<button class="reroll" id="rerollButton">换一批 · 本局剩 1 次 <kbd>R</kbd></button>' : ''}
       </div>`);
+    document.getElementById('rerollButton')?.addEventListener('click', rerollUpgrades);
     overlay.querySelectorAll('[data-upgrade]').forEach(button => {
       button.addEventListener('click', () => pickUpgrade(button.dataset.upgrade));
     });
@@ -1011,6 +1038,12 @@
       if (upgrade) {
         state.stats = Logic.applyUpgrade(state.stats, upgrade);
         state.ownedUpgrades.push(id);
+        const link = Logic.synergyFor(id, state.ownedUpgrades);
+        if (link && !state.synergies.has(link.id)) {
+          state.synergies.set(link.id, link);
+          if (link.shield) state.player.maxShield += link.shield;
+          announceWave(link.name);
+        }
         if (upgrade.apply.maxHpAdd) state.player.hp = state.stats.maxHp;
       }
     }
@@ -1026,7 +1059,7 @@
     const chips = unique.map(id => {
       const up = DATA.upgrades.find(item => item.id === id);
       const count = state.ownedUpgrades.filter(item => item === id).length;
-      return `<span class="upgrade-chip" title="${up.name} ×${count}">${up.name.slice(0, 2)}${count > 1 ? `×${count}` : ''}</span>`;
+      return `<span class="upgrade-chip" title="${up.name} ×${count}" aria-label="${up.name} ×${count}"><i class="perk ${id}" aria-hidden="true"></i>${count > 1 ? `×${count}` : ''}</span>`;
     });
     document.getElementById('upgradeChips').innerHTML = chips.join('');
   }
@@ -1039,7 +1072,12 @@
     const ratio = Math.max(0, Math.min(1, remaining / total));
     el.style.setProperty('--ratio', String(ratio));
     el.classList.toggle('cooling', ratio > 0);
-    el.dataset.cd = ratio > 0 ? String(Math.ceil(remaining)) : '';
+    const label = ratio > 0 ? String(Math.ceil(remaining)) : '';
+    if (el.dataset.cd !== label) {
+      el.dataset.cd = label;
+      const key = el === skillK ? 'KeyK' : el === skillL ? 'KeyL' : 'Dash';
+      if (touchButtonEls[key]) touchButtonEls[key].dataset.cd = label;
+    }
   }
 
   function updateSkillHud() {
@@ -1094,6 +1132,10 @@
     p.dashUntil = state.time + DATA.player.dashDuration;
     p.dashIframesUntil = state.time + DATA.player.dashIframes + state.stats.dashIframesBonus;
     p.dashReadyAt = state.time + DATA.player.dashCooldown * state.stats.dashCooldownMul;
+    const breeze = state.synergies.get('breeze');
+    if (breeze && p.fireReadyAt > state.time) {
+      p.fireReadyAt = Math.max(state.time, p.fireReadyAt - breeze.seconds);
+    }
     sound('dash');
   }
 
@@ -1126,20 +1168,30 @@
   function resolveSoundWave() {
     const p = state.player;
     const fire = DATA.player.fire;
+    const echo = state.synergies.get('echo');
     const box = {
       x: p.facing > 0 ? p.x - FIRE_BACK_TOLERANCE : p.x - fire.range - FIRE_BACK_TOLERANCE,
       y: p.y - FIRE_MOUTH_OFFSET - FIRE_BAND_HEIGHT / 2,
       w: fire.range + FIRE_BACK_TOLERANCE,
       h: FIRE_BAND_HEIGHT
     };
+    const damage = fire.damage * state.stats.fireDamageMul * state.stats.attackDamageMul;
+    const back = echo && { ...box, x: p.facing > 0 ? p.x - fire.range : p.x, w: fire.range };
+    if (echo) spawnEffect('', p.x - p.facing * fire.range / 2, box.y + box.h / 2, 'sound-wave echo', fire.range);
     for (const enemy of [...state.enemies]) {
       if (enemy.hp <= 0) continue;
       const width = 68 * enemy.cfg.scale;
       const height = enemyBodyHeight(enemy);
       const body = { x: enemy.x - width / 2, y: enemy.y - height, w: width, h: height };
-      if (!Logic.rectsOverlap(box, body)) continue;
+      if (!Logic.rectsOverlap(box, body)) {
+        // The echo hits only targets missed by the main wave.
+        if (back && Logic.rectsOverlap(back, body)) {
+          damageEnemy(enemy, damage * echo.ratio, 18, -p.facing, false, 'ranged');
+        }
+        continue;
+      }
       const wasResonating = enemy.resonanceUntil > state.time;
-      damageEnemy(enemy, fire.damage * state.stats.fireDamageMul * state.stats.attackDamageMul, 30, p.facing, false, 'ranged');
+      damageEnemy(enemy, damage, 30, p.facing, false, 'ranged');
       if (enemy.hp > 0) {
         enemy.resonanceUntil = state.time + fire.resonanceSeconds;
         enemy.resonanceTick = state.time + 1;
@@ -1159,7 +1211,8 @@
         const isThird = p.comboIndex === 2;
         const damage = step.damage * state.stats.attackDamageMul * (isThird ? state.stats.thirdHitDamageMul : 1);
         const range = step.range * (isThird ? state.stats.thirdHitRangeMul : 1);
-        resolveAttackHit(range, damage, step.knockback);
+        const hits = resolveAttackHit(range, damage, step.knockback);
+        if (hits && isThird && state.synergies.has('finisher')) p.heavyReadyAt = state.time;
         if (!prefersReducedMotion()) {
           spawnEffect('', p.x + p.facing * 56, p.y - 70, isThird ? 'punch-arc heavy' : 'punch-arc');
         }
@@ -1209,11 +1262,12 @@
     } else if (p.action === 'dive') {
       p.actionTimer += dt;
       if (p.onGround) {
-        resolveAttackHit(
+        const hits = resolveAttackHit(
           DATA.player.dive.range * state.stats.diveRangeMul,
           DATA.player.dive.damage * state.stats.diveDamageMul * state.stats.attackDamageMul,
           DATA.player.dive.knockback
         );
+        if (hits && state.synergies.has('landing')) p.dashReadyAt = state.time;
         spawnEffect('', p.x, p.y, 'dirt-burst');
         p.action = null;
       }
@@ -1817,7 +1871,8 @@
       : '';
     openOverlay(`
       <div class="result-card">
-        <span class="eyebrow">闯关成功</span>
+        <i class="reaction victory" aria-hidden="true"></i>
+        <span class="eyebrow">闯关成功 · ${levelFlow.encounter.title}</span>
         <h2>第 ${state.levelParam} 关通过！</h2>
         <p>用时 ${minutes} 分 ${seconds} 秒，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
         ${rewardLine}
@@ -1860,6 +1915,8 @@
     state.xp = 0;
     state.pendingLevelUps = 0;
     state.ownedUpgrades = [];
+    state.synergies.clear();
+    state.rerolls = 1;
     state.upgradeChoices = [];
     state.time = 0;
     state.cameraX = 0;
@@ -1905,7 +1962,7 @@
     }
     openOverlay(`
     <div class="result-card">
-      <span class="eyebrow">本局结束</span>
+      <i class="reaction defeat" aria-hidden="true"></i>
       <h2>奶娃倒下了</h2>
       <p>到达第 ${Math.min(state.screenIndex + 1, state.levelFlow.screens.length)} 屏，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
       <p class="result-reward muted">本局未获得奶币；通关关卡才能获得奶币奖励。</p>
@@ -2129,6 +2186,7 @@
     }
     openOverlay(`
       <div class="result-card">
+        <i class="reaction ${newRecord ? 'victory' : 'defeat'}" aria-hidden="true"></i>
         <span class="eyebrow">无尽模式</span>
         <h2>${newRecord ? '新纪录！' : '挑战结束'}</h2>
         <p>坚持到第 ${state.wave} 波，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
@@ -2331,10 +2389,29 @@
     document.getElementById('soundButton').textContent = state.sound ? '音效开' : '音效关';
   }
 
+  function buildJournal() {
+    const owned = new Set(state.ownedUpgrades);
+    const list = DATA.synergies.map(link => {
+      const active = state.synergies.has(link.id);
+      const pair = link.pair.map(id => {
+        const name = DATA.upgrades.find(up => up.id === id).name;
+        return `<span class="${owned.has(id) ? 'owned' : ''}"><i class="perk ${id}" aria-hidden="true"></i>${name}</span>`;
+      });
+      return `<li class="${active ? 'active' : ''}">
+        <div>${pair.join(' + ')}</div>
+        <strong>${active ? '已激活 · ' : ''}${link.name}</strong>${link.desc}
+      </li>`;
+    });
+    return `<details class="journal">
+      <summary tabindex="0">本局搭配 · 已激活 ${state.synergies.size} / ${DATA.synergies.length}</summary>
+      <ul>${list.join('')}</ul>
+    </details>`;
+  }
+
   function openPauseOverlay() {
     openOverlay(`
       <div class="result-card">
-        <span class="eyebrow">休息一下</span>
+        <i class="reaction rest" aria-hidden="true"></i>
         <h2>游戏已暂停</h2>
         <div class="result-actions">
           <button id="resumeButton" class="primary-button">继续游戏</button>
@@ -2342,6 +2419,7 @@
           <button id="pauseRestart" class="primary-button ghost">重新开始</button>
           <a class="primary-button ghost" href="index.html">返回主菜单</a>
         </div>
+        ${buildJournal()}
         <small>Esc 或 P 继续</small>
       </div>`);
     document.getElementById('resumeButton').addEventListener('click', resumeGame);
@@ -2374,7 +2452,7 @@
         <h2>奶家人的奇妙冒险</h2>
         <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 挥拳三连（普攻），空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
         <p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。点右上角「设置」可在方向键与虚拟摇杆之间切换；设置中直接拖动按钮即可自由摆放位置，点选某个按钮后可单独调节它的大小与透明度。</p>
-        <p>击杀敌人获得经验，升级时三选一强化。闯关模式逐段清怪后挑战奶康；无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
+        <p>击杀敌人获得经验，升级时三选一强化。每局可换一批（R），凑齐搭配后自动生效，在暂停菜单查看。闯关模式逐段清怪后挑战奶康；无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
         <p>敌方机制：豆脚被近战击倒会减速奶娃（远程击杀不触发）；奶豆治疗、肥嘟嘟加攻、牛来套盾附近敌人；噜噜投掷橘子；唐包降智光环持续扣血且无视受击无敌帧；咕咕嘎嘎半血后转近战狂暴；奶康发射降维子弹（可起跳躲避）并召唤援军。</p>
         <p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p>
         <div class="result-actions"><button id="helpClose" class="primary-button">知道了</button></div>
@@ -2415,6 +2493,7 @@
       return;
     }
     if (state.status === 'upgrading') {
+      if (event.code === 'KeyR') rerollUpgrades();
       if (['Digit1', 'Digit2', 'Digit3'].includes(event.code)) {
         const index = Number(event.code.slice(-1)) - 1;
         const id = state.upgradeChoices[index];

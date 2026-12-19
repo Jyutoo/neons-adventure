@@ -167,6 +167,13 @@
       summon: { thresholds: [0.6, 0.3], windup: 0.8, adds: ['basic', 'basic', 'cone'] },
       shoot: { interval: 2.6, phase2Interval: 1.8, windup: 0.45, recover: 0.35, damage: 12, speed: 430 }
     },
+    synergies: [
+      { id: 'echo', name: '山谷回声', pair: ['breath', 'deepbreath'], desc: '背后同时发出一道 60% 伤害的音波', ratio: 0.6 },
+      { id: 'guard', name: '奶泡护盾', pair: ['milk', 'vamp'], desc: '击杀溢出的治疗转为护盾，上限增加 30', shield: 30 },
+      { id: 'finisher', name: '连冲带打', pair: ['power', 'combomaster'], desc: '第三拳命中时重击立即可用' },
+      { id: 'landing', name: '踏云追击', pair: ['doublejump', 'airdive'], desc: '跳劈命中时冲刺立即可用' },
+      { id: 'breeze', name: '顺风传声', pair: ['agility', 'dashmaster'], desc: '每次冲刺让音波冷却缩短 1 秒', seconds: 1 }
+    ],
     upgrades: [
       { id: 'power', name: '奶香重拳', desc: '所有直接攻击伤害 +20%', apply: { attackDamageMul: 1.2 } },
       { id: 'ironhead', name: '铁头功', desc: '重击伤害 +30%，击退 +25%', apply: { heavyDamageMul: 1.3, heavyKnockbackMul: 1.25 } },

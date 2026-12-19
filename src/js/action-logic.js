@@ -109,6 +109,11 @@
       return next;
     }
 
+    function synergyFor(id, owned) {
+      return DATA.synergies.find(link => link.pair.includes(id) &&
+        link.pair.every(key => key === id || owned.includes(key)));
+    }
+
     function rollUpgrades(pool, ownedIds, count = DATA.progression.upgradeCount, rng = Math.random) {
       const bag = pool.filter(upgrade => !(upgrade.unique && ownedIds.includes(upgrade.id)));
       const picked = [];
@@ -141,7 +146,7 @@
       return Math.max(0, Math.min(targetX, worldWidth - viewWidth));
     }
 
-    return { xpToNext, waveConfig, levelConfig, applyUpgrade, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
+    return { xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
   }
 
   if (typeof module === 'object' && module.exports) module.exports = createLogic(require('./action-data.js'));

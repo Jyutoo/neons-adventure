@@ -388,3 +388,97 @@ body.touch-settings-open .touch-btn, body.touch-settings-open .touch-joystick { 
 body.touch-settings-open .touch-btn.layout-selected, body.touch-settings-open .touch-joystick.layout-selected { outline: 3px solid #e8ad2d; outline-offset: 3px; box-shadow: 0 0 0 6px rgba(255,217,100,.35), 0 6px 16px rgba(35,65,30,.25); z-index: 1; }
 body.touch-settings-open .touch-btn.layout-dragging, body.touch-settings-open .touch-joystick.layout-dragging { cursor: grabbing; transition: none; }
 
+
+.perk {
+  width: 1em;
+  aspect-ratio: 1;
+  display: inline-block;
+  background: url("../assets/ui/skills.webp") 0 0 / 400% 300% no-repeat;
+}
+.perk.ironhead { background-position: 33.33% 0; }
+.perk.breath { background-position: 66.67% 0; }
+.perk.deepbreath { background-position: 100% 0; }
+.perk.agility { background-position: 0 50%; }
+.perk.milk { background-position: 33.33% 50%; }
+.perk.vamp { background-position: 66.67% 50%; }
+.perk.doublejump { background-position: 100% 50%; }
+.perk.airdive { background-position: 0 100%; }
+.perk.dashmaster { background-position: 32% 100%; }
+.perk.combomaster { background-position: 66.67% 100%; }
+.perk.recover { background-position: 100% 100%; }
+.upgrade-option {
+  position: relative;
+  align-items: center;
+  text-align: center;
+  border: 2px solid #b4bd85;
+  background: linear-gradient(#fcffed, #e8f4cd);
+  box-shadow: 0 4px #b7c388;
+}
+.upgrade-option:hover { background: #fff2ba; border-color: #d6a44e; box-shadow: 0 4px #d7b256; }
+.upgrade-option b { position: absolute; top: 12px; left: 12px; background: #fff9; color: #647650; border: 1px solid #c3d4a3; }
+.upgrade-option .perk { width: 92px; filter: drop-shadow(0 3px 2px #66491e2b); }
+.upgrade-option strong { font-size: 26px; }
+.upgrade-option span { font-size: 16px; color: #385434; }
+.upgrade-chips .upgrade-chip { display: inline-flex; padding: 1px 3px; align-items: center; border-radius: 7px; }
+.upgrade-chip .perk { width: 21px; }
+.skill-row .skill { width: 46px; height: 51px; gap: 0; padding: 2px; line-height: 1; }
+.skill .perk { width: 31px; }
+.skill.cooling .perk { opacity: .4; }
+.hud-right .hud-button { border-radius: 40px; font-family: var(--display); font-size: 17px; font-weight: 400; }
+.hud-right #pauseButton { background: #ffdf68; color: #58380c; }
+html.landscape-mode .hud-right .hud-button { font-size: 22px; }
+html.landscape-mode .upgrade-option strong { font-size: 32px; }
+html.landscape-mode .upgrade-option span { font-size: 22px; }
+html.landscape-mode .upgrade-option .perk { width: 120px; }
+
+
+.sound-wave.echo { filter: hue-rotate(55deg); }
+.upgrade-option small { margin-top: auto; padding-top: 8px; font-size: 14px; line-height: 1.4; color: #446431; border-top: 1px dashed #94b768; }
+.upgrade-option:has(.link-ready) { border-color: #c1781f; background: linear-gradient(#fffdeb, #ffe89f); box-shadow: 0 4px #bc7d29; }
+.upgrade-option .link-ready { color: #834314; font-weight: bold; }
+.reroll, .journal summary { cursor: pointer; color: #425d31; padding: .6em .9em; background: #f6f7db; border: 1px solid #c2c89c; border-radius: 14px; font-weight: 700; }
+.reroll { margin-top: 19px; font-size: 16px; }
+.reroll:hover, .journal summary:hover { background: #ecf3c4; }
+.reroll kbd { border-radius: 4px; padding: 1px 6px; border: 1px solid #afba85; margin-left: 8px; }
+.journal { margin-top: 16px; }
+.journal ul { padding: 0; margin: 0; list-style: none; text-align: left; }
+.journal li { padding: 12px; border-bottom: 1px dashed #d2c6a4; line-height: 1.5; font-size: 15px; }
+.journal strong { margin-right: .55em; }
+.journal li.active { background: #ffebac; color: #623b11; }
+.journal span { display: inline-flex; align-items: center; gap: 5px; color: #716956; }
+.journal .perk { width: 30px; filter: grayscale(1); opacity: .7; }
+.journal .owned { color: #325c23; font-weight: 700; }
+.owned .perk { filter: none; opacity: 1; }
+.result-card:has(.journal) { max-height: 93%; overflow-y: auto; }
+.result-card:has(.journal[open]) .reaction,
+.result-card:has(.journal[open]) small { display: none; }
+body.touch-ui .reroll kbd { display: none; }
+html.landscape-mode .upgrade-option small, html.landscape-mode .journal li { font-size: 19px; }
+html.landscape-mode .reroll, html.landscape-mode .journal summary { font-size: 23px; }
+
+
+.touch-btn .perk { display: block; width: 51%; pointer-events: none; }
+.touch-btn:not(.touch-dir) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1.05;
+  font-family: var(--display);
+  font-weight: 400;
+  border: 2px solid #fffce4;
+  box-shadow: inset 0 -3px #78501740, 0 0 0 2px #56391f77, 0 3px 5px #39340f44;
+}
+body:not(.touch-settings-open) .touch-btn[data-cd]:not([data-cd=""])::after {
+  content: attr(data-cd);
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  color: white;
+  background: #27361fbb;
+  font: 800 1.75em/1 system-ui, sans-serif;
+  pointer-events: none;
+}

@@ -1,0 +1,163 @@
+/* Shared lettering and material palette for the courtyard. */
+@font-face {
+  font-family: "ZCOOL KuaiLe";
+  src: url("../assets/ui/zcool-kuaile.woff2") format("woff2");
+  font-display: swap;
+}
+:root {
+  --display: "ZCOOL KuaiLe", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --paper: #fffbee;
+  --forest: #224529;
+  --honey: #ffdc52;
+  --caramel: #834314;
+  --chestnut: #63401e;
+}
+body { font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+button, input { font-family: inherit; }
+button, a { touch-action: manipulation; }
+
+/* The title screen, both battle modes and the shop share this sticker sheet. */
+.reaction {
+  display: block;
+  margin: 0 auto 6px;
+  width: 112px;
+  aspect-ratio: 1;
+  background: url("../assets/ui/reactions.webp") 0 0 / 200% 200% no-repeat;
+  filter: drop-shadow(0 4px 2px #63351826);
+}
+.reaction.defeat { background-position: 100% 0; }
+.reaction.rest { background-position: 0 100%; }
+.reaction.shop { background-position: 100% 100%; }
+:is(.modal,.overlay) { background: rgba(23,42,34,.57); backdrop-filter: none; }
+:is(.modal-card, .result-card, .overlay .upgrade-card) {
+  background: linear-gradient(165deg,#fffef4 25%,#fff4d9);
+  border: 3px solid #704221;
+  border-radius: 32px;
+  box-shadow: inset 0 0 0 4px #fffef6, inset 0 0 0 6px #ecc893, 0 6px #835431, 0 18px 44px #23180155;
+}
+:is(.modal-card,.result-card,.overlay .upgrade-card) h2,
+.header-info h1, .home-section-head h2, .home-brand h1,
+.level-preview h3, .preview-title strong, .level-title, .mode-option strong,
+.char-name, .upgrade-option strong {
+  font-family: var(--display);
+  font-weight: 400;
+  -webkit-text-stroke: .02em;
+  letter-spacing: .025em;
+}
+.modal-card.compact h2, .modal-card h2, .result-card h2 { font-size: 34px; line-height: 1.13; }
+.modal-card > p, .result-card > p { color: #48583c; font-size: 15px; line-height: 1.65; }
+.result-card { width: min(610px, 92%); }
+.result-actions { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+.result-actions > *, .level-preview .primary-button, .upgrade-button:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  line-height: 1.15;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-weight: 400;
+  transition: transform .14s, filter .14s;
+}
+.result-actions .primary-button:not(.ghost), .level-preview .primary-button, .upgrade-button:not(:disabled) {
+  color: #5e300d;
+  background: linear-gradient(#fff39b, #ffdc4d 44%, #ffbc2c);
+  border: 2px solid #895016;
+  box-shadow: inset 0 3px 0 #fff7cc, inset 0 -3px 0 #ed971f, 0 3px #8c531b;
+  text-shadow: 0 1px #fff5bc;
+  border-radius: 24px 26px 23px 25px;
+  font-size: 22px;
+  min-width: 0;
+  height: auto;
+  min-height: 48px;
+  padding: .46em 1.08em;
+}
+.result-actions .secondary-button, .result-actions .primary-button.ghost {
+  color: #36592a;
+  background: #edf5d4;
+  border: 2px solid #88a262;
+  border-radius: 18px;
+  box-shadow: 0 2px #819655;
+  font-size: 18px;
+  height: auto;
+  min-height: 43px;
+  padding: .5em .85em;
+}
+.result-actions .ghost-button, .result-actions a.primary-button.ghost, #pauseHelp {
+  min-height: 42px;
+  height: auto;
+  font-size: 17px;
+  padding: .5em;
+  color: #445f36;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: .28em;
+}
+.result-actions .danger-button { font-size: 18px; }
+.result-actions > :hover, .upgrade-button:not(:disabled):hover, .level-preview .primary-button:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.045) saturate(1.18);
+}
+.result-actions > :active, .upgrade-button:not(:disabled):active, .level-preview .primary-button:active { transform: translateY(2px); }
+.modal-card > small, .result-card > small { display: block; font-size: 13px; margin-top: 16px; color: #5e6953; }
+.result-actions:has(#resumeButton) { display: grid; grid-template-columns: repeat(2, auto); gap: 12px 18px; }
+.result-actions #resumeButton { grid-column: 1/-1; min-width: 220px; justify-self: center; }
+.result-actions:has(#pauseHelp) { grid-template-columns: repeat(3, auto); }
+html.landscape-mode .modal-card .reaction { width: 66px; margin-bottom: 0; }
+html.landscape-mode .modal-card .result-actions { gap: 8px; margin-top: 10px; }
+html.landscape-mode .modal-card .result-actions > * { font-size: 16px; min-height: 36px; padding: 6px 12px; }
+html.landscape-mode .level-preview .primary-button { min-height: 36px; padding: 7px 16px; font-size: 17px; }
+html.landscape-mode .result-card .result-actions > * { min-height: 60px; font-size: 25px; }
+html.landscape-mode .result-card .result-actions .primary-button:not(.ghost) { font-size: 30px; }
+@media (prefers-reduced-motion: reduce) {
+  .result-actions > :hover, .upgrade-button:not(:disabled):hover, .level-preview .primary-button:hover { transform: none; }
+}
+
+/* Navigation and helpers have a lighter footprint than play actions. */
+.home-actions .back-to-menu, #backButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  padding: .5em .95em;
+  min-height: 40px;
+  height: auto;
+  color: #30562b;
+  font: 18px/1.12 var(--display);
+  text-decoration: none;
+  background: #eef5db;
+  border: 2px solid #a2ba7c;
+  border-radius: 22px;
+  box-shadow: 0 2px #98aa6d;
+}
+.home-actions .back-to-menu::before, #backButton::before {
+  content: "";
+  width: .46em;
+  height: .46em;
+  transform: rotate(-45deg);
+  border-left: .13em solid;
+  border-top: .13em solid;
+}
+#resetProgressButton { border: none; background: none; text-decoration: underline; text-underline-offset: 4px; color: #93533d; font-size: 13px; }
+.level-preview #homeStartButton:disabled {
+  background: #e4e8d8;
+  color: #5b6848;
+  border: 2px solid #acb497;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+.level-preview #homeStartButton:disabled svg { display: none; }
+.header-info h1, .home-brand h1 { font-size: 32px; }
+.home-actions { align-items: center; }
+.home-header, .level-select-shell header, .upgrade-shell header {
+  background: var(--paper);
+  border: 2px solid #dcc596;
+  box-shadow: inset 0 0 0 3px white, 0 3px #a68b5966;
+}
+.result-actions:has(#pauseScout) { grid-template-columns: repeat(3, auto); }
+html.landscape-mode :is(#backButton, .home-actions .back-to-menu) { min-height: 32px; font-size: 14px; padding: 5px 10px; }
+html.landscape-mode #resetProgressButton { font-size: 12px; }

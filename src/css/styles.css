@@ -352,15 +352,6 @@ body.home-open #app > .home-footer { visibility: hidden; pointer-events: none; }
 .preview-tags .boss-tag { color: #a34d3c; background: #fff0e7; border-color: #efc2b1; }
 .preview-enemies { display: flex; flex-wrap: wrap; gap: 5px; }
 .enemy-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 999px; background: rgba(255,255,255,.62); font-size: 8px; font-weight: 800; color: #77856b; }
-.enemy-chip i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(72, 92, 58, .3); background: #f2e3b6; }
-.enemy-chip.cone i { background: #f0a83c; }
-.enemy-chip.bucket i { background: #c9a27a; }
-.enemy-chip.runner i { background: #c77b53; }
-.enemy-chip.brute i { background: #e0b8a0; }
-.enemy-chip.spitter i { background: #ffd95e; }
-.enemy-chip.jumper i { background: #b98a5a; }
-.enemy-chip.boss { color: #99483a; background: #fff0e5; }
-.enemy-chip.boss i { background: #d94f3a; }
 .preview-action { position: relative; z-index: 1; min-width: 220px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; padding-left: 18px; border-left: 1px dashed #d9e2cb; }
 .preview-reward-label { font-size: 9px; font-weight: 800; letter-spacing: 1px; color: #957630; }
 .preview-reward { display: inline-flex; align-items: center; gap: 6px; color: #7b5412; font-size: 23px; font-weight: 900; font-variant-numeric: tabular-nums; }
@@ -885,3 +876,52 @@ html.landscape-mode .unlock-requirement { display: none; }
 html.landscape-mode .roster-tip { display: none; }
 html.landscape-mode .modal { padding: 6px; }
 html.landscape-mode .modal-card { width: min(600px, 96%); max-height: calc(var(--vl-height, 390px) - 12px); padding: 14px 18px; border-radius: 16px; }
+
+/* Preserve the outcome and actions together on short displays. */
+@media (max-height: 540px), (max-width: 600px) {
+  #modal .modal-card:has(.result-stats) { padding: 14px 20px 18px; }
+  #modal .modal-card:has(.result-stats) .reaction { float: left; width: 70px; margin-right: 10px; }
+  #modal .modal-card:has(.result-stats) h2 { margin: 4px 0; font-size: 24px; }
+  #modal .modal-card:has(.result-stats) > p { font-size: 13px; line-height: 1.4; }
+  #modal .result-stats { clear: both; margin: 8px 0; gap: 8px; }
+  #modal .result-stats div { min-width: 80px; padding: 4px 10px; }
+  #modal .result-stats strong { font-size: 18px; }
+  #modal .result-reward { margin-top: 8px; padding: 6px 12px; }
+  #modal .result-reward strong { font-size: 18px; }
+}
+
+
+/* Chapter selector and scouting report. */
+.level-track .level-node { flex: 1 1 0; align-items: center; min-width: 74px; }
+.level-node .node-title { font: 25px var(--display); }
+.level-node.locked { cursor: pointer; opacity: .85; }
+.level-track .level-node.selected { border: 2px solid #5d813a; background: #ddefb4; box-shadow: inset 0 -4px #bad789; }
+.level-track .level-node.selected.locked { background: #f8efdb; border-color: #ae8756; box-shadow: inset 0 -4px #e9d0a5; }
+.preview-enemies img { height: 36px; width: 32px; object-fit: contain; }
+.scout-button {
+  background: none;
+  color: #335723;
+  padding: 5px 0;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  border: none;
+}
+#modal .scout { width: min(780px, 94%); padding: 22px 26px; }
+.scout ol { padding: 0; margin: 12px auto; width: 100%; max-height: max(120px, calc(var(--vl-height, 100svh) - 260px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.scout-wave { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px dashed #d3c9a9; }
+.scout-wave > strong { min-width: 64px; color: #31542f; }
+.scout-wave small { display: block; font-size: 13px; color: #726042; }
+.scout-wave div { display: flex; flex-wrap: wrap; gap: 4px; }
+.scout-wave .enemy-chip { font-size: 14px; color: #345132; background: #f0eed7; }
+.enemy-chip img { width: 28px; height: 32px; object-fit: contain; }
+.scout #scoutClose { min-width: 126px; font: 19px var(--display); }
+html.landscape-mode .scout ol { max-height: max(100px, calc(var(--vl-height) - 175px)); }
+html.landscape-mode .level-track .level-node { flex: 1 1 0; }
+html.landscape-mode .node-title { font-size: 17px; }
+html.landscape-mode .scout-button { font-size: 12px; }
+html.landscape-mode #modal .scout { padding: 10px 18px; }
+html.landscape-mode .scout-wave { gap: 6px; padding: 5px 0; }
+html.landscape-mode .scout-wave .enemy-chip { font-size: 12px; }

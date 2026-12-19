@@ -79,3 +79,43 @@ test('tower terrain follows three-level seasons without changing the board grid'
     assert.equal(env.nodes.get('grid').children.length, 45);
   }
 });
+
+test('shop presents owned characters before locked and confirms the purchased level', () => {
+  const save = createStorage();
+  store.update(p => { p.milkCoin = 50; }, save);
+  const { global, nodes } = boot({ files: ['progress.js', 'economy.js', 'upgrade.js'], save });
+  const cards = nodes.get('upgradeGrid').children;
+  assert.ok(cards.slice(0, 4).every(card => card.innerHTML.includes('data-upgrade')));
+  global.upgradeCharacter('egg');
+  assert.match(nodes.get('purchaseStatus').textContent, /奶蛋.*1 级.*50 奶币/);
+  assert.match(nodes.get('upgradeGrid').children.at(-13).innerHTML, /还差 100/);
+});
+
+test('tower chapter browsing previews locked waves without saving selection or granting entry', () => {
+  const { global, nodes, save } = boot({ files: tower });
+  const api = global.__nailongTower;
+  api.game.sound = false;
+  for (let page = 1; page <= 3; page++) nodes.get('trackNext').click();
+  assert.match(nodes.get('trackRange').textContent, /冬日梅园/);
+  global.selectLevel(12);
+  assert.match(nodes.get('levelPreview').innerHTML, /disabled/);
+  assert.equal(store.load(save).selectedLevel, 1);
+  nodes.get('scoutButton').click();
+  const panel = nodes.get('modal').innerHTML;
+  assert.match(panel, /奶康/);
+  assert.equal((panel.match(/class="scout-wave"/g) || []).length, 8);
+  assert.equal(api.game.state, 'ready');
+});
+
+test('scouting the actual tower encounter from pause never resumes the match', () => {
+  const { global, nodes } = boot({ files: tower });
+  const api = global.__nailongTower;
+  api.game.sound = false;
+  api.startLevel(1);
+  nodes.get('pauseButton').click();
+  nodes.get('pauseScout').click();
+  assert.match(nodes.get('modal').innerHTML, /0:16/);
+  nodes.get('scoutClose').click();
+  assert.equal(api.game.state, 'paused');
+  assert.match(nodes.get('modal').innerHTML, /继续游戏/);
+});

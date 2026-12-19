@@ -13,6 +13,7 @@
   <title>强化奶娃</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23568747'/%3E%3Cpath d='M32 12c5 9 15 13 15 25a15 15 0 0 1-30 0c0-12 10-16 15-25Z' fill='%23ffe16b'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/upgrade.css">
+  <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/orientation.css">
 </head>
 <body>
@@ -27,11 +28,18 @@
       <button id="backButton" class="ghost-button">返回主菜单</button>
     </header>
 
-    <div class="baby-showcase">
-      <img src="assets/baby-glance.png" alt="奶娃" class="baby-image">
-      <p class="baby-desc">使用奶币永久强化奶娃能力，跨模式生效；奶币只能通过通关关卡获得。模式A 周期回血每 5 秒触发、同行护盾在奶娃大笑时补满；模式B 护盾独立吸收伤害，技能冷却同时作用于重击、音波与冲刺。鼠 / 兔 / 鸡三线共享同一条冷却阶梯（合计最多 7 级、最高 70%），封顶后不可再购买。</p>
-    </div>
-
+    <section class="baby-showcase">
+      <i class="reaction shop" aria-hidden="true"></i>
+      <div>
+        <h2>一份强化，两种玩法都能用</h2>
+        <details>
+          <summary>查看强化规则</summary>
+          <p class="baby-desc">通关庭院守护或横版关卡可获得奶币。升级在下一局生效。守护时每 5 秒回复一次生命，奶娃大笑时补满同行护盾。亲自上阵时，护盾先于生命抵扣伤害。</p>
+          <p class="baby-desc">奶鼠、奶兔、奶鸡共享 7 级冷却强化，最多缩短 70%，横版同时影响重击、音波和冲刺。</p>
+        </details>
+      </div>
+    </section>
+    <div id="purchaseStatus" role="status"></div>
     <div id="saveError" role="alert"></div>
     <div class="upgrade-grid" id="upgradeGrid"></div>
   </div>

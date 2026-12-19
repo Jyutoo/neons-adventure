@@ -56,7 +56,7 @@ function saveProgress(mutator) {
 }
 
 let progress = ProgressStore.load();
-let homeTrackStart = 1;
+let previewLevel = progress.selectedLevel;
 let lastResult = null;
 
 function isUnlocked(key) {
@@ -568,8 +568,7 @@ function showHome() {
   hideModal();
   document.body.classList.add('home-open');
   $('homeScreen').classList.add('visible');
-  const maxLevel = maxDisplayLevel();
-  homeTrackStart = Math.max(1, Math.min(progress.selectedLevel - 4, Math.max(1, maxLevel - 9)));
+  previewLevel = progress.selectedLevel;
   renderHome();
   updatePauseButton();
   lastFrame = performance.now();
@@ -621,10 +620,6 @@ function leaveToHome() {
   }, 300);
 }
 
-function maxDisplayLevel() {
-  return MAX_LEVEL;
-}
-
 function nextChallengeLevel() {
   return Math.min(MAX_LEVEL, progress.highestCleared + 1);
 }
@@ -646,24 +641,19 @@ function renderHome() {
   applyCardLocks();
 }
 
-function prefersReducedMotion() {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 function renderLevelTrack() {
-  const maxLevel = maxDisplayLevel();
-  const maxStart = Math.max(1, maxLevel - 9);
-  homeTrackStart = Math.max(1, Math.min(homeTrackStart, maxStart));
-  const end = Math.min(maxLevel, homeTrackStart + 9);
-  $('trackRange').textContent = `第 ${homeTrackStart} – ${end} 关`;
-  $('trackPrev').disabled = homeTrackStart <= 1;
-  $('trackNext').disabled = end >= maxLevel;
+  const chapter = Math.floor((previewLevel - 1) / 3);
+  const start = chapter * 3 + 1;
+  const end = start + 2;
+  $('trackRange').textContent = `${GARDENS[chapter].name} · 第 ${start} – ${end} 关`;
+  $('trackPrev').disabled = start <= 1;
+  $('trackNext').disabled = end >= MAX_LEVEL;
   const nodes = [];
-  for (let level = homeTrackStart; level <= end; level++) {
+  for (let level = start; level <= end; level++) {
     const cleared = level <= progress.highestCleared;
     const current = level === progress.highestCleared + 1;
     const locked = level > progress.highestCleared + 1;
-    const selected = level === progress.selectedLevel;
+    const selected = level === previewLevel;
     const boss = level === MAX_LEVEL;
     const reward = cleared ? repeatReward(level) : firstClearReward(level);
     const status = cleared
@@ -675,40 +665,27 @@ function renderLevelTrack() {
       ? '<span class="node-lock"><svg><use href="#i-lock"></use></svg></span>'
       : `<span class="node-reward"><svg><use href="#i-coin"></use></svg>+${reward}</span>`;
     nodes.push(`
-      <button class="level-node ${cleared ? 'cleared' : ''} ${current ? 'current' : ''} ${locked ? 'locked' : ''} ${selected ? 'selected' : ''}" data-level="${level}" aria-label="第 ${level} 关${locked ? '，未解锁' : cleared ? '，已通关' : '，待挑战'}">
+      <button class="level-node ${cleared ? 'cleared' : ''} ${current ? 'current' : ''} ${locked ? 'locked' : ''} ${selected ? 'selected' : ''}" data-level="${level}" aria-pressed="${selected}" aria-label="第 ${level} 关${locked ? '，未解锁' : cleared ? '，已通关' : '，待挑战'}">
         ${boss ? '<span class="node-boss">BOSS</span>' : ''}
-        <span class="node-index">LEVEL ${String(level).padStart(2, '0')}</span>
+        <span class="node-index">${levelWaveCount(level)} 波</span>
         <strong class="node-title">第 ${level} 关</strong>
         ${status}
         ${rewardMarkup}
       </button>`);
   }
   $('levelTrack').innerHTML = nodes.join('');
-  requestAnimationFrame(() => {
-    // 只横向滚动关卡轨道，避免 scrollIntoView 连带把横屏主页纵向滚走、裁掉顶栏/开始按钮。
-    const track = $('levelTrack');
-    const selectedNode = track.querySelector(`[data-level="${progress.selectedLevel}"]`);
-    if (!selectedNode) return;
-    const nodeLeft = Number(selectedNode.offsetLeft) || 0;
-    const nodeWidth = Number(selectedNode.offsetWidth) || 0;
-    const viewWidth = Number(track.clientWidth) || 0;
-    const targetLeft = Math.max(0, nodeLeft - (viewWidth - nodeWidth) / 2);
-    if (typeof track.scrollTo === 'function') {
-      track.scrollTo({ left: targetLeft, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-    } else {
-      track.scrollLeft = targetLeft;
-    }
-  });
 }
 
 function renderLevelPreview() {
-  const level = progress.selectedLevel;
-  const firstClear = level === progress.highestCleared + 1;
+  const level = previewLevel;
+  const locked = level > progress.highestCleared + 1;
+  const firstClear = level > progress.highestCleared;
   const reward = firstClear ? firstClearReward(level) : repeatReward(level);
   const boss = level === 12;
   const scaling = levelScaling(level);
-  const enemies = enemyTypesForLevel(level)
-    .map(type => `<span class="enemy-chip ${type}"><i></i>${ZOMBIES[type].name}</span>`)
+  const waves = levelWaves(level);
+  const enemies = [...new Set(waves.flatMap(wave => wave.types))]
+    .map(type => `<img src="${ZOMBIES[type].image}" title="${ZOMBIES[type].name}" alt="${ZOMBIES[type].name}">`)
     .join('');
   const garden = GARDENS[Math.floor((level - 1) / 3)];
   $('levelPreview').dataset.season = garden.season;
@@ -717,20 +694,22 @@ function renderLevelPreview() {
       <span class="preview-kicker">守护${garden.name}${boss ? ' · 最终决战' : ''}</span>
       <h3>第 ${level} 关<small>${levelWaveCount(level)} 波敌人</small></h3>
       <div class="preview-tags">
-        <span>${levelWaveCount(level)} 波</span>
+        <span>${waves.reduce((count, wave) => count + wave.types.length, 0)} 名敌人</span>
         <span>${difficultyLabel(level)}</span>
         <span>敌人血量 ×${scaling.hp.toFixed(2)}</span>
         ${boss ? '<span class="boss-tag">奶康出没</span>' : ''}
       </div>
       <div class="preview-enemies">${enemies}</div>
+      <button id="scoutButton" class="scout-button">查看每波阵容 ›</button>
     </div>
     <div class="preview-action">
       <span class="preview-reward-label">${firstClear ? '首通奖励' : '重复通关 · 30%'}</span>
       <strong class="preview-reward"><svg><use href="#i-coin"></use></svg>+${reward}</strong>
-      <small>${firstClear ? '通关后解锁下一关' : '不推进关卡进度'}</small>
-      <button id="homeStartButton" class="primary-button home-start-button">${firstClear ? '开始守护' : '重玩本关'}<svg><use href="#i-play"></use></svg></button>
+      <small>${locked ? `先守住第 ${level - 1} 关` : boss ? '最终关' : firstClear ? '通关后解锁下一关' : '再战可得奶币'}</small>
+      <button id="homeStartButton" class="primary-button home-start-button" ${locked ? 'disabled' : ''}>${locked ? '尚未解锁' : firstClear ? '开始守护' : '重玩本关'}<svg><use href="#i-play"></use></svg></button>
     </div>`;
-  $('homeStartButton').addEventListener('click', () => startLevel(level));
+  $('scoutButton').addEventListener('click', () => showScout(level, waves, hideModal));
+  if (!locked) $('homeStartButton').addEventListener('click', () => startLevel(level));
 }
 
 function renderRoster() {
@@ -757,25 +736,42 @@ function renderRoster() {
 
 function selectLevel(level) {
   progress = ProgressStore.load();
-  if (level > progress.highestCleared + 1) {
-    toast(`通关第 ${progress.highestCleared + 1} 关后解锁`);
-    sound('deny');
-    return;
-  }
-  if (progress.selectedLevel !== level) {
+  if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) return;
+  if (level <= progress.highestCleared + 1 && progress.selectedLevel !== level) {
     if (!saveProgress(saved => { saved.selectedLevel = level; })) {
       toast('选关保存失败，请检查浏览器存储空间');
-      return;
     }
     sound('select');
   }
+  previewLevel = level;
   renderHome();
 }
 
-function shiftTrack(delta) {
-  const maxStart = Math.max(1, maxDisplayLevel() - 9);
-  homeTrackStart = Math.max(1, Math.min(maxStart, homeTrackStart + delta));
+function shiftTrack(direction) {
+  const start = Math.floor((previewLevel - 1) / 3 + direction) * 3 + 1;
+  if (start < 1 || start > MAX_LEVEL) return;
+  previewLevel = Math.max(start, Math.min(start + 2, progress.selectedLevel));
   renderLevelTrack();
+  renderLevelPreview();
+}
+
+function showScout(level, waves, close) {
+  const rows = waves.map(({ start, types }, index) => {
+    const counts = new Map();
+    for (const type of types) counts.set(type, (counts.get(type) || 0) + 1);
+    const group = [...counts].map(([type, count]) => {
+      const enemy = ZOMBIES[type];
+      return `<span class="enemy-chip"><img src="${enemy.image}" alt="">${enemy.name} ×${count}</span>`;
+    }).join('');
+    const time = `${Math.floor(start / 60)}:${String(start % 60).padStart(2, '0')}`;
+    return `<li class="scout-wave"><strong>第 ${index + 1} 波<small>${time}</small></strong><div>${group}</div></li>`;
+  });
+  showModal(`
+    <h2>第 ${level} 关 · 来敌预报</h2>
+    <p>时间按局内计时，列出每波预定出场的敌人，不含召唤援军。</p>
+    <ol>${rows.join('')}</ol>
+    <button id="scoutClose" class="primary-button">返回</button>`, 'scout', { onEscape: close });
+  $('scoutClose').addEventListener('click', close);
 }
 
 function showResetConfirm() {
@@ -796,7 +792,7 @@ function showResetConfirm() {
       return;
     }
     progress = fresh;
-    homeTrackStart = 1;
+    previewLevel = 1;
     hideModal();
     resetGame(false);
     toast('进度已重置，重新开始吧');
@@ -1583,6 +1579,7 @@ function triggerBaby(row, automatic) {
 function finishGame(won) {
   if (game.state !== 'running') return;
   game.state = won ? 'won' : 'lost';
+  $('toast').classList.remove('show');
   game.selected = null;
   cancelCardDrag();
   stopBabyPerformances();
@@ -1654,6 +1651,7 @@ function showResult(result) {
         <button class="ghost-button" id="resultHome">返回主页</button>
       </div>`;
   showModal(`
+    <i class="reaction ${won ? 'victory' : 'defeat'}" aria-hidden="true"></i>
     <span class="modal-kicker">${won ? `第 ${level} 关 · 守护成功` : '本局结束'}</span>
     <h2>${title}</h2>
     <p>${copy}</p>
@@ -1864,10 +1862,11 @@ function hideModal() { DialogA11y.close($('modal')); }
 
 function showPauseModal() {
   showModal(`
-    <span class="modal-kicker">休息一下</span><h2>游戏已暂停</h2><p>奶家人和敌人都在原地等你。</p>
-    <div class="result-actions"><button class="primary-button" id="resumeButton">继续游戏<svg><use href="#i-play"></use></svg></button><button class="secondary-button" id="pauseRestart">重新开局</button><button class="ghost-button" id="pauseHome">返回主页</button></div>
+    <i class="reaction rest" aria-hidden="true"></i><h2>游戏已暂停</h2><p>奶家人和敌人都在原地等你。</p>
+    <div class="result-actions"><button class="primary-button" id="resumeButton">继续游戏<svg><use href="#i-play"></use></svg></button><button class="ghost-button" id="pauseScout">每波阵容</button><button class="secondary-button" id="pauseRestart">重新开局</button><button class="ghost-button" id="pauseHome">返回主页</button></div>
     <small>按空格或 Esc 也可以继续</small>`, 'compact', { onEscape: resumeGame });
   $('resumeButton').addEventListener('click', resumeGame);
+  $('pauseScout').addEventListener('click', () => showScout(game.levelIndex, game.waves, showPauseModal));
   $('pauseRestart').addEventListener('click', restartLevel);
   $('pauseHome').addEventListener('click', leaveToHome);
 }
@@ -2066,8 +2065,8 @@ $('restartButton').addEventListener('click', restartLevel);
 $('homeButton').addEventListener('click', requestHome);
 $('helpButton').addEventListener('click', showHelp);
 $('resetProgressButton').addEventListener('click', showResetConfirm);
-$('trackPrev').addEventListener('click', () => shiftTrack(-10));
-$('trackNext').addEventListener('click', () => shiftTrack(10));
+$('trackPrev').addEventListener('click', () => shiftTrack(-1));
+$('trackNext').addEventListener('click', () => shiftTrack(1));
 $('levelTrack').addEventListener('click', event => {
   const node = event.target.closest('[data-level]');
   if (node) selectLevel(Number(node.dataset.level));

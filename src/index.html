@@ -13,6 +13,7 @@
   <title>奶家人的奇妙冒险</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23568747'/%3E%3Cpath d='M32 12c5 9 15 13 15 25a15 15 0 0 1-30 0c0-12 10-16 15-25Z' fill='%23ffe16b'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/menu.css">
+  <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/orientation.css">
 </head>
 <body>
@@ -20,45 +21,27 @@
 
   <main class="menu-shell">
     <header class="site-header">
-      <a class="wordmark" href="index.html" aria-label="奶家人的奇妙冒险首页">
-        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 27V15M16 19C5 21 2 13 3 7c9-1 14 3 13 12Zm0-4C15 6 21 2 29 3c1 8-4 13-13 12Z" fill="currentColor"/></svg>
-        <span>奶家人的奇妙冒险</span>
-      </a>
       <nav class="header-actions" aria-label="首页工具">
         <div class="milkcoin-balance" aria-label="奶币余额">
           <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="24" cy="24" r="13" fill="currentColor" opacity=".18"/><path d="M24 13c2.7 4.6 7.3 6.2 7.3 11.2a7.3 7.3 0 1 1-14.6 0C16.7 19.2 21.3 17.6 24 13Z" fill="currentColor"/></svg>
           <strong data-milkcoin-balance>--</strong><span>奶币</span>
         </div>
-        <button class="text-button" type="button" data-open="helpModal">玩法说明</button>
+        <button class="text-button" aria-label="玩法说明" type="button" data-open="helpModal"><span aria-hidden="true">?</span> 玩法说明</button>
         <a class="upgrade-entry" href="upgrade.html"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h2l2.4 12h11.2L21 7H6M8 15l-1 3h12"/><circle cx="9" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></g></svg>强化奶娃</a>
       </nav>
     </header>
     <header class="hero">
-      <div class="hero-copy">
-        <h1>奶家人的<br>奇妙冒险</h1>
-        <p class="subtitle">奶家小院保卫战</p>
-        <p class="hero-description">守护庭院、亲自上阵，通关关卡赚奶币，强化奶娃。</p>
-      </div>
+      <h1><img src="assets/ui/title.webp" alt="奶家人的奇妙冒险" width="960" height="640" fetchpriority="high"></h1>
     </header>
 
     <section class="mode-grid" aria-label="选择模式">
       <a class="mode-card adventure" href="game.html">
-        <img src="assets/egg.png" alt="">
-        <div class="mode-copy"><strong>庭院守护</strong><p>收集奶黄，布置防线<br>守住 12 关，通关得奶币</p></div>
-        <span class="mode-arrow" aria-hidden="true">→</span>
+        <span class="mode-copy"><strong>庭院守护</strong><span>布置防线 · 策略塔防</span></span>
       </a>
-
       <button class="mode-card action" id="actionModeCard" type="button" data-open="modeModal">
-        <img src="assets/baby-glance.png" alt="奶娃">
-        <div class="mode-copy"><strong>亲自上阵</strong><p>横版闯关，迎战奶康<br>通关得奶币，也可无尽</p></div>
-        <span class="mode-arrow" aria-hidden="true">→</span>
+        <span class="mode-copy"><strong>亲自上阵</strong><span>横版闯关 · 无尽挑战</span></span>
       </button>
     </section>
-
-    <footer class="menu-footer">
-      <span>一方小院，一群伙伴。</span>
-      <span>v1.2</span>
-    </footer>
   </main>
 
   <div class="modal" id="modeModal" role="dialog" aria-modal="true" aria-labelledby="modeModalTitle" aria-hidden="true">
@@ -69,16 +52,12 @@
       <div class="mode-options">
         <a class="mode-option" href="action-levels.html">
           <strong>闯关模式</strong>
-          <span>12 关闯关 · 精英怪 · 奶康 · 通关得奶币</span>
+          <span>穿过四季，挑战奶康。通关得奶币。</span>
         </a>
         <a class="mode-option" href="action.html?mode=endless">
           <strong>无尽模式</strong>
           <span data-best-wave>暂无记录</span>
         </a>
-      </div>
-      <small>键盘操作 · A/D 移动 · 空格跳跃 · J/K/L 攻击 · 手机进入对局自动横屏并使用触控按键</small>
-      <div class="milkcoin-display" style="margin-top: 12px; text-align: center;">
-        <span>奶币余额：</span><strong data-milkcoin-balance>--</strong>
       </div>
     </div>
   </div>
@@ -94,7 +73,7 @@
         </section>
         <section>
           <h3>亲自上阵</h3>
-          <p>A/D 移动，空格跳跃，J 普攻（挥拳三连），K 重击，L 音波，Shift 冲刺，Esc 暂停。击杀敌人升级并三选一强化；闯关终点是奶康，无尽模式波次无限增强。通关闯关关卡可获得奶币。手机进入对局会自动切换并保持横屏，左下移动/跳跃/冲刺、右下普攻/重击/音波的虚拟按键。</p>
+          <p>A/D 移动，空格跳跃，J 普攻（挥拳三连），K 重击，L 音波，Shift 冲刺，Esc 暂停。击杀敌人升级并三选一强化；闯关终点是奶康，无尽模式波次无限增强。通关闯关关卡可获得奶币。手机进入对局自动横屏，左下移动/跳跃/冲刺、右下普攻/重击/音波的虚拟按键。</p>
         </section>
         <section>
           <h3>敌方技能</h3>

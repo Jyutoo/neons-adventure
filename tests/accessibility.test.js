@@ -328,8 +328,8 @@ test('H-3 字号下限：正文与说明抬到 12–13px，辅助标签不再低
   for (const role of cardRoles) assert.ok([...role].length <= 4, `卡牌职责「${role}」超过四字`);
 
   const menu = read('css', 'menu.css');
-  assert.match(menu, /\.mode-copy p \{ margin-top:5px; font-size:13px;/);
-  assert.match(menu, /\.menu-footer \{ font-size:12px;/);
+  assert.match(menu, /\.mode-copy span \{[^}]*font-size: clamp\(11px,/);
+  assert.match(read('index.html'), /alt="奶家人的奇妙冒险"/);
 });
 
 test('动作模式帮助弹窗按 Esc / P 返回暂停菜单，而不是直接恢复对局', () => {
