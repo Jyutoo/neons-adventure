@@ -252,3 +252,16 @@ test('首领红圈优先于点选种植和铲除，反击保留手牌且不花�
     assert.deepEqual(Array.from(g.plants), [ox]);
   }
 });
+
+test('失守复盘指出突破者、行号和本章操作，不带入下一次守护', () => {
+  const { api, g, env, spawn } = tower(6);
+  const z = spawn('frog', 2, 10);
+  g.babies.forEach(baby => { baby.usesLeft = 0; });
+  api.updateZombies(.05);
+  assert.equal(g.state, 'lost');
+  const html = env.nodes.get('modal').innerHTML;
+  assert.ok(html.includes('第 3 行') && html.includes(api.ZOMBIES[z.type].name));
+  assert.ok(html.includes('荷花'));
+  api.startLevel(6);
+  assert.equal(g.state, 'running');
+});

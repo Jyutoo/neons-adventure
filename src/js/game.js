@@ -1448,7 +1448,7 @@ function updateZombies(dt) {
     }
     const babyRow = zombieLaneRows(zombie).find(row => game.babies[row] && game.babies[row].usesLeft > 0 && game.time >= game.babies[row].cooldownUntil);
     if (zombie.x < 122 && babyRow !== undefined) triggerBaby(babyRow, true);
-    if (!zombie.dying && zombie.x < 20 && game.state === 'running') finishGame(false);
+    if (!zombie.dying && zombie.x < 20 && game.state === 'running') finishGame(false, zombie);
   }
   game.zombies = game.zombies.filter(zombie => !zombie.dying || performance.now() < zombie.deathAt);
 }
@@ -1773,7 +1773,7 @@ function triggerBaby(row, automatic) {
   render();
 }
 
-function finishGame(won) {
+function finishGame(won, breach) {
   if (game.state !== 'running') return;
   game.state = won ? 'won' : 'lost';
   $('toast').classList.remove('show');
@@ -1782,10 +1782,10 @@ function finishGame(won) {
   stopBabyPerformances();
   updatePauseButton();
   sound(won ? 'win' : 'lose');
-  settleGame(won);
+  settleGame(won, breach);
 }
 
-function settleGame(won) {
+function settleGame(won, breach) {
   const level = game.levelIndex;
   const stars = TowerLogic.victoryStars(game);
   const unlockedBefore = [...progress.unlocked];
@@ -1815,6 +1815,7 @@ function settleGame(won) {
   renderHome();
   lastResult = {
     won, level, stars, reward, firstClear, milkCoin: progress.milkCoin,
+    breach: breach && `${ZOMBIES[breach.type].name}突破了第 ${zombieLaneRows(breach).map(row => row + 1).join('、')} 行。${game.garden.hint}。`,
     kills: game.kills, collected: game.collected, placed: game.placed
   };
   showResult(lastResult);
@@ -1831,7 +1832,7 @@ function showResult(result) {
       ? firstClear
         ? `首次通关第 ${level} 关，获得奶币奖励，第 ${level + 1} 关正式解锁。`
         : `再次守住第 ${level} 关，重复通关获得 30% 奶币奖励。`
-      : `第 ${level} 关防守失败，本局未获得奶币，剩余奶黄不保留。调整阵容再来一次。`;
+      : result.breach || `第 ${level} 关防守失败，本局未获得奶币，剩余奶黄不保留。调整阵容再来一次。`;
   const rewardBox = reward > 0
     ? `<div class="result-reward">
         <svg><use href="#i-coin"></use></svg>

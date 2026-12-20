@@ -107,7 +107,7 @@
         guardian: {
           ...guardian,
           image: guardian.art ? 'assets/guardians/' + guardian.art + '.webp' : DATA.boss.image,
-          tip: index === 12 ? '半血后四季连招，躲开红区震碎冰甲。' : guardian.tip || '跳过降维子弹，留意冲锋路线。'
+          tip: index === 12 ? '半血后四季连招，躲开红区清除积寒、震碎冰甲。' : guardian.tip || '跳过降维子弹，留意冲锋路线。'
         },
         screens,
         pacing,

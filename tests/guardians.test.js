@@ -220,3 +220,71 @@ test('冬灯在音波真正命中时点亮，灯外敌人暂停行动，随后�
   tick(3);
   assert.ok(enemy.x < x);
 });
+
+test('冬章红区命中护盾也会积寒，连中增伤封顶，成功躲避清空，其他章节不积寒', () => {
+  for (const level of [3, 11]) {
+    const { p, boss, tick, nodes } = fight(level);
+    p.shield = p.maxShield = 2000;
+    const amounts = [];
+    for (let i = 0; i < 5; i++) {
+      for (let j = 0; j < 900 && (!boss.plan || boss.actionResolved); j++) tick(1 / 60);
+      assert.ok(boss.plan && !boss.actionResolved);
+      const before = p.shield;
+      if (i === 4) p.x += 180;
+      tick(boss.plan.windup - boss.actionTimer + .04);
+      amounts.push(before - p.shield);
+      if (level === 11 && i === 1) assert.match(nodes.get('bossName').textContent, /积寒/);
+    }
+    assert.equal(amounts[4], 0);
+    assert.equal(boss.chill, 0);
+    if (level === 11) {
+      assert.ok(amounts[0] < amounts[1] && amounts[1] < amounts[2]);
+      assert.equal(amounts[2], amounts[3]);
+    } else assert.equal(new Set(amounts.slice(0, 4)).size, 1);
+  }
+});
+
+test('闭幕前受击无敌不叠寒，重新挑战不继承标记，冬季冰甲有独立读条', () => {
+  const { s, api, p, boss, nodes, tick } = fight(12);
+  boss.hp /= 2;
+  p.invulnUntil = 50;
+  tick(1.9);
+  assert.equal(boss.chill, 0);
+  assert.equal(nodes.get('wardFill').style.width, '100%');
+  api.damageEnemy(boss, 250, 0, 1);
+  tick(.1);
+  assert.ok(parseFloat(nodes.get('wardFill').style.width) < 100);
+  api.resetActionGame();
+  api.startScreen(s.levelFlow.screens.length - 1);
+  const next = api.spawnBoss();
+  tick(.1);
+  assert.equal(next.chill, 0);
+  assert.equal(nodes.get('wardFill').style.width, '0%');
+});
+
+test('章末败北标明致命招式、实际应对与练习入口，非章末不引向锁定练习', () => {
+  for (const level of [2, 3, 6, 9, 12]) {
+    const { p, boss, tick, nodes } = fight(level);
+    p.hp = 1;
+    tick(.85);
+    const plan = boss.plan;
+    if (plan.kind === 'tide') p.x = boss.x - 140;
+    tick(1.85);
+    const html = nodes.get('overlay').innerHTML;
+    assert.ok(html.includes(plan.title) && html.includes(plan.cue), html);
+    assert.ok(html.includes(boss.cfg.name), html);
+    assert.equal(html.includes('action.html?mode=duel&level=' + level), level !== 2);
+  }
+});
+
+test('普通攻击和光环的致命一击不误报为首领招式，重新开局不带入上局提示', () => {
+  const { api, p, tick, nodes } = fight(9, false);
+  p.hp = 1;
+  api.spawnEnemy('brute', p.x);
+  tick(.6);
+  assert.match(nodes.get('overlay').innerHTML, /唐包.*降智光环/);
+  assert.doesNotMatch(nodes.get('overlay').innerHTML, /首领练习/);
+  api.resetActionGame();
+  api.hurtPlayer(9999);
+  assert.doesNotMatch(nodes.get('overlay').innerHTML, /降智光环/);
+});

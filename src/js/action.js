@@ -30,6 +30,7 @@
   const comboText = document.getElementById('comboText');
   const bossBar = document.getElementById('bossBar');
   const bossFill = document.getElementById('bossFill');
+  const wardFill = document.getElementById('wardFill');
   const bossPath = document.getElementById('bossPath');
   const bossCue = document.getElementById('bossCue');
   const featureEl = document.getElementById('seasonFeature');
@@ -993,8 +994,13 @@
     }
   }
 
+  // The last 0.4s are a defeat animation. No posthumous damage or upgrade draft.
+  function guardianDefeated() {
+    return state.levelFlow && state.levelPhase === 'boss' && state.boss?.hp <= 0;
+  }
+
   function gainXp(amount) {
-    if (isTrial) return;
+    if (isTrial || guardianDefeated()) return;
     state.xp += amount;
     while (state.xp >= Logic.xpToNext(state.level)) {
       state.xp -= Logic.xpToNext(state.level);
@@ -1376,6 +1382,7 @@
       shootTimer: cfg.signature ? Infinity : 1.2,
       plan: null,
       castIndex: 0,
+      chill: 0,
       signatureNext: Boolean(cfg.signature),
       shotsFired: 0,
       lastAction: null,
@@ -1481,7 +1488,19 @@
       } else {
         const p = state.player;
         const avoided = !Logic.signatureHits(plan, p.x, p.y) || state.time < p.dashIframesUntil;
-        if (!avoided) hurtPlayer(damage);
+        if (!avoided) {
+          const chill = DATA.boss.chill;
+          const step = chill[state.levelFlow.index] || 0;
+          const hit = hurtPlayer(boss.chill ? Math.round(damage * (1 + step * boss.chill)) : damage,
+            boss.cfg.name + ' · ' + plan.title + '，' + plan.cue + (boss.chill ? '可解除积寒。' : '。'));
+          if (hit && step) {
+            boss.chill = Math.min(chill.cap, boss.chill + 1);
+            spawnEffect('积寒 ×' + boss.chill, p.x, p.y - 181, 'combat-text shield');
+          }
+        } else if (boss.chill) {
+          boss.chill = 0;
+          spawnEffect('驱寒', p.x, p.y - 182, 'combat-text shield');
+        }
         if (avoided && boss.ward && boss.shield > 0) {
           // Chip only the ward. Route absorption through the normal shield path.
           const chip = Math.min(boss.shield, Math.ceil(boss.ward * DATA.boss.wardBreak));
@@ -1592,7 +1611,7 @@
           && Math.abs(boss.x - state.player.x) < 90
           && Logic.verticalOverlap(state.player.y, PLAYER_BODY_HEIGHT, boss.y, enemyBodyHeight(boss))) {
         boss.chargeDamageDone = true;
-        hurtPlayer(enemyDamage(boss, DATA.boss.charge.damage));
+        hurtPlayer(enemyDamage(boss, DATA.boss.charge.damage), boss.cfg.name + ' · 冲锋，跃过箭头，等它撞墙后反击。');
         state.shake = Math.max(state.shake, 0.3);
       }
       if ((boss.facing > 0 && boss.x >= bounds.max) || (boss.facing < 0 && boss.x <= bounds.min)) {
@@ -1645,7 +1664,9 @@
       wave.x += wave.speed * wave.direction * dt;
       if (!wave.hit && state.player.onGround && Math.abs(wave.x - state.player.x) < 60) {
         wave.hit = true;
-        hurtPlayer(wave.damage);
+        const skill = DATA.signatures.tide;
+        const tip = wave.speed === skill.speed ? skill.title + '，' + skill.cue : '重砸，等冲击波靠近再跳';
+        hurtPlayer(wave.damage, state.boss.cfg.name + ' · ' + tip + '。');
       }
       wave.el.style.transform = `translate3d(${wave.x}px, ${DATA.arena.groundY}px, 0) translate(-50%, -100%)`;
       wave.el.classList.toggle('spent', wave.hit);
@@ -1737,7 +1758,7 @@
   }
 
   function drainPlayer(amount) {
-    if (state.status !== 'playing' || amount <= 0) return;
+    if (state.status !== 'playing' || amount <= 0 || guardianDefeated()) return;
     const p = state.player;
     let remaining = amount;
     if (p.shield > 0) {
@@ -1748,7 +1769,7 @@
     }
     if (remaining > 0) p.hp -= remaining;
     spawnEffect(`降智 -${Math.round(amount)}`, p.x, p.y - 172, 'combat-text aura');
-    if (p.hp <= 0) loseGame();
+    if (p.hp <= 0) loseGame('唐包 · 降智光环会持续扣血，拉远距离用音波打。');
   }
 
   function spawnEnemyShot(enemy, kind, damage, speed) {
@@ -1777,7 +1798,9 @@
       const shotBox = { x: shot.x - 16, y: shot.y - 12, w: 32, h: 24 };
       let remove = shot.life <= 0 || shot.x < -80 || shot.x > state.worldWidth + 80;
       if (!remove && state.status === 'playing' && Logic.rectsOverlap(playerBox, shotBox)) {
-        hurtPlayer(shot.damage);
+        const source = shot.kind === 'orange' ? '噜噜 · 橘子' :
+          shot.kind === 'elite-shot' ? '咕咕嘎嘎 · 远程射击' : '奶康 · 降维子弹';
+        hurtPlayer(shot.damage, source + '，看准弹道高度再起跳或冲刺。');
         remove = true;
       }
       if (remove && shot.el) shot.el.remove();
@@ -1857,7 +1880,7 @@
       if (enemy.windup <= 0) {
         const inReach = Math.abs(p.x - enemy.x) <= enemy.cfg.range + 12
           && Logic.verticalOverlap(p.y, PLAYER_BODY_HEIGHT, enemy.y, enemyBodyHeight(enemy));
-        if (inReach) hurtPlayer(enemyDamage(enemy, enemy.cfg.damage));
+        if (inReach) hurtPlayer(enemyDamage(enemy, enemy.cfg.damage), enemy.cfg.name + ' · 近身攻击，打完一套就冲刺拉开。');
         enemy.windup = enemy.cfg.windup;
         enemy.cooldown = enemy.cfg.interval * (enemy.type === 'elite' && enemy.phase2 ? (enemy.cfg.phase2IntervalMul || 1) : 1);
         enemy.state = 'idle';
@@ -1879,8 +1902,8 @@
     enemy.x += Math.sign(dx) * enemy.cfg.speed * speedMul * dt;
   }
 
-  function hurtPlayer(amount) {
-    if (state.status !== 'playing') return;
+  function hurtPlayer(amount, tip) {
+    if (state.status !== 'playing' || guardianDefeated()) return;
     const p = state.player;
     if (state.time < p.invulnUntil || state.time < p.dashIframesUntil) return;
     let remaining = amount;
@@ -1900,7 +1923,8 @@
     void playerEl.offsetWidth;
     playerEl.classList.add('hurt');
     state.shake = Math.max(state.shake, 0.2);
-    if (p.hp <= 0) loseGame();
+    if (p.hp <= 0) loseGame(tip);
+    return true;
   }
 
   function healPlayer(amount) {
@@ -1930,11 +1954,11 @@
     }).join('')}</div>`;
   }
 
-  function trialResult(won) {
+  function trialResult(won, tip) {
     const total = Math.round(state.time * 1000);
     const rush = mode === 'rush';
     let title = won ? (rush ? '四季制霸' : '练习完成') : '再接再厉';
-    let note = won ? '单场练习不计入关卡进度' : state.levelFlow.guardian.name + ' · ' + state.levelFlow.guardian.tip;
+    let note = won ? '单场练习不计入关卡进度' : tip || state.levelFlow.guardian.name + ' · ' + state.levelFlow.guardian.tip;
     if (won && rush) {
       let record = false;
       const saved = ProgressStore.update(p => {
@@ -2149,27 +2173,30 @@
     renderHud();
   }
 
-  function loseGame() {
+  function loseGame(tip) {
     if (state.status !== 'playing') return;
     state.status = 'lost';
     sound('lose');
     keys.clear();
     if (isTrial) {
-      trialResult(false);
+      trialResult(false, tip);
       return;
     }
     if (state.mode === 'endless') {
-      finishEndless();
+      finishEndless(tip);
       return;
     }
     openOverlay(`
     <div class="result-card">
       <i class="reaction defeat" aria-hidden="true"></i>
       <h2>奶娃倒下了</h2>
+      ${tip ? `<p class="defeat-tip">${tip}</p>` : ''}
       <p>到达第 ${Math.min(state.screenIndex + 1, state.levelFlow.screens.length)} 屏，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
       <p class="result-reward muted">本局未获得奶币；通关关卡才能获得奶币奖励。</p>
       <div class="result-actions">
         <button id="retryButton" class="primary-button">重新挑战</button>
+        ${state.levelPhase === 'boss' && DATA.trial.levels.includes(state.levelParam)
+          ? `<a class="primary-button ghost" href="action.html?mode=duel&level=${state.levelParam}">首领练习</a>` : ''}
         <a class="primary-button ghost" href="action-levels.html">返回关卡选择</a>
       </div>
     </div>`);
@@ -2437,7 +2464,7 @@
     }
   }
 
-  function finishEndless() {
+  function finishEndless(tip) {
     const previousBest = ProgressStore.load().endlessBest.wave;
     const newRecord = state.wave > previousBest;
     if (newRecord) {
@@ -2448,13 +2475,14 @@
           date: new Date().toISOString().slice(0, 10)
         };
       });
-      if (!updated) return showSaveFailure('无尽新纪录尚未保存。', finishEndless);
+      if (!updated) return showSaveFailure('无尽新纪录尚未保存。', () => finishEndless(tip));
     }
     openOverlay(`
       <div class="result-card">
         <i class="reaction ${newRecord ? 'victory' : 'defeat'}" aria-hidden="true"></i>
         <span class="eyebrow">无尽模式</span>
         <h2>${newRecord ? '新纪录！' : '挑战结束'}</h2>
+        ${tip ? `<p class="defeat-tip">${tip}</p>` : ''}
         <p>坚持到第 ${state.wave} 波，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
         <p class="result-reward muted">无尽模式不产出奶币；通关闯关关卡才能获得奶币。</p>
         <div class="result-actions">
@@ -2581,7 +2609,8 @@
     bossCue.dataset.counter = String(boss.actionResolved);
     bossCue.style.setProperty('--cast', ratio);
     const number = plan.count > 1 ? ' ' + (boss.releases + 1) + '/' + plan.count : '';
-    setHudText(bossCue, boss.actionResolved ? '反击！伤害 +35%' : plan.title + number + ' · ' + plan.cue);
+    const counter = plan.kind === 'tide' ? '跳过末浪 · 反击 +35%' : '反击！伤害 +35%';
+    setHudText(bossCue, boss.actionResolved ? counter : plan.title + number + ' · ' + plan.cue);
     bossZones.hidden = recovery > .32 || !plan.zones.length;
     if (bossZones.hidden) return;
     if (plan !== drawnPlan) {
@@ -2651,8 +2680,11 @@
     if (state.boss && state.boss.hp > 0) {
       bossBar.classList.add('visible');
       const frost = state.boss.ward && state.boss.shield > 0;
-      setHudText(bossName, state.boss.cfg.name + (frost ? ' · 冰甲 ' + Math.ceil(state.boss.shield)
-        + '　躲开红区可破冰' : state.boss.phase2 ? ' · 狂暴' : ''));
+      const chill = state.boss.chill;
+      const armor = frost ? ' · 冰甲 ' + Math.ceil(state.boss.shield) : state.boss.phase2 ? ' · 狂暴' : '';
+      const warning = chill ? '　积寒×' + chill + ' 躲红区驱寒' : frost ? '　躲开红区可破冰' : '';
+      setHudText(bossName, state.boss.cfg.name + armor + warning);
+      wardFill.style.width = frost ? Math.min(1, state.boss.shield / state.boss.ward) * 100 + '%' : '0%';
       bossFill.style.width = `${Math.max(0, state.boss.hp / state.boss.maxHp) * 100}%`;
     } else {
       bossBar.classList.remove('visible');
@@ -2804,7 +2836,7 @@
         <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 挥拳三连（普攻），空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
         <p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。点右上角「设置」可在方向键与虚拟摇杆之间切换；设置中直接拖动按钮即可自由摆放位置，点选某个按钮后可单独调节它的大小与透明度。</p>
         <p>击杀敌人获得经验，升级时三选一强化。每局可换一批（R），凑齐搭配后自动生效，在暂停菜单查看。闯关模式逐段清怪后挑战本章首领。首领蓄力时减伤，收招后攻击可多打 35% 伤害。无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
-        <p>四季擂台使用固定能力，不给奶币或星星。一命四战保留生命与护盾，场间可以回血或加攻。冬章奶康半血时披上冰甲，躲开落冰可以削甲。</p>
+        <p>四季擂台使用固定能力，不给奶币或星星。一命四战保留生命与护盾，场间可以回血或加攻。冬章奶康半血时披上冰甲。连续被红区招式击中会积寒，最多两层，每层让下一次红区伤害提高 15% / 35% / 60%（第 10～12 关）。躲开一次即可清除，还会削弱冰甲。</p>
         <p>敌方机制：豆脚被近战击倒会减速奶娃（远程击杀不触发）；奶豆治疗、肥嘟嘟加攻、牛来套盾附近敌人；噜噜投掷橘子；唐包降智光环持续扣血且无视受击无敌帧；咕咕嘎嘎半血后转近战狂暴；奶康发射降维子弹（可起跳躲避）并召唤援军。</p>
         <p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p>
         <div class="result-actions"><button id="helpClose" class="primary-button">知道了</button></div>

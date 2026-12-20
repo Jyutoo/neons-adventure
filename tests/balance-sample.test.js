@@ -46,3 +46,12 @@ test('连战脚本用实际输入通过四场，分段用时与纪录相符，�
   assert.ok(run.splits.every(ms => ms > 1000));
   assert.equal(run.bestMs, run.splits.reduce((a, b) => a + b, 0));
 });
+
+test('延迟读招只改变横版主动反应时间，保留同一存档预算与输入策略', () => {
+  const base = { tactics: true, solo: true };
+  const fast = sample.play('action', 12, 1234, base);
+  const slow = sample.play('action', 12, 1234, { ...base, late: true });
+  assert.equal(slow.cost, fast.cost);
+  assert.equal(slow.late, true);
+  assert.ok(slow.bossDamage > fast.bossDamage);
+});

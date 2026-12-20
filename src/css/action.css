@@ -237,7 +237,12 @@ body.overlay-open #weather i { animation-play-state: paused; }
 
 .boss-bar { display: none; margin: 10px auto 0; width: 520px; padding: 8px 12px; border-radius: 14px; background: rgba(255,255,243,.95); color: #9c4032; font-size: 12px; font-weight: 800; text-align: left; box-shadow: 0 4px 16px rgba(59,89,30,.1); text-shadow: none; }
 .boss-bar.visible { display: block; }
-.boss-track { margin-top: 6px; height: 12px; border-radius: 999px; background: #efddd0; overflow: hidden; }
+.boss-track { position: relative; margin-top: 6px; height: 12px; border-radius: 999px; background: #efddd0; overflow: hidden; }
+#wardFill {
+  position: absolute; inset: 0 auto auto 0; width: 0; height: 48%;
+  background: linear-gradient(180deg, #acf5ff, #259fc7 75%, #137391 76%);
+  border-radius: inherit;
+}
 .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff7a4d, #c22c2c); transition: width .12s linear; }
 .enemy.boss { z-index: 2; }
 .enemy.boss img { filter: drop-shadow(0 10px 12px rgba(60, 20, 16, .4)) saturate(1.05); }
@@ -731,6 +736,10 @@ body:not(.touch-settings-open) .touch-controls :is(.touch-btn,.touch-joystick).o
   .enemy.boss.windup img, .stage.boss-phase2::after, .shockwave { animation: none; }
 }
 
+.result-card p.defeat-tip {
+  padding: .55em .85em; background: #ffefd1; color: #804321; border-radius: 14px;
+  font-weight: 700; line-height: 1.45;
+}
 .trial-card, html.landscape-mode .trial-card { width: 610px; max-height: 93%; overflow-y: auto; }
 .trial-emblem { display: block; width: 112px; margin: 0 auto 10px; filter: drop-shadow(0 4px 3px #6c402131); }
 .trial-splits {

@@ -185,6 +185,8 @@
       // A breakable second bar, only in the winter campaign.
       frostWard: { 10: .32, 11: .5, 12: .85 },
       wardBreak: .32,
+      // Only marked attacks in the winter chapter. Hitstun and stray shots do not stack chill.
+      chill: { 10: .15, 11: .35, 12: .6, cap: 2 },
       echoes: ['maple', 'berry', 'tide', 'ice'],
       guardMul: .38,
       counterMul: 1.35,

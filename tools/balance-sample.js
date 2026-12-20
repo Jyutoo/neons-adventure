@@ -32,7 +32,7 @@ function build(level, route) {
   return { save, budget, cost: budget - p.milkCoin };
 }
 
-function move(api, events, tactics) {
+function move(api, events, tactics, late) {
   const s = api.state;
   if (s.status === 'upgrading') {
     const priority = ['milk', 'power', 'vamp', 'combomaster', 'breath', 'deepbreath', 'ironhead'];
@@ -51,7 +51,7 @@ function move(api, events, tactics) {
     api.releaseTouch(2);
   }
   const plan = s.boss?.plan;
-  if (tactics && plan && !s.boss.actionResolved && s.boss.actionTimer > .25) {
+  if (tactics && plan && !s.boss.actionResolved && s.boss.actionTimer > (late ? .65 : .25)) {
     if (plan.kind === 'tide') {
       const until = plan.windup + s.boss.releases * plan.interval - s.boss.actionTimer;
       if (Math.abs(dx) < 125 && until < .18 && p.onGround) tap('Jump');
@@ -111,7 +111,7 @@ function plant(api, tactics) {
   }
 }
 
-function play(mode, level, seed, { solo = false, tactics = false } = {}) {
+function play(mode, level, seed, { solo = false, tactics = false, late = false } = {}) {
   const rush = mode === 'rush';
   const { save, cost } = rush ? { save: createStorage(), cost: 0 } : build(level, solo ? mode : undefined);
   if (rush) Store.update(p => { p.actionCleared = [3, 6, 9, 12]; }, save);
@@ -145,7 +145,7 @@ function play(mode, level, seed, { solo = false, tactics = false } = {}) {
       if (s.status === 'break') nodes.get(s.player.hp < 105 ? 'trialRest' : 'trialPower').click();
       if (s.status === 'upgrading') { move(api, events); continue; }
       if (s.status !== 'playing') break;
-      if (frame % 3 === 0) move(api, events, tactics);
+      if (frame % 3 === 0) move(api, events, tactics, late);
       if (s.boss?.hp > 0) { bossTime += 1 / 30; bossSeen = true; }
     }
     now += 1000 / 30;
@@ -155,7 +155,7 @@ function play(mode, level, seed, { solo = false, tactics = false } = {}) {
   }
   const progress = Store.load(save);
   return {
-    mode, level, seed, cost, solo, tactics, status: tower ? s.state : s.status, seconds: Math.round(s.time),
+    mode, level, seed, cost, solo, tactics, late, status: tower ? s.state : s.status, seconds: Math.round(s.time),
     kills: s.kills, reward: progress.milkCoin - initial.milkCoin,
     stars: (progress.stars[starMode][level] || 0) - (initial.stars[starMode][level] || 0),
     ...(rush ? { splits: Array.from(s.splits), bestMs: progress.rushBestMs } : {}),
@@ -166,12 +166,13 @@ function play(mode, level, seed, { solo = false, tactics = false } = {}) {
 
 if (require.main === module) {
   const args = process.argv.slice(2);
-  const options = { solo: args.includes('--solo'), tactics: args.includes('--tactics') };
+  const late = args.includes('--late');
+  const options = { solo: args.includes('--solo'), tactics: late || args.includes('--tactics'), late };
   if (args.includes('--rush')) {
     console.log(JSON.stringify(play('rush', 12, seeds[0], options)));
     return;
   }
-  const levels = args.filter(a => a !== '--solo' && a !== '--tactics').map(Number);
+  const levels = args.filter(a => a !== '--solo' && a !== '--tactics' && a !== '--late').map(Number);
   for (const level of levels.length ? levels : [1, 3, 6, 7, 9, 12]) {
     if (!Number.isInteger(level) || level < 1 || level > 12) throw Error('关卡范围 1–12');
     for (const seed of seeds) {
