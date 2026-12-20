@@ -1082,13 +1082,23 @@ function updatePlants(dt) {
       }
       continue;
     }
+    // After the last reinforcements, ranged allies on lit plots can turn and assist.
+    let guided = false;
+    if (plant.timer <= 0 && type.projectile && !targets.length && game.levelIndex === MAX_LEVEL
+        && isGardenPlot(game.levelIndex, plant.row, plant.col)) {
+      const boss = game.zombies.find(z => z.isolated && !z.dying);
+      if (boss && Math.hypot(boss.x - plant.x, boss.y - plant.y) <= type.range) {
+        targets.push(boss);
+        guided = true;
+      }
+    }
     if (!targets.length || plant.timer > 0) continue;
     const target = targets[0];
     if (type.projectile) {
       const count = plant.type === 'monkey' ? Math.min(2, targets.length) : 1;
       for (let i = 0; i < count; i++) {
         game.projectiles.push({
-          id: nextId++, kind: type.projectile, row: plant.row,
+          id: nextId++, kind: type.projectile, row: plant.row, guided,
           x: plant.x + 28, y: plant.y - 18 + i * 12,
           speed: type.projectile === 'fire' ? 280 : 350,
           damage: type.damage * damageMul, targetId: targets[i].id,
@@ -1127,12 +1137,19 @@ function updatePlants(dt) {
 function updateProjectiles(dt) {
   const active = new Set();
   for (const projectile of game.projectiles) {
-    projectile.x += projectile.speed * dt;
     let target = game.zombies.find(zombie => zombie.id === projectile.targetId && !zombie.dying);
-    if (!target) {
-      target = game.zombies.find(zombie => !zombie.dying && zombieOccupiesRow(zombie, projectile.row) && Math.abs(zombie.x - projectile.x) < 24);
+    let impact;
+    if (projectile.guided) {
+      if (!target) continue;
+      impact = advanceGuided(projectile, target, dt);
+    } else {
+      projectile.x += projectile.speed * dt;
+      if (!target) {
+        target = game.zombies.find(zombie => !zombie.dying && zombieOccupiesRow(zombie, projectile.row) && Math.abs(zombie.x - projectile.x) < 24);
+      }
+      impact = target && projectile.x >= target.x - 15;
     }
-    if (target && projectile.x >= target.x - 15) {
+    if (impact) {
       damageZombie(target, projectile.damage);
       if (projectile.poison) {
         target.poisonUntil = game.time + 4;
@@ -1169,22 +1186,27 @@ function spawnEnemyProjectile(zombie, target, kind = 'orange') {
   sound(bossShot ? 'fire' : 'throw');
 }
 
+function advanceGuided(projectile, target, dt) {
+  const dx = target.x - projectile.x;
+  const dy = target.y - 20 - projectile.y;
+  const distance = Math.hypot(dx, dy);
+  const step = projectile.speed * dt;
+  if (distance <= step + 22) return true;
+  projectile.x += dx / distance * step;
+  projectile.y += dy / distance * step;
+  return false;
+}
+
 function updateEnemyProjectiles(dt) {
   const active = new Set();
   for (const projectile of game.enemyProjectiles) {
     const target = game.plants.find(plant => plant.id === projectile.targetId);
     if (!target) continue;
-    const dx = target.x - projectile.x;
-    const dy = target.y - 20 - projectile.y;
-    const distance = Math.hypot(dx, dy);
-    const step = projectile.speed * dt;
-    if (distance <= step + 22) {
+    if (advanceGuided(projectile, target, dt)) {
       damagePlant(target, projectile.damage);
       spawnEffect(`-${projectile.damage}`, target.x, target.y - 35, 'combat-text damage');
       sound('impact');
     } else {
-      projectile.x += dx / distance * step;
-      projectile.y += dy / distance * step;
       active.add(projectile.id);
     }
   }
@@ -1261,6 +1283,12 @@ function updateGuardian(zombie) {
 }
 
 function updateBossSkill(zombie) {
+  const spent = (zombie.squads || 0) >= ZOMBIES.boss.maxSquads;
+  if (game.levelIndex === MAX_LEVEL && spent && !zombie.isolated && !game.queue.length
+      && game.zombies.every(z => z === zombie || z.dying)) {
+    zombie.isolated = true;
+    announce('援军已清 · 灯格射手合围！');
+  }
   if (!zombie.enraged && zombie.hp <= zombie.maxHp * .4) {
     zombie.enraged = true;
     announce('奶康暴怒！');
@@ -1279,7 +1307,6 @@ function updateBossSkill(zombie) {
   }
   if (game.time < zombie.nextSkill) return;
   const rally = zombie.skillCount % 3 === 0 || !game.plants.length;
-  const spent = (zombie.squads || 0) >= ZOMBIES.boss.maxSquads;
   if (game.levelIndex === MAX_LEVEL && (zombie.skillCount % 3 === 2 || (rally && spent))) {
     beginGuardianCast(zombie);
     zombie.frostCount = (zombie.frostCount || 0) + 1;
@@ -2048,7 +2075,7 @@ function render() {
 
   syncCollection('projectiles', game.projectiles, projectile => {
     const element = document.createElement('div');
-    element.className = `projectile ${projectile.kind}`;
+    element.className = `projectile ${projectile.kind}${projectile.guided ? ' guided' : ''}`;
     return element;
   }, setEntityPosition);
 
@@ -2081,7 +2108,7 @@ function render() {
     const cfg = ZOMBIES[boss.type];
     setHudText($('towerBossName'), cfg.name);
     const cast = boss.cast;
-    const tip = cast ? `${cfg.counter} · ${Math.ceil(cast.at - game.time)}秒` : cfg.skill;
+    const tip = cast ? `${cfg.counter} · ${Math.ceil(cast.at - game.time)}秒` : boss.isolated ? '灯格射手跨行合围' : cfg.skill;
     if (cast) $('guardMark').style.setProperty('--left', Math.max(0, (cast.at - game.time) / 3.5));
     setHudText($('bossPhase'), tip || (boss.enraged ? '暴怒：加速移动 · 技能更频繁' : '降维打击 · 召唤援军'));
   }
@@ -2234,7 +2261,7 @@ function showHelp() {
       <div><strong>奶黄与奶币</strong><br>每局开局奶黄从 0 开始，靠收集发光的奶黄以及奶蛋、奶猪产出；局内奶黄只在当局使用，不会带到下一关或带出。奶币只能通过通关关卡获得，只能在主页「强化奶娃」中消耗，与局内奶黄互不通用。</div>
       <div><strong>奶家人解锁</strong><br>初始可用奶蛋、奶蛇、奶牛、奶猴。其他奶家人通过通关对应关卡自动解锁（通关第 2 关解锁奶鼠，第 3 关解锁奶兔，依此类推）。</div>
       <div><strong>收集与放置</strong><br>点击发光的奶黄收集资源。拖动左侧卡牌到空草地即可种植；也可以点击卡牌后点击草地放置。小铲子可移除角色。手机横屏下左侧是两列「奶家人」卡牌栏、右侧是棋盘，点选卡牌再点击空草地即可种植，不需要拖拽。</div>
-      <div><strong>本章地形</strong><br>${game.garden.hint} 第 3、6、9、12 关的末波有首领，红圈亮起后在 3.5 秒内点中，能打断蓄力、减速并反击。</div>
+      <div><strong>本章地形</strong><br>${game.garden.hint} 第 3、6、9、12 关的末波有首领，红圈亮起后在 3.5 秒内点中，能打断蓄力、减速并反击。末关清完三批援军后，灯格上的远程角色可跨行攻击奶康。</div>
       <div><strong>奶娃的最后防线</strong><br>每行奶娃都可点击触发捧腹大笑：普通敌人会被直接笑倒；唐包与奶康按最大生命比例受伤（唐包 59%、奶康 33%），莓罐熊、荷笠蛙和枫扇狐约损失 44%；敌人突破时也会自动触发。升级后每 2 级增加 1 次使用次数（满级 5 次/行）、缩短冷却，并让同行植物在笑声中补满护盾。</div>
       <div><strong>强化效果</strong><br>在主页「强化奶娃」消耗奶币，效果在两种模式都生效：提升全队攻击力与持续伤害（模式A 为蛇毒与灼烧）、增加奶娃大笑次数、缩短奶娃冷却（模式B 同时缩短重击、音波、冲刺；鼠/兔/鸡三线共享 7 级上限）、同行回血每 5 秒触发、同行护盾由奶娃大笑补至上限；模式B 的护盾独立吸收伤害，杀敌可回血。</div>
       <div><strong>奶康</strong><br>第 12 关的最后一波会出现奶康。它占据上下两行，两行的奶家人都能攻击它；它也必须吃掉挡路的角色才会继续前进。</div>
