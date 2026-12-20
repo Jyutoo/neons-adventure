@@ -1168,6 +1168,8 @@ async function main() {
           a.spawnZombie(type, 2);
           const boss = g.zombies.at(-1);
           boss.x = 790;
+          a.render();
+          await document.querySelector('#zombieLayer img').decode();
           boss.nextSkill = 0;
           boss.skillCount = 2;
           a.updateZombies(.01);
@@ -1220,6 +1222,8 @@ async function main() {
           s.cameraX = end * 1280;
           s.spawnQueue = [];
           const b = a.spawnBoss();
+          a.update(.01);
+          await document.querySelector('.enemy.boss img').decode();
           for (let i = 0; i < 65; i++) a.update(1/60);
           a.renderFrame();
           const sprite = document.querySelector('.enemy.boss img');
@@ -1381,6 +1385,50 @@ async function main() {
       })()`);
       must(restored, '取消、跨页变更保护或恢复备份失败');
       noErrors(cdp, '存档搬家');
+    });
+
+    await step('擂台练习、连战换场与纪录', async () => {
+      await cdp.viewport(844, 390);
+      await cdp.navigate(`${base}/index.html`);
+      await cdp.evaluate('ProgressStore.update(p => {p.actionCleared = [3,6,9,12];p.rushBestMs = 0})');
+      await cdp.navigate(`${base}/action-levels.html#trialPanel`);
+      const ready = await cdp.evaluate(`(async () => {
+        const panel = document.querySelector('#trialPanel');
+        await Promise.all([...panel.querySelectorAll('img')].map(img => img.decode()));
+        panel.scrollIntoView({ block: 'nearest' });
+        return panel.querySelectorAll('a[href]').length === 5 &&
+          [...panel.querySelectorAll('a')].every(a => {
+            const r = a.getBoundingClientRect();
+            return a.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+          });
+      })()`);
+      must(ready, '擂台入口不可点击');
+      await cdp.navigate(`${base}/action.html?mode=rush`);
+      const completed = await cdp.evaluate(`(async () => {
+        const a = window.__nailong, s = a.state;
+        const before = ProgressStore.load();
+        s.sound = false;
+        for (let i = 0; i < 4; i++) {
+          for (let j = 0; j < 40 && !s.boss; j++) a.update(.05);
+          if (!s.boss || s.levelParam !== 3 * (i + 1)) return false;
+          await document.querySelector('.enemy.boss img').decode();
+          a.damageEnemy(s.boss, 99999, 0, 1);
+          for (let j = 0; j < 18 && s.status === 'playing'; j++) a.update(.05);
+          if (i === 3) break;
+          const btn = document.querySelector('#trialPower');
+          const r = btn.getBoundingClientRect();
+          if (!btn.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2))) return false;
+          btn.click();
+        }
+        await document.querySelector('.trial-emblem').decode();
+        const after = ProgressStore.load();
+        return s.status === 'won' && s.splits.length === 4 && after.rushBestMs > 0 &&
+          JSON.stringify(after) === JSON.stringify({ ...before, rushBestMs: after.rushBestMs });
+      })()`);
+      must(completed, '连战结果、奖励隔离或换场失败');
+      await cdp.navigate(`${base}/action.html?mode=duel&level=6`);
+      must(await cdp.evaluate('window.__nailong.state.worldWidth === 1280 && window.__nailong.state.levelPhase === "boss"'), '单场练习未直达首领');
+      noErrors(cdp, '擂台');
     });
   } finally {
     try { await cdp.send('Browser.close'); } catch {}

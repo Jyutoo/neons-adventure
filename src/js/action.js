@@ -94,14 +94,20 @@
   }
 
   const params = new URLSearchParams(location.search);
-  const mode = params.get('mode') === 'endless' ? 'endless' : 'level';
-  const levelParam = Math.max(1, Math.min(DATA.level.maxLevel, parseInt(params.get('level')) || 1));
+  const requestedMode = params.get('mode');
+  const mode = ['endless', 'duel', 'rush'].includes(requestedMode) ? requestedMode : 'level';
+  const isTrial = mode === 'duel' || mode === 'rush';
+  const levelParam = mode === 'rush' ? DATA.trial.levels[0] : mode === 'duel' ? Number(params.get('level'))
+    : Math.max(1, Math.min(DATA.level.maxLevel, parseInt(params.get('level')) || 1));
   const entryProgress = ProgressStore.load();
-  if (mode === 'level' && levelParam > ProgressStore.actionLevelsUnlocked(entryProgress.endlessBest.wave, entryProgress.actionCleared)) {
+  const unlocked = ProgressStore.actionLevelsUnlocked(entryProgress.endlessBest.wave, entryProgress.actionCleared);
+  const access = Logic.trialAccess(unlocked, entryProgress.actionCleared);
+  if ((mode === 'level' && levelParam > unlocked) || (mode === 'rush' && !access.rush)
+      || (mode === 'duel' && !access.practice.includes(levelParam))) {
     window.location.href = 'action-levels.html';
     return;
   }
-  const levelFlow = mode === 'level' ? Logic.levelConfig(levelParam) : null;
+  const levelFlow = isTrial ? Logic.trialFight(levelParam) : mode === 'level' ? Logic.levelConfig(levelParam) : null;
 
   function prefersReducedMotion() {
     return typeof window.matchMedia === 'function'
@@ -114,16 +120,17 @@
   }
 
   function createPlayer(mode) {
-    const upgradeEffects = applyModeBUpgrades();
+    const upgradeEffects = isTrial ? DATA.trial.kit : applyModeBUpgrades();
+    const maxHp = isTrial ? DATA.trial.startHp : DATA.player.maxHp;
     return {
-      x: mode === 'level' ? DATA.level.startX : DATA.arena.endlessStartX,
+      x: mode === 'endless' ? DATA.arena.endlessStartX : DATA.level.startX,
       y: DATA.arena.groundY,
       vy: 0,
       facing: 1,
       onGround: true,
       jumps: 0,
-      hp: DATA.player.maxHp,
-      maxHpBase: DATA.player.maxHp,
+      hp: maxHp,
+      maxHpBase: maxHp,
       shield: upgradeEffects.shieldHp,
       maxShield: upgradeEffects.shieldHp,
       coyote: 0,
@@ -168,6 +175,7 @@
     mode,
     levelParam,
     levelFlow,
+    splits: [],
     status: 'playing',
     sound: SeasonMusic.soundEnabled(),
     time: 0,
@@ -986,6 +994,7 @@
   }
 
   function gainXp(amount) {
+    if (isTrial) return;
     state.xp += amount;
     while (state.xp >= Logic.xpToNext(state.level)) {
       state.xp -= Logic.xpToNext(state.level);
@@ -1787,7 +1796,7 @@
     const dist = Math.abs(dx);
     // Spawn and knockback can leave ranged enemies outside the locked screen.
     // Require the body to enter before aiming, even when the player hugs an edge.
-    const left = state.mode === 'level' ? state.screenIndex * DATA.level.screenWidth : 0;
+    const left = state.screenIndex * DATA.level.screenWidth;
     const halfWidth = 34 * enemy.cfg.scale;
     const outside = enemy.x < left + halfWidth || enemy.x > left + DATA.arena.width - halfWidth;
     if (outside || dist > ranged.range) {
@@ -1913,8 +1922,98 @@
     DialogA11y.close(overlay);
   }
 
+  function trialSplits() {
+    return `<div class="trial-splits">${state.splits.map((ms, i) => {
+      const level = mode === 'duel' ? levelParam : DATA.trial.levels[i];
+      const guardian = Logic.levelConfig(level).guardian;
+      return `<div><img src="${guardian.image}" alt="${guardian.name}"><strong>${Logic.trialTime(ms)}</strong></div>`;
+    }).join('')}</div>`;
+  }
+
+  function trialResult(won) {
+    const total = Math.round(state.time * 1000);
+    const rush = mode === 'rush';
+    let title = won ? (rush ? '四季制霸' : '练习完成') : '再接再厉';
+    let note = won ? '单场练习不计入关卡进度' : state.levelFlow.guardian.name + ' · ' + state.levelFlow.guardian.tip;
+    if (won && rush) {
+      let record = false;
+      const saved = ProgressStore.update(p => {
+        record = !p.rushBestMs || total < p.rushBestMs;
+        if (record) p.rushBestMs = total;
+      });
+      if (!saved) return showSaveFailure('连战纪录尚未保存。', () => trialResult(true));
+      if (record) title = '连战新纪录！';
+      note = '个人最佳 ' + Logic.trialTime(saved.rushBestMs);
+    }
+    openOverlay(`
+      <div class="result-card trial-card">
+        <img class="trial-emblem" src="assets/guardians/drum.webp" alt="">
+        <span class="eyebrow">${rush ? '一命四战' : '首领练习'} · ${Logic.trialTime(total)}</span>
+        <h2>${title}</h2>
+        ${trialSplits()}
+        <p>${note}</p>
+        <div class="result-actions">
+          <button class="primary-button" id="retryButton">再战一次</button>
+          <a class="primary-button ghost" href="action-levels.html#trialPanel">返回擂台</a>
+        </div>
+      </div>`);
+    document.getElementById('retryButton').addEventListener('click', resetActionGame);
+    if (won) sound('win');
+  }
+
+  function nextDuel(rest) {
+    if (state.status !== 'break') return;
+    const { hp, shield } = state.player;
+    clearArena();
+    state.player = createPlayer(mode);
+    state.player.hp = Math.min(state.stats.maxHp, hp + (rest ? DATA.trial.rest : 0));
+    state.player.shield = shield;
+    if (!rest) state.stats.attackDamageMul *= DATA.trial.power;
+    state.combo.count = state.combo.timer = 0;
+    state.shake = state.hitstop = 0;
+    state.levelParam = DATA.trial.levels[state.splits.length];
+    state.levelFlow = Logic.trialFight(state.levelParam);
+    setSeason(state.splits.length);
+    closeOverlay();
+    state.status = 'playing';
+    startScreen(0);
+    renderHud();
+  }
+
+  function finishDuel() {
+    const elapsed = Math.round(state.time * 1000);
+    state.splits.push(elapsed - state.splits.reduce((a, b) => a + b, 0));
+    if (mode === 'duel' || state.splits.length === DATA.trial.levels.length) {
+      state.status = 'won';
+      trialResult(true);
+      return;
+    }
+    state.status = 'break';
+    const next = Logic.levelConfig(DATA.trial.levels[state.splits.length]).guardian;
+    const recovery = Math.min(DATA.trial.rest, Math.ceil(state.stats.maxHp - state.player.hp));
+    openOverlay(`
+      <div class="result-card trial-card">
+        <span class="eyebrow">一命四战 · 已过 ${state.splits.length} 场 · 计时暂停</span>
+        <h2>下一战 · ${next.name}</h2>
+        ${trialSplits()}
+        <p>${next.tip}</p>
+        <p>生命 ${Math.ceil(state.player.hp)} / ${state.stats.maxHp}　护盾 ${Math.ceil(state.player.shield)}</p>
+        <div class="result-actions">
+          <button class="primary-button" id="trialPower">追击 · 余下各战增伤 20%</button>
+          <button class="primary-button ghost" id="trialRest" ${recovery ? '' : 'disabled'}>${recovery ? '休整 · 回复 ' + recovery + ' 生命' : '生命已满'}</button>
+        </div>
+      </div>`);
+    document.getElementById('trialPower').addEventListener('click', () => nextDuel(false));
+    document.getElementById('trialRest').addEventListener('click', () => nextDuel(true));
+  }
+
   function winLevel() {
     if (state.status !== 'playing') return;
+    if (isTrial) {
+      keys.clear();
+      finishDuel();
+      return;
+    }
     state.status = 'won';
     keys.clear();
     settleWin();
@@ -1927,7 +2026,7 @@
         <p>${message}请检查浏览器存储空间后重试。</p>
         <div class="result-actions">
           <button class="primary-button" id="retrySave">重新保存</button>
-          <a class="primary-button ghost" href="${state.mode === 'level' ? 'action-levels.html' : 'index.html'}">放弃保存并返回</a>
+          <a class="primary-button ghost" href="${state.mode !== 'endless' ? 'action-levels.html' : 'index.html'}">放弃保存并返回</a>
         </div>
       </div>`);
     const retry = document.getElementById('retrySave');
@@ -1981,7 +2080,7 @@
     sound('win');
   }
 
-  function resetActionGame() {
+  function clearArena() {
     for (const enemy of state.enemies) enemy.el?.remove();
     for (const wave of state.shockwaves) wave.el.remove();
     enemyLayer.innerHTML = '';
@@ -1993,6 +2092,16 @@
     state.shockwaves = [];
     state.boss = null;
     state.spawnQueue = [];
+    clearEnemyShots();
+    playerEl.classList.remove('hurt', 'invulnerable', 'flip');
+  }
+
+  function resetActionGame() {
+    clearArena();
+    state.splits = [];
+    state.levelParam = levelParam;
+    state.levelFlow = levelFlow;
+    if (isTrial) setSeason(Math.floor((levelParam - 1) / 3));
     state.screenIndex = 0;
     state.screenCleared = false;
     state.levelPhase = 'combat';
@@ -2014,7 +2123,6 @@
     state.shake = 0;
     state.hitstop = 0;
     state.status = 'playing';
-    clearEnemyShots();
     state.stats = { ...DATA.player.baseStats };
 
     state.player = createPlayer(state.mode);
@@ -2028,11 +2136,10 @@
     state.stats.fireCooldownMul *= rp.persistentSkillCooldownMul;
     state.stats.dashCooldownMul *= rp.persistentSkillCooldownMul;
 
-    playerEl.classList.remove('hurt', 'invulnerable', 'flip');
     keys.clear();
     closeOverlay();
     updateSoundButton();
-    if (state.mode === 'level') {
+    if (state.levelFlow) {
       startScreen(0);
     } else {
       state.intermission = 1.5;
@@ -2047,6 +2154,10 @@
     state.status = 'lost';
     sound('lose');
     keys.clear();
+    if (isTrial) {
+      trialResult(false);
+      return;
+    }
     if (state.mode === 'endless') {
       finishEndless();
       return;
@@ -2247,7 +2358,8 @@
     const pacing = state.levelFlow.pacing || DATA.level;
     if (screen.boss) {
       state.levelPhase = 'boss';
-      stageLabel.textContent = state.levelFlow.encounter.title;
+      stageLabel.textContent = mode === 'rush' ? `连战 ${state.splits.length + 1} / 4`
+        : mode === 'duel' ? '首领练习' : state.levelFlow.encounter.title;
       state.spawnQueue = [{ boss: true, at: state.time + pacing.batchDelay }];
       return;
     }
@@ -2429,7 +2541,7 @@
         state.player.hp + state.player.autoHealPerSec * dt);
     }
     updatePlayerAction(dt);
-    if (state.mode === 'level') updateLevelFlow();
+    if (state.levelFlow) updateLevelFlow();
     else updateEndless(dt);
     updateEnemySupport(dt);
     updateEnemyShots(dt);
@@ -2439,7 +2551,7 @@
     }
     updateShockwaves(dt);
     syncEnemyElements();
-    if (state.mode === 'level' && state.levelPhase === 'boss' && state.status === 'playing') {
+    if (state.levelFlow && state.levelPhase === 'boss' && state.status === 'playing') {
       const bossDead = state.boss?.dead || (state.boss && state.boss.hp <= 0 && state.boss.dying <= 0);
       if (bossDead) {
         state.levelPhase = 'cleared';
@@ -2529,8 +2641,9 @@
     } else {
       shieldTrack.hidden = true;
     }
-    setHudText(levelText, `Lv.${state.level}`);
-    xpFill.style.width = `${Math.min(1, state.xp / Logic.xpToNext(state.level)) * 100}%`;
+    setHudText(levelText, isTrial ? Logic.trialTime(Math.floor(state.time * 1000)) : `Lv.${state.level}`);
+    const progress = isTrial ? state.splits.length / DATA.trial.levels.length : state.xp / Logic.xpToNext(state.level);
+    xpFill.style.width = `${Math.min(1, progress) * 100}%`;
     setHudText(comboText, state.combo.count > 1 ? `${state.combo.count} 连击` : '');
     comboText.classList.toggle('show', state.combo.count > 1);
     playerEl.classList.toggle('slowed', state.time < p.slowUntil);
@@ -2648,14 +2761,14 @@
       <div class="result-card">
         <i class="reaction rest" aria-hidden="true"></i>
         <h2>游戏已暂停</h2>
-        ${state.levelFlow ? `<p>${state.levelFlow.chapter.feature.label} · ${state.levelFlow.chapter.feature.hint}</p><p>${state.levelFlow.guardian.name} · ${state.levelFlow.guardian.tip}</p>` : ''}
+        ${isTrial ? `<p>擂台使用统一能力，暂停和休整期间停止计时。<br>${state.levelFlow.guardian.name} · ${state.levelFlow.guardian.tip}</p>` : state.levelFlow ? `<p>${state.levelFlow.chapter.feature.label} · ${state.levelFlow.chapter.feature.hint}</p><p>${state.levelFlow.guardian.name} · ${state.levelFlow.guardian.tip}</p>` : ''}
         <div class="result-actions">
           <button id="resumeButton" class="primary-button">继续游戏</button>
           <button id="pauseHelp" class="primary-button ghost">玩法说明</button>
           <button id="pauseRestart" class="primary-button ghost">重新开始</button>
           <a class="primary-button ghost" href="index.html">返回主菜单</a>
         </div>
-        ${buildJournal()}
+        ${isTrial ? trialSplits() : buildJournal()}
         <button class="music-toggle" id="musicToggle" type="button"></button>
         <small>Esc 或 P 继续</small>
       </div>`);
@@ -2904,7 +3017,7 @@
   }
   world.style.width = `${state.worldWidth}px`;
   resize();
-  if (state.mode === 'level') {
+  if (state.levelFlow) {
     startScreen(0);
   } else {
     state.intermission = 1.5;

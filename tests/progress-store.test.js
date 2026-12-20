@@ -17,7 +17,7 @@ const V2 = ProgressStore.V2_SAVE_KEY;
 const V3 = ProgressStore.SAVE_KEY;
 
 const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
-  'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades', 'stars'];
+  'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades', 'stars', 'rushBestMs'];
 
 test('a brand new player starts with 0 milkCoin and no legacy currency field', () => {
   const save = createStorage();
@@ -210,4 +210,22 @@ test('损坏、未知版本、越界与无法落盘的备份都不覆盖原进�
   target.setItem = () => { throw Error('quota'); };
   assert.equal(ProgressStore.restoreBackup(ProgressStore.exportBackup(createStorage()), before, target), 'storage');
   assert.deepEqual(ProgressStore.load(target), before);
+});
+
+test('擂台纪录沿用 v3 存档，上一版无纪录的完整备份仍可导入', () => {
+  const old = ProgressStore.defaultProgress();
+  delete old.rushBestMs;
+  old.milkCoin = 240;
+  const save = createStorage({ [V3]: JSON.stringify(old) });
+  const before = ProgressStore.load(save);
+  assert.equal(before.rushBestMs, 0);
+  assert.equal(JSON.parse(save.getItem(V3)).rushBestMs, 0);
+  const file = { game: V3, version: 1, progress: old };
+  assert.deepEqual(ProgressStore.parseBackup(JSON.stringify(file)), before);
+  delete old.stars;
+  assert.equal(ProgressStore.parseBackup(JSON.stringify(file)), null);
+  const next = ProgressStore.update(p => { p.rushBestMs = 72501; }, save);
+  assert.equal(ProgressStore.parseBackup(ProgressStore.exportBackup(save)).rushBestMs, 72501);
+  assert.equal(next.milkCoin, 240);
+  for (const bad of [-1, 1e90, null, 'bad']) assert.equal(ProgressStore.normalize({ rushBestMs: bad }).rushBestMs, 0);
 });

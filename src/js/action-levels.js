@@ -153,6 +153,26 @@ document.getElementById('trackNext').addEventListener('click', () => {
   }
 });
 
+function renderTrialPanel(progress) {
+  const { practice, rush } = ActionLogic.trialAccess(unlockedLevel(), progress.actionCleared);
+  const fighters = ACTION_DATA.trial.levels.map(level => {
+    const { chapter, guardian } = ActionLogic.levelConfig(level);
+    const open = practice.includes(level);
+    const description = open ? '单场练习' : '第 ' + level + ' 关开放';
+    return `<a class="duel-entry ${chapter.season}" ${open ? 'href="action.html?mode=duel&level=' + level + '"' : 'aria-disabled="true"'}>
+      <img src="${guardian.image}" alt=""><span>${guardian.name}<small>${description}</small></span>
+    </a>`;
+  }).join('');
+  const best = progress.rushBestMs ? '最佳 ' + ActionLogic.trialTime(progress.rushBestMs) : '挑战最佳用时';
+  document.getElementById('trialPanel').innerHTML = `
+    <div class="trial-heading"><img src="assets/guardians/drum.webp" alt="">
+      <div><h2>四季擂台</h2><small>固定能力 · 无奶币</small></div></div>
+    <div class="duels">${fighters}</div>
+    <a class="rush-entry" ${rush ? 'href="action.html?mode=rush"' : 'aria-disabled="true"'}>
+      <strong>一命四战${rush ? ' ›' : ''}</strong><small>${rush ? best : '通关四个章末关开放'}</small>
+    </a>`;
+}
+
 // Initialize
 function init() {
   const progress = loadProgress();
@@ -168,6 +188,7 @@ function init() {
   renderLevelTrack();
   renderLevelPreview();
   renderUnlockHint();
+  renderTrialPanel(progress);
 }
 
 init();

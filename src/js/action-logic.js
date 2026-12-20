@@ -180,6 +180,25 @@
       return { chain, healthy, stars: 1 + Number(chain) + Number(healthy) };
     }
 
+    function trialAccess(unlocked, cleared) {
+      const levels = DATA.trial.levels;
+      return {
+        practice: levels.filter(level => level <= unlocked || cleared.includes(level)),
+        rush: levels.every(level => cleared.includes(level))
+      };
+    }
+
+    function trialFight(level) {
+      const flow = levelConfig(level);
+      return { ...flow, screens: [{ boss: true }], worldWidth: DATA.level.screenWidth,
+        pacing: { ...flow.pacing, batchDelay: DATA.trial.entryDelay } };
+    }
+
+    function trialTime(ms) {
+      const two = n => String(n).padStart(2, '0');
+      return Math.floor(ms / 60000) + ':' + two(Math.floor(ms / 1000) % 60) + '.' + two(Math.floor(ms / 10) % 100);
+    }
+
     function chapterFeature(flow, index) {
       if (flow.screens[index].boss) return null;
       const { season, feature } = flow.chapter;
@@ -257,7 +276,7 @@
       return warning;
     }
 
-    return { getUpgradeMultiplier, modeBUpgrades, chapterFeature, featureContact, signaturePlan, signatureHits, bossWarning, victoryStars, xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
+    return { getUpgradeMultiplier, modeBUpgrades, trialAccess, trialFight, trialTime, chapterFeature, featureContact, signaturePlan, signatureHits, bossWarning, victoryStars, xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
   }
 
   if (typeof module === 'object' && module.exports) module.exports = createLogic(require('./action-data.js'));

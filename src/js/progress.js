@@ -27,7 +27,7 @@
   };
   const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
     'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel',
-    'unlocked', 'upgrades', 'stars'];
+    'unlocked', 'upgrades', 'stars', 'rushBestMs'];
 
   function intOf(value, fallback) {
     const num = Math.floor(Number(value));
@@ -55,7 +55,7 @@
       selectedLevel: 1,
       actionSelectedLevel: 1,
       unlocked: [...STARTING_UNITS],
-      upgrades: defaultUpgrades(), stars: { tower: {}, action: {} }
+      upgrades: defaultUpgrades(), stars: { tower: {}, action: {} }, rushBestMs: 0
     };
   }
 
@@ -139,7 +139,8 @@
         intOf(source.actionSelectedLevel, 1))),
       unlocked: normalizeUnlocked(source.unlocked, highestCleared),
       upgrades: normalizeUpgrades(source.upgrades),
-      stars: normalizeStars(source.stars, highestCleared, actionCleared)
+      stars: normalizeStars(source.stars, highestCleared, actionCleared),
+      rushBestMs: Number.isSafeInteger(source.rushBestMs) ? Math.max(0, source.rushBestMs) : 0
     };
   }
 
@@ -157,7 +158,8 @@
       actionSelectedLevel: 1,
       unlocked: normalizeUnlocked(source.unlocked, highestCleared),
       upgrades: defaultUpgrades(),
-      stars: normalizeStars(null, highestCleared, [])
+      stars: normalizeStars(null, highestCleared, []),
+      rushBestMs: 0
     };
   }
 
@@ -286,6 +288,8 @@
     const raw = file.progress;
     const date = raw.endlessBest?.date;
     if (date !== null && typeof date !== 'string') return null;
+    // Backups exported before the arena have no time record.
+    if (!has(raw, 'rushBestMs')) raw.rushBestMs = 0;
     // Accept only complete snapshots in the canonical format produced above.
     // Never silently turn a partial, damaged or newer backup into defaults.
     try {

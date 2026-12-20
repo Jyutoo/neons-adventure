@@ -37,7 +37,7 @@ test('H-6 冒烟脚本覆盖五个页面、三档视口与关键交互', () => {
   for (const page of ['index.html', 'game.html', 'action.html', 'action-levels.html', 'upgrade.html']) {
     assert.ok(src.includes(page), `冒烟脚本未覆盖 ${page}`);
   }
-  for (const snippet of ['1280, 900', '390, 844', '844, 390', 'setTouchEmulationEnabled', 'prefers-reduced-motion', 'ariaModal', 'placeUnit', 'gainXp', 'pressTouch', 'retrySave', 'nextActionLevel', 'resumeButton', 'over-player', 'albumModal', 'enemyChoices', 'musicToggle', 'replaceSave', '568, 320', '320, 568', 'seasonFeature', 'bossZones', 'guardian-preview', 'guardMark', 'towerBossName', 'season-plot']) {
+  for (const snippet of ['1280, 900', '390, 844', '844, 390', 'setTouchEmulationEnabled', 'prefers-reduced-motion', 'ariaModal', 'placeUnit', 'gainXp', 'pressTouch', 'retrySave', 'nextActionLevel', 'resumeButton', 'over-player', 'albumModal', 'enemyChoices', 'musicToggle', 'replaceSave', '568, 320', '320, 568', 'seasonFeature', 'bossZones', 'guardian-preview', 'guardMark', 'towerBossName', 'season-plot', 'trialPanel', 'trialPower', 'rushBestMs']) {
     assert.ok(src.includes(snippet), `冒烟脚本缺少核心场景片段 ${snippet}`);
   }
   assert.ok(/IGNORE_CONSOLE\s*=\s*\/AudioContext\|autoplay\/i/.test(src), '应只过滤已知的音频自动播放提示');

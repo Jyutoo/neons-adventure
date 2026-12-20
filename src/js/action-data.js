@@ -154,6 +154,13 @@
       spitter: { name: '噜噜', image: 'assets/enemies/lulu.png', hp: 72, speed: 52, damage: 10, range: 280, interval: 2.2, windup: 0.45, xp: 14, knockbackResist: 1, scale: 1, ranged: { range: 280, interval: 2.2, windup: 0.45, shotSpeed: 330 } },
       elite: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 340, speed: 52, damage: 18, range: 70, interval: 1.4, windup: 0.5, xp: 35, knockbackResist: 0.35, scale: 1.3, ranged: { range: 300, interval: 2.0, windup: 0.45, shotSpeed: 350, damageMul: 0.55 }, phase2At: 0.5, phase2SpeedMul: 1.55, phase2IntervalMul: 0.75 }
     },
+    trial: {
+      levels: [3, 6, 9, 12],
+      startHp: 160, rest: 60, power: 1.2, entryDelay: 1,
+      // Same kit for first attempts and fully upgraded saves.
+      kit: { attackDamageMul: 2.4, dotDamageMul: 1.6, skillCooldownMul: .7,
+        shieldHp: 30, autoHealPerSec: 0, healOnKill: 0 }
+    },
     guardians: {
       spring: { name: '莓罐熊', art: 'bear', signature: 'berry', tip: '离开莓酱落点，等它收罐再打。' },
       summer: { name: '荷笠蛙', art: 'frog', signature: 'tide', tip: '水波逼近再跳，落地准备下一跳。' },

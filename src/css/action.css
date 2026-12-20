@@ -730,3 +730,24 @@ body:not(.touch-settings-open) .touch-controls :is(.touch-btn,.touch-joystick).o
   .garden-burst { display: none; }
   .enemy.boss.windup img, .stage.boss-phase2::after, .shockwave { animation: none; }
 }
+
+.trial-card, html.landscape-mode .trial-card { width: 610px; max-height: 93%; overflow-y: auto; }
+.trial-emblem { display: block; width: 112px; margin: 0 auto 10px; filter: drop-shadow(0 4px 3px #6c402131); }
+.trial-splits {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 14px;
+  margin: 10px auto 20px;
+  font-variant-numeric: tabular-nums;
+}
+.trial-splits:empty { display: none; }
+.trial-splits img { display: block; width: 102px; height: 77px; object-fit: contain; margin-bottom: 4px; }
+.trial-splits strong { color: #8d4c22; font-size: 18px; }
+.trial-card #trialRest:disabled { opacity: .65; cursor: default; box-shadow: none; }
+.trial-card .result-actions > * { font-size: 20px; }
+html.landscape-mode .trial-card .result-actions > * { font-size: 24px; }
+html.landscape-mode .trial-card { width: 800px; padding: 24px 36px; }
+html.landscape-mode .trial-card p { font-size: 21px; margin-bottom: 12px; }
+html.landscape-mode .trial-card h2 { margin: 5px 0; }
+html.landscape-mode .trial-card .trial-emblem { width: 85px; }
