@@ -32,6 +32,9 @@
   const bossFill = document.getElementById('bossFill');
   const bossPath = document.getElementById('bossPath');
   const bossCue = document.getElementById('bossCue');
+  const featureEl = document.getElementById('seasonFeature');
+  const bossName = document.getElementById('bossName');
+  const bossZones = document.getElementById('bossZones');
   const bossCues = {
     slam: '重砸 · 起跳躲开冲击波',
     charge: '冲锋 · 离开路线',
@@ -175,6 +178,7 @@
     levelPhase: 'combat',
     screenIndex: 0,
     screenCleared: false,
+    feature: null,
     spawnQueue: [],
     wave: 0,
     bossCount: 0,
@@ -802,6 +806,7 @@
     const p = state.player;
     // 已消耗一次跳跃后再触发即二段跳（普通跳与土狼时间的首次空中跳都不会命中）。
     const airJump = p.jumps > 0;
+    if (!airJump) useFeature('jump');
     p.vy = DATA.player.jumpVelocity;
     p.onGround = false;
     p.coyote = 0;
@@ -918,6 +923,7 @@
 
   function damageEnemy(enemy, amount, knockback, direction, isDot = false, source = 'melee') {
     if (enemy.hp <= 0) return;
+    if (enemy.plan && source !== 'ward') amount *= enemy.actionResolved ? DATA.boss.counterMul : DATA.boss.guardMul;
     let remaining = amount;
     if (enemy.shield > 0) {
       const absorbed = Math.min(enemy.shield, remaining);
@@ -951,6 +957,10 @@
       }
     }
     enemy.x += knockback * enemy.cfg.knockbackResist * direction;
+    if (enemy.type === 'boss') {
+      const { min, max } = bossBounds();
+      enemy.x = Math.max(min, Math.min(max, enemy.x));
+    }
     if (knockback > 0) sound('hit');
     spawnEffect(`-${Math.round(amount)}`, enemy.x, enemy.y - 130, heavyHit ? 'damage-number heavy' : 'damage-number');
     if (enemy.hp <= 0) {
@@ -1175,6 +1185,7 @@
     };
     const damage = fire.damage * state.stats.fireDamageMul * state.stats.attackDamageMul;
     const back = echo && { ...box, x: p.facing > 0 ? p.x - fire.range : p.x, w: fire.range };
+    useFeature('fire', [box, back]);
     if (echo) spawnEffect('', p.x - p.facing * fire.range / 2, box.y + box.h / 2, 'sound-wave echo', fire.range);
     for (const enemy of [...state.enemies]) {
       if (enemy.hp <= 0) continue;
@@ -1272,6 +1283,7 @@
     } else if (p.action === 'dash') {
       p.actionTimer += dt;
       p.x += p.facing * DATA.player.dashSpeed * dt;
+      useFeature('dash');
       clampPlayerX();
       p.ghostTimer = (p.ghostTimer || 0) - dt;
       if (p.ghostTimer <= 0 && !prefersReducedMotion()) {
@@ -1329,7 +1341,7 @@
   }
 
   function spawnBoss() {
-    const cfg = DATA.boss;
+    const cfg = state.levelFlow ? { ...DATA.boss, ...state.levelFlow.guardian } : DATA.boss;
     const bounds = bossBounds();
     const hp = state.levelFlow ? state.levelFlow.bossHp : cfg.hp;
     const boss = {
@@ -1352,7 +1364,10 @@
       stunUntil: 0,
       phase2: false,
       summonIndex: 0,
-      shootTimer: 1.2,
+      shootTimer: cfg.signature ? Infinity : 1.2,
+      plan: null,
+      castIndex: 0,
+      signatureNext: Boolean(cfg.signature),
       shotsFired: 0,
       lastAction: null,
       repeatCount: 0,
@@ -1366,10 +1381,11 @@
     };
     state.boss = boss;
     state.enemies.push(boss);
-    announceWave('奶康登场 · 降维打击！');
+    if (cfg.signature) boss.cooldown = .75;
+    announceWave(cfg.art ? cfg.name + '登场' : '奶康登场 · 降维打击！');
     state.shake = Math.max(state.shake, 0.6);
     sound('boss');
-    playNaikangEntranceAudio();
+    if (!cfg.art) playNaikangEntranceAudio();
     return boss;
   }
 
@@ -1395,10 +1411,27 @@
     boss.actionResolved = false;
     boss.chargeDamageDone = false;
     boss.y = DATA.arena.groundY;
+    boss.state = 'idle';
     boss.cooldown = DATA.boss.attackInterval * (boss.phase2 ? DATA.boss.phase2IntervalMul : 1);
+    if (boss.cfg.signature) {
+      // In the finale the first four echoes link without generic attacks in between.
+      const chain = state.levelFlow.index === 12 && boss.phase2 && boss.castIndex < DATA.boss.echoes.length;
+      if (chain) boss.signatureNext = true;
+      boss.cooldown = chain ? .18 : boss.phase2 ? .48 : .75;
+      boss.plan = null;
+    }
   }
 
   function chooseBossAction(boss) {
+    if (boss.signatureNext) {
+      boss.signatureNext = false;
+      const plan = Logic.signaturePlan(state.levelFlow.index, boss.phase2, boss.castIndex++, state.player.x, bossBounds());
+      startBossAction(boss, 'signature', plan.windup);
+      boss.plan = plan;
+      boss.releases = 0;
+      return;
+    }
+    boss.signatureNext = Boolean(boss.cfg.signature);
     const hpRatio = boss.hp / boss.maxHp;
     const mods = state.levelFlow && state.levelFlow.bossMods;
     const thresholds = (mods && mods.summonThresholds) || DATA.boss.summon.thresholds;
@@ -1410,6 +1443,12 @@
       startBossAction(boss, 'summon', DATA.boss.summon.windup);
       return;
     }
+    // Keep a short, predictable bridge between chapter moves.
+    if (boss.cfg.signature) {
+      const technique = { berry: 'charge', tide: 'slam', maple: 'charge', ice: 'shoot' }[boss.cfg.signature];
+      startBossAction(boss, technique, DATA.boss[technique].windup);
+      return;
+    }
     const options = ['charge', 'slam'];
     let pick = options[Math.floor(Math.random() * options.length)];
     if (pick === boss.lastAction && boss.repeatCount >= 2) {
@@ -1419,6 +1458,35 @@
     else { boss.lastAction = pick; boss.repeatCount = 1; }
     const reduce = boss.phase2 ? DATA.boss.phase2WindupReduce : 0;
     startBossAction(boss, pick, DATA.boss[pick].windup - reduce);
+  }
+
+  function updateSignature(boss) {
+    const plan = boss.plan;
+    const interval = plan.interval || 0;
+    const next = plan.windup + boss.releases * interval;
+    if (boss.releases < plan.count && boss.actionTimer >= next) {
+      boss.releases++;
+      const damage = enemyDamage(boss, plan.damage);
+      if (plan.kind === 'tide') {
+        for (const dir of [-1, 1]) createShockwave(boss.x, dir, damage, plan.speed);
+      } else {
+        const p = state.player;
+        const avoided = !Logic.signatureHits(plan, p.x, p.y) || state.time < p.dashIframesUntil;
+        if (!avoided) hurtPlayer(damage);
+        if (avoided && boss.ward && boss.shield > 0) {
+          // Chip only the ward. Route absorption through the normal shield path.
+          const chip = Math.min(boss.shield, Math.ceil(boss.ward * DATA.boss.wardBreak));
+          damageEnemy(boss, chip, 0, 1, true, 'ward');
+          spawnEffect('闪避破冰', p.x, p.y - 145, 'combat-text shield');
+        }
+      }
+      sound(plan.kind === 'tide' ? 'dash' : 'heavy');
+      boss.actionResolved = boss.releases === plan.count;
+    }
+    const last = plan.windup + (plan.count - 1) * interval;
+    const since = boss.actionTimer - plan.windup - (boss.releases - 1) * interval;
+    boss.state = boss.releases && since < .48 ? 'cast' : boss.actionResolved ? 'recover' : 'windup';
+    if (boss.actionTimer >= last + DATA.boss.counterDuration) finishBossAction(boss);
   }
 
   function updateBoss(boss, dt) {
@@ -1435,7 +1503,18 @@
     if (!boss.phase2 && boss.hp <= boss.maxHp * DATA.boss.phase2At) {
       boss.phase2 = true;
       stage.classList.add('boss-phase2');
-      announceWave('奶康暴怒');
+      if (boss.cfg.signature) {
+        boss.signatureNext = true;
+        boss.castIndex = 0;
+        const armor = DATA.boss.frostWard[state.levelFlow.index];
+        if (armor) {
+          boss.ward = Math.round(boss.maxHp * armor);
+          boss.shield = boss.maxShield = boss.ward;
+          spawnEffect('冰甲', boss.x, boss.y - 240, 'combat-text shield');
+        }
+        boss.cooldown = Math.min(boss.cooldown, .35);
+      }
+      announceWave(boss.cfg.name + (state.levelFlow?.index === 12 ? ' · 四季轮转' : '暴怒'));
       state.shake = Math.max(state.shake, 0.5);
     }
     // Hurt is a visual flash only: it must not pause windup or action timers.
@@ -1468,6 +1547,10 @@
       return;
     }
     boss.actionTimer += dt;
+    if (boss.plan) {
+      updateSignature(boss);
+      return;
+    }
     if (boss.action === 'shoot') {
       if (boss.actionTimer < boss.windup) {
         boss.state = 'windup';
@@ -1541,11 +1624,11 @@
     }
   }
 
-  function createShockwave(x, direction, damage = DATA.boss.slam.damage) {
+  function createShockwave(x, direction, damage = DATA.boss.slam.damage, speed = DATA.boss.slam.waveSpeed) {
     const el = document.createElement('div');
-    el.className = 'shockwave';
+    el.className = speed === DATA.signatures.tide.speed ? 'shockwave tide' : 'shockwave';
     enemyLayer.appendChild(el);
-    state.shockwaves.push({ x, direction, speed: DATA.boss.slam.waveSpeed, damage, hit: false, el });
+    state.shockwaves.push({ x, direction, speed, damage, hit: false, el });
   }
 
   function updateShockwaves(dt) {
@@ -1570,7 +1653,7 @@
   function isEnemyBuffed(enemy) {
     const aura = DATA.enemies.cone.aura;
     return state.enemies.some(other => other !== enemy && other.type === 'cone'
-      && !other.dying && other.hp > 0
+      && !other.dying && other.hp > 0 && !(other.frozenUntil > state.time)
       && Math.hypot(other.x - enemy.x, other.y - enemy.y) <= aura.radius);
   }
 
@@ -1580,7 +1663,7 @@
   }
 
   function updateEnemySupport(dt) {
-    const living = state.enemies.filter(enemy => !enemy.dying && enemy.hp > 0);
+    const living = state.enemies.filter(enemy => !enemy.dying && enemy.hp > 0 && !(enemy.frozenUntil > state.time));
     for (const enemy of living) {
       if (enemy.type !== 'basic') continue;
       enemy.healTimer -= dt;
@@ -1738,6 +1821,7 @@
       damageEnemy(enemy, DATA.player.fire.resonanceDps * state.player.persistentDotDamageMul, 0, 1, true);
       if (enemy.hp <= 0) return;
     }
+    if (enemy.frozenUntil > state.time) return;
     if (enemy.hurt > 0) {
       enemy.hurt = Math.max(0, enemy.hurt - dt);
       // Regular enemies flinch; elites keep their windup running while flashing.
@@ -2036,6 +2120,7 @@
         : enemy.windup;
       enemy.el.classList.toggle('windup', enemy.state === 'windup' && windupRemaining < 0.3);
       enemy.el.classList.toggle('hurt', enemy.hurt > 0);
+      enemy.el.classList.toggle('frozen', enemy.frozenUntil > state.time);
       enemy.el.classList.toggle('resonating', enemy.resonanceUntil > state.time);
       enemy.el.classList.toggle('healed', enemy.healedUntil > state.time);
       enemy.el.classList.toggle('buffed', !enemy.dying && enemy.hp > 0 && isEnemyBuffed(enemy));
@@ -2056,7 +2141,17 @@
         enemy.el.classList.toggle('phase2', enemy.phase2);
         enemy.el.classList.toggle('charging', enemy.state === 'charge');
       }
-      enemy.el.classList.toggle('flip', enemy.type === 'boss' && enemy.facing < 0);
+      if (enemy.cfg.art) {
+        const throwing = enemy.plan?.kind === 'berry' && enemy.actionTimer >= enemy.windup * .36;
+        const frame = throwing || enemy.state === 'cast' || enemy.state === 'charge' ? '-cast'
+          : enemy.state === 'windup' ? '-ready' : '';
+        if (enemy.el.dataset.frame !== frame) {
+          enemy.el.dataset.frame = frame;
+          enemy.el.classList.add('guardian');
+          enemy.el.querySelector('img').src = 'assets/guardians/' + enemy.cfg.art + frame + '.webp';
+        }
+      }
+      enemy.el.classList.toggle('flip', enemy.type === 'boss' && (enemy.cfg.art ? enemy.facing > 0 : enemy.facing < 0));
       const recoil = Pose
         ? Pose.hitRecoil(
             enemy.hitAt === undefined ? -1 : state.time - enemy.hitAt,
@@ -2091,7 +2186,56 @@
     setTimeout(() => el.remove(), 1600);
   }
 
+  function showFeature(index) {
+    const f = state.feature = Logic.chapterFeature(state.levelFlow, index);
+    featureEl.hidden = !f;
+    if (!f) return;
+    featureEl.dataset.season = f.season;
+    featureEl.style.left = f.x + 'px';
+    featureEl.style.top = f.y + 'px';
+    featureEl.querySelector('img').src = 'assets/guardians/' + f.season + '.webp';
+    featureEl.querySelector('span').textContent = f.label;
+    featureEl.title = f.hint;
+  }
+
+  function useFeature(trigger, boxes) {
+    const f = state.feature;
+    const p = state.player;
+    if (!Logic.featureContact(f, p, trigger, boxes)) return;
+    if (trigger === 'walk' && p.hp >= state.stats.maxHp) return;
+    f.used = true;
+    featureEl.hidden = true;
+    if (trigger === 'walk') {
+      const amount = Math.min(state.stats.maxHp - p.hp, f.heal);
+      healPlayer(amount);
+      spawnEffect('+' + Math.ceil(amount), p.x, p.y - 145, 'combat-text heal');
+    } else if (trigger === 'fire') {
+      clearEnemyShots();
+      for (const enemy of state.enemies) {
+        if (enemy.hp > 0) enemy.frozenUntil = state.time + f.seconds;
+      }
+      spawnEffect('冰封', f.x, f.y - 126, 'combat-text shield');
+    } else {
+      const dash = trigger === 'dash';
+      if (dash) p.dashReadyAt = state.time;
+      else clearEnemyShots();
+      const x = dash ? p.x + p.facing * f.range / 2 : f.x;
+      const range = dash ? f.range : f.range * 2;
+      const burst = { x: x - range / 2, y: f.y - 138, w: range, h: 138 };
+      for (const enemy of state.enemies) {
+        const width = 68 * enemy.cfg.scale;
+        const height = enemyBodyHeight(enemy);
+        if (enemy.hp <= 0 || !Logic.rectsOverlap(burst, { x: enemy.x - width / 2, y: enemy.y - height, w: width, h: height })) continue;
+        damageEnemy(enemy, f.damage, 40, Math.sign(enemy.x - p.x) || p.facing, false, 'ranged');
+      }
+      spawnEffect('', x, f.y - 42, 'garden-burst ' + f.season, range);
+      spawnEffect(dash ? '枫刃 · 冲刺恢复' : '莲浪', p.x, p.y - 155, 'combat-text sonic');
+    }
+    sound('jump');
+  }
+
   function startScreen(index) {
+    showFeature(index);
     state.screenIndex = index;
     state.screenCleared = false;
     state.levelPhase = 'combat';
@@ -2103,7 +2247,7 @@
     const pacing = state.levelFlow.pacing || DATA.level;
     if (screen.boss) {
       state.levelPhase = 'boss';
-      stageLabel.textContent = '奶康';
+      stageLabel.textContent = state.levelFlow.encounter.title;
       state.spawnQueue = [{ boss: true, at: state.time + pacing.batchDelay }];
       return;
     }
@@ -2244,8 +2388,8 @@
       const clearHeal = DATA.level.clearHealRatio;
       if (clearHeal > 0) healPlayer(state.stats.maxHp * clearHeal);
       if (state.screenIndex === screens.length - 2) {
-        stageLabel.textContent = '前往奶康';
-        announceWave('前方就是奶康');
+        stageLabel.textContent = '前往' + state.levelFlow.guardian.name;
+        announceWave('前方就是' + state.levelFlow.guardian.name);
       } else {
         stageLabel.textContent = '本段清空，继续前进';
         announceWave('本段清空，继续前进');
@@ -2278,6 +2422,7 @@
     }
     if (state.status === 'playing' && touchHeld.get('KeyJ')) tryAttack();
     updatePlayer(dt);
+    useFeature('walk');
     // Auto heal from egg upgrade
     if (state.player.autoHealPerSec > 0 && state.status === 'playing') {
       state.player.hp = Math.min(state.stats.maxHp,
@@ -2309,7 +2454,50 @@
     if (element.textContent !== text) element.textContent = text;
   }
 
+  let drawnPlan = null;
+  function renderSignature(boss) {
+    const plan = boss.plan;
+    const interval = plan.interval || 0;
+    const first = boss.releases === 0;
+    const duration = first ? plan.windup : interval;
+    const left = plan.windup + boss.releases * interval - boss.actionTimer;
+    const recovery = boss.actionTimer - plan.windup - (plan.count - 1) * interval;
+    const ratio = boss.actionResolved
+      ? Math.max(0, 1 - recovery / DATA.boss.counterDuration)
+      : 1 - left / duration;
+    bossCue.hidden = false;
+    bossCue.dataset.counter = String(boss.actionResolved);
+    bossCue.style.setProperty('--cast', ratio);
+    const number = plan.count > 1 ? ' ' + (boss.releases + 1) + '/' + plan.count : '';
+    setHudText(bossCue, boss.actionResolved ? '反击！伤害 +35%' : plan.title + number + ' · ' + plan.cue);
+    bossZones.hidden = recovery > .32 || !plan.zones.length;
+    if (bossZones.hidden) return;
+    if (plan !== drawnPlan) {
+      drawnPlan = plan;
+      bossZones.dataset.kind = plan.kind;
+      bossZones.style.top = DATA.arena.groundY + 'px';
+      bossZones.innerHTML = plan.zones.map(z =>
+        `<div class="cast-zone${z.safe ? ' safe' : ''}" style="left:${z.left}px;width:${z.right - z.left}px;--dx:${boss.actionStartX - (z.x || 0)}px"><i></i></div>`
+      ).join('');
+    }
+    const t = Math.min(1, boss.actionTimer / plan.windup);
+    bossZones.style.setProperty('--cast', t);
+    if (plan.kind === 'berry') {
+      const flight = Math.max(0, (t - .36) / .64);
+      bossZones.style.setProperty('--flight', flight);
+      bossZones.style.setProperty('--lift', (-130 * (1 - flight) - 210 * Math.sin(flight * Math.PI)) + 'px');
+    }
+    bossZones.classList.toggle('impact', boss.actionResolved);
+  }
+
   function renderBossWarning(boss) {
+    if (boss?.hp > 0 && boss.plan) {
+      bossPath.hidden = true;
+      renderSignature(boss);
+      return;
+    }
+    bossZones.hidden = true;
+    bossCue.dataset.counter = 'false';
     const cue = boss && Logic.bossWarning(boss, bossBounds());
     if (!cue) {
       if (!bossCue.hidden) bossCue.hidden = true;
@@ -2349,6 +2537,9 @@
     renderBossWarning(state.boss);
     if (state.boss && state.boss.hp > 0) {
       bossBar.classList.add('visible');
+      const frost = state.boss.ward && state.boss.shield > 0;
+      setHudText(bossName, state.boss.cfg.name + (frost ? ' · 冰甲 ' + Math.ceil(state.boss.shield)
+        + '　躲开红区可破冰' : state.boss.phase2 ? ' · 狂暴' : ''));
       bossFill.style.width = `${Math.max(0, state.boss.hp / state.boss.maxHp) * 100}%`;
     } else {
       bossBar.classList.remove('visible');
@@ -2457,6 +2648,7 @@
       <div class="result-card">
         <i class="reaction rest" aria-hidden="true"></i>
         <h2>游戏已暂停</h2>
+        ${state.levelFlow ? `<p>${state.levelFlow.chapter.feature.label} · ${state.levelFlow.chapter.feature.hint}</p><p>${state.levelFlow.guardian.name} · ${state.levelFlow.guardian.tip}</p>` : ''}
         <div class="result-actions">
           <button id="resumeButton" class="primary-button">继续游戏</button>
           <button id="pauseHelp" class="primary-button ghost">玩法说明</button>
@@ -2498,7 +2690,7 @@
         <h2>奶家人的奇妙冒险</h2>
         <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 挥拳三连（普攻），空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
         <p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。点右上角「设置」可在方向键与虚拟摇杆之间切换；设置中直接拖动按钮即可自由摆放位置，点选某个按钮后可单独调节它的大小与透明度。</p>
-        <p>击杀敌人获得经验，升级时三选一强化。每局可换一批（R），凑齐搭配后自动生效，在暂停菜单查看。闯关模式逐段清怪后挑战奶康；无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
+        <p>击杀敌人获得经验，升级时三选一强化。每局可换一批（R），凑齐搭配后自动生效，在暂停菜单查看。闯关模式逐段清怪后挑战本章首领。首领蓄力时减伤，收招后攻击可多打 35% 伤害。无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
         <p>敌方机制：豆脚被近战击倒会减速奶娃（远程击杀不触发）；奶豆治疗、肥嘟嘟加攻、牛来套盾附近敌人；噜噜投掷橘子；唐包降智光环持续扣血且无视受击无敌帧；咕咕嘎嘎半血后转近战狂暴；奶康发射降维子弹（可起跳躲避）并召唤援军。</p>
         <p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p>
         <div class="result-actions"><button id="helpClose" class="primary-button">知道了</button></div>

@@ -547,3 +547,186 @@ body:not(.touch-settings-open) .touch-controls :is(.touch-btn,.touch-joystick).o
   opacity: min(.43, var(--ctrl-opacity));
 }
 .hud-center .boss-bar { width: 420px; margin-top: 18px; }
+
+/* Each new guardian frame is anchored at (224,356) on a 448 × 360 canvas. */
+.enemy.guardian .enemy-figure img {
+  position: absolute;
+  width: auto;
+  height: 100%;
+  bottom: -1.11%;
+  left: 50%;
+  translate: -50% 0;
+  max-width: none;
+}
+.enemy.guardian.windup img { animation: none; }
+.enemy.guardian::before {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  left: -15%;
+  width: 130%;
+  height: 22px;
+  background: radial-gradient(ellipse, #321c136b, transparent 70%);
+}
+.enemy.boss .enemy-hp { display: none; }
+#bossName { font: 400 21px var(--display); }
+#bossCue[data-counter="true"] { color: #ffffdc; background: #206340; }
+#bossCue[data-counter="true"]::after { background: #aeef66; }
+.shockwave.tide {
+  width: 120px;
+  height: 72px;
+  background:
+    radial-gradient(ellipse at 35% 100%, transparent 40%, #d6ffff 44%, transparent 53%),
+    radial-gradient(ellipse at 65% 100%, transparent 36%, #9fffff 40%, transparent 55%),
+    radial-gradient(ellipse at 50% 100%, white 5%, #4cf2fa 35%, #1491c5 58%, transparent 65%);
+  filter: drop-shadow(0 4px 3px #056396);
+}
+#bossZones { position: absolute; z-index: 1; pointer-events: none; }
+.cast-zone {
+  position: absolute;
+  bottom: -22px;
+  height: 48px;
+  border-radius: 50%;
+  background: #cb352779;
+  border: 4px solid #fff0a5;
+  outline: 3px solid #af302c;
+}
+.cast-zone::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #f63b24;
+  border-radius: inherit;
+  transform: scale(var(--cast));
+}
+.cast-zone i {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  width: 76px;
+  height: 76px;
+  margin-left: -38px;
+  filter: drop-shadow(0 3px 2px #742516aa);
+}
+#bossZones[data-kind="berry"] i {
+  background: url("../assets/guardians/spring.webp") center / contain no-repeat;
+  opacity: min(1, var(--flight) * 15);
+  transform: translate(calc(var(--dx) * (1 - var(--flight))), var(--lift)) rotate(calc(380deg * var(--flight)));
+}
+#bossZones[data-kind="ice"] .cast-zone { background: #9cf9ff66; outline-color: #075490; }
+#bossZones[data-kind="ice"] i {
+  height: 195px;
+  width: 92px;
+  margin-left: -46px;
+  transform: translateY(calc(-335px * (1 - var(--cast) * var(--cast) * var(--cast))));
+  background: linear-gradient(85deg, #1577b9, #bdfbff 43%, white 44% 53%, #42bff4 54%, #2860b5);
+  clip-path: polygon(50% 100%, 4% 21%, 29% 0, 69% 0, 96% 21%);
+}
+#bossZones[data-kind="maple"] .cast-zone {
+  height: 34px;
+  bottom: -16px;
+  border-radius: 8px;
+  background: repeating-linear-gradient(120deg, #d74727 0 12px, #f79749 12px 24px);
+}
+#bossZones[data-kind="maple"] .cast-zone::before {
+  inset: auto -4px 0;
+  height: 260px;
+  background: linear-gradient(transparent, #ed57268c);
+  transform-origin: 50% 100%;
+  transform: scaleY(var(--cast));
+}
+#bossZones[data-kind="maple"] .safe {
+  z-index: 1;
+  background: #228457;
+  border-color: #ffffff;
+  outline-color: #125434;
+}
+#bossZones[data-kind="maple"] .safe::before {
+  background: linear-gradient(transparent, #aeff71b0);
+  border-inline: 4px dashed #fffbc5;
+  transform: none;
+}
+.safe i {
+  bottom: 160px;
+  background: url("../assets/guardians/autumn.webp") center / contain no-repeat;
+  filter: hue-rotate(95deg) drop-shadow(0 2px 2px #124f28);
+}
+#bossZones.impact .cast-zone:not(.safe) { box-shadow: 0 -34px 45px #ffb348db; }
+#bossZones.impact[data-kind="maple"] .cast-zone:not(.safe)::before {
+  background: url("../assets/guardians/autumn.webp") center / 84px 84px repeat-x, linear-gradient(transparent, #ef491fcc);
+}
+@media (prefers-reduced-motion: reduce) {
+  #bossZones[data-kind="berry"] i, #bossZones[data-kind="ice"] i { transform: translateY(-170px); }
+}
+
+/* Pickups use world coordinates. The text sits on the road below the feet. */
+#seasonFeature {
+  position: absolute;
+  z-index: 1;
+  width: 0;
+  height: 0;
+  text-align: center;
+  pointer-events: none;
+}
+#seasonFeature::before {
+  content: "";
+  position: absolute;
+  bottom: -13px;
+  left: -65px;
+  width: 130px;
+  height: 31px;
+  border-radius: 50%;
+  border: 3px solid #fffbcb;
+  background: radial-gradient(ellipse, #ffec79, #f6911e55);
+  box-shadow: 0 0 0 2px #a56d24, 0 0 15px #ffefac;
+}
+#seasonFeature img {
+  position: absolute;
+  bottom: 5px;
+  left: -36px;
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 4px 2px #77382770);
+}
+#seasonFeature[data-season="winter"] img { bottom: 28px; height: 90px; width: 90px; left: -45px; filter: drop-shadow(0 1px 10px #ffcd59); }
+#seasonFeature[data-season="summer"] img { width: 114px; height: 114px; bottom: -4px; left: -57px; }
+#seasonFeature[data-season="summer"]::before { width: 196px; left: -98px; background: #48cedbcc; box-shadow: 0 0 0 2px #397c98; }
+#seasonFeature span {
+  position: absolute;
+  white-space: nowrap;
+  left: 0;
+  transform: translateX(-50%);
+  top: 22px;
+  font: 400 22px var(--display);
+  color: #fffce2;
+  padding: 4px 13px;
+  background: #2e5c36e6;
+  border: 2px solid #fff4c6;
+  border-radius: 10px;
+}
+.enemy.frozen img { filter: drop-shadow(0 0 8px #4fceff) saturate(.35) brightness(1.25); }
+.enemy.frozen .enemy-figure::after {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  background: linear-gradient(120deg, #57c1ff9e 0 30%, #ffffffaf 30% 38%, #69dbff6b 38%);
+  clip-path: polygon(0 80%, 8% 17%, 60% 0, 100% 22%, 94% 97%, 24% 99%);
+}
+.garden-burst {
+  position: absolute;
+  height: 90px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse, transparent 47%, #ffffffb5 55%, #21d8fdcc 61%, transparent 72%);
+  animation: gardenBurst .55s ease-out forwards;
+  pointer-events: none;
+}
+.garden-burst.autumn { background: url("../assets/guardians/autumn.webp") center / 80px 80px repeat-x; }
+@keyframes gardenBurst {
+  from { transform: translate(-50%, -50%) scale(.2, .45); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(1, 1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garden-burst { display: none; }
+  .enemy.boss.windup img, .stage.boss-phase2::after, .shockwave { animation: none; }
+}

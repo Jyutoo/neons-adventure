@@ -98,10 +98,17 @@
             summonAdds: [...DATA.boss.summon.adds],
             shootDamage: DATA.boss.shoot.damage
           };
+      const chapter = L.chapters[Math.floor(step / 3)];
+      const guardian = isFirst ? DATA.boss : DATA.guardians[chapter.season];
       return {
         index,
         encounter,
-        chapter: L.chapters[Math.floor(step / 3)],
+        chapter,
+        guardian: {
+          ...guardian,
+          image: guardian.art ? 'assets/guardians/' + guardian.art + '.webp' : DATA.boss.image,
+          tip: index === 12 ? '半血后四季连招，躲开红区震碎冰甲。' : guardian.tip || '跳过降维子弹，留意冲锋路线。'
+        },
         screens,
         pacing,
         bossMods,
@@ -173,6 +180,67 @@
       return { chain, healthy, stars: 1 + Number(chain) + Number(healthy) };
     }
 
+    function chapterFeature(flow, index) {
+      if (flow.screens[index].boss) return null;
+      const { season, feature } = flow.chapter;
+      return {
+        ...feature, season, used: false,
+        x: index * DATA.level.screenWidth + (index % 2 === 0 ? 810 : 640),
+        y: DATA.arena.groundY
+      };
+    }
+
+    function featureContact(f, player, trigger, boxes) {
+      if (!f || f.used || f.trigger !== trigger) return false;
+      if (trigger === 'fire') {
+        const lantern = { x: f.x - 30, y: f.y - 110, w: 60, h: 75 };
+        return boxes.some(box => box && rectsOverlap(box, lantern));
+      }
+      return Math.abs(f.x - player.x) <= f.radius && (player.onGround ||
+        (trigger === 'dash' && verticalOverlap(player.y, 128, f.y, 100)));
+    }
+
+    // Lock the footprint at cast start. Rendering and impact read the same zones.
+    function signaturePlan(level, phase2, turn, targetX, bounds) {
+      const guardian = DATA.guardians[DATA.level.chapters[Math.floor((level - 1) / 3)].season];
+      const kind = level === 12 && phase2
+        ? DATA.boss.echoes[turn % DATA.boss.echoes.length] : guardian.signature;
+      const skill = DATA.signatures[kind];
+      const { min, max } = bounds;
+      const zones = [];
+      const hard = phase2 || level % 3 === 0;
+      const radius = skill.radius;
+      const mark = x => zones.push({ left: x - radius, right: x + radius, x });
+      let count = 1;
+      if (kind === 'maple') {
+        const width = phase2 ? 92 : radius;
+        const x = targetX + (targetX < (min + max) / 2 ? 198 : -198);
+        zones.push({ left: min, right: x - width }, { left: x - width, right: x + width, safe: true },
+          { left: x + width, right: max });
+      } else if (kind === 'tide') {
+        count = hard ? (phase2 && level === 6 ? 3 : 2) : 1;
+      } else {
+        mark(targetX);
+        if (kind === 'ice' || (kind === 'berry' && phase2)) {
+          const spacing = kind === 'berry' ? 360 : (hard ? 305 : 365);
+          for (const dir of [-1, 1]) {
+            const x = targetX + dir * spacing;
+            if (x >= min && x <= max) mark(x);
+          }
+        }
+      }
+      return {
+        ...skill, kind, zones, count,
+        damage: Math.round(skill.damage * (level === 12 ? 1.25 : 1)),
+        windup: skill.windup - (phase2 ? .1 : 0)
+      };
+    }
+
+    function signatureHits(plan, x, y) {
+      return plan.zones.some(z => !z.safe && x >= z.left && x <= z.right)
+        && verticalOverlap(y, 128, DATA.arena.groundY, plan.height);
+    }
+
     // Mark the path of the boss centre, not a second damage hitbox.
     function bossWarning(boss, bounds) {
       if (!boss.action || boss.hp <= 0 || boss.actionResolved || boss.actionTimer >= boss.windup) return null;
@@ -189,7 +257,7 @@
       return warning;
     }
 
-    return { getUpgradeMultiplier, modeBUpgrades, bossWarning, victoryStars, xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
+    return { getUpgradeMultiplier, modeBUpgrades, chapterFeature, featureContact, signaturePlan, signatureHits, bossWarning, victoryStars, xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
   }
 
   if (typeof module === 'object' && module.exports) module.exports = createLogic(require('./action-data.js'));

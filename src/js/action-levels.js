@@ -100,7 +100,7 @@ function renderLevelPreview() {
   const progress = loadProgress();
   const isCleared = (progress.actionCleared || []).includes(selectedLevel);
   const firstClear = !isCleared;
-  const { chapter, screens, encounter } = ActionLogic.levelConfig(selectedLevel);
+  const { chapter, screens, encounter, guardian } = ActionLogic.levelConfig(selectedLevel);
   preview.style.setProperty('--chapter-art', `url("../${chapter.image}")`);
   const combatSegments = screens.filter(screen => !screen.boss).length;
   const reward = firstClear
@@ -118,10 +118,12 @@ function renderLevelPreview() {
         }).join('')}</div>
         <span>${encounter.tip}</span>
       </div>
-      <p class="preview-desc">${isCleared ? '已通关 · ' : ''}${combatSegments} 段战斗 + 奶康 Boss 战</p>
+      <p class="feature-tip"><img src="assets/guardians/${chapter.season}.webp" alt="">${chapter.feature.hint}</p>
+      <p class="preview-desc">${isCleared ? '已通关 · ' : ''}${combatSegments} 段战斗 + ${guardian.name} · ${guardian.tip}</p>
       <p class="preview-reward">${firstClear ? '首通奖励' : '重复通关奖励（30%）'}：<strong>+${reward} 奶币</strong> · 奶币余额 ${progress.milkCoin || 0}</p>
     </div>
     <div class="preview-action">
+      <img class="guardian-preview" src="${guardian.image}" alt="${guardian.name}">
       <button id="startButton" class="primary-button">${isCleared ? '再次闯关' : '开始闯关'}</button>
     </div>
   `;

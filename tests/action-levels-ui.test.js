@@ -12,13 +12,13 @@ function bootLevels(progress = {}) {
   });
 }
 
-for (const [level, segments] of [[1, 2], [5, 3], [9, 4], [12, 5]]) {
+for (const [level, segments, boss] of [[1, 2, '奶康'], [3, 3, '莓罐熊'], [5, 3, '荷笠蛙'], [9, 4, '枫扇狐'], [12, 5, '奶康']]) {
   test(`level ${level} preview reports ${segments} combat segments and the boss`, () => {
     const page = bootLevels({ endlessBest: { wave: 36 } });
     page.global.selectLevel(level);
     const preview = page.nodes.get('levelPreview').innerHTML;
     assert.match(preview, new RegExp(`${segments} 段战斗`));
-    assert.match(preview, /奶康/);
+    assert.match(preview, new RegExp(boss));
   });
 }
 

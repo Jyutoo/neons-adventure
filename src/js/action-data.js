@@ -6,10 +6,14 @@
       starGoals: { combo: 8, healthRatio: 0.6 },
       maxLevel: 12,
       chapters: [
-        { name: '草莓牧场', image: 'assets/chapters/meadow.webp', season: 'spring' },
-        { name: '水车茶坊', image: 'assets/chapters/canal.webp', season: 'summer' },
-        { name: '红枫廊桥', image: 'assets/chapters/maple.webp', season: 'autumn' },
-        { name: '雪夜云宫', image: 'assets/chapters/moon.webp', season: 'winter' }
+        { name: '草莓牧场', image: 'assets/chapters/meadow.webp', season: 'spring',
+          feature: { trigger: 'walk', label: '拾莓回血', hint: '受伤后靠近草莓，回复 24 生命。', heal: 24, radius: 62 } },
+        { name: '水车茶坊', image: 'assets/chapters/canal.webp', season: 'summer',
+          feature: { trigger: 'jump', label: '踏荷起跳', hint: '站在荷花上跳起，清除飞弹并震伤周围敌人。', range: 390, damage: 88, radius: 98 } },
+        { name: '红枫廊桥', image: 'assets/chapters/maple.webp', season: 'autumn',
+          feature: { trigger: 'dash', label: '冲刺穿叶', hint: '冲过枫叶，横扫前方并立即恢复冲刺。', range: 510, damage: 160, radius: 78 } },
+        { name: '雪夜云宫', image: 'assets/chapters/moon.webp', season: 'winter',
+          feature: { trigger: 'fire', label: '音波点灯', hint: '用音波击中灯笼，清弹并冻住场上敌人 2.6 秒。', seconds: 2.6 } }
       ],
       encounters: [
         { title: '牧场初遇', lead: ['basic', 'basic', 'basic'], tip: '奶豆会互相治疗，集中攻击一只。' },
@@ -150,6 +154,18 @@
       spitter: { name: '噜噜', image: 'assets/enemies/lulu.png', hp: 72, speed: 52, damage: 10, range: 280, interval: 2.2, windup: 0.45, xp: 14, knockbackResist: 1, scale: 1, ranged: { range: 280, interval: 2.2, windup: 0.45, shotSpeed: 330 } },
       elite: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 340, speed: 52, damage: 18, range: 70, interval: 1.4, windup: 0.5, xp: 35, knockbackResist: 0.35, scale: 1.3, ranged: { range: 300, interval: 2.0, windup: 0.45, shotSpeed: 350, damageMul: 0.55 }, phase2At: 0.5, phase2SpeedMul: 1.55, phase2IntervalMul: 0.75 }
     },
+    guardians: {
+      spring: { name: '莓罐熊', art: 'bear', signature: 'berry', tip: '离开莓酱落点，等它收罐再打。' },
+      summer: { name: '荷笠蛙', art: 'frog', signature: 'tide', tip: '水波逼近再跳，落地准备下一跳。' },
+      autumn: { name: '枫扇狐', art: 'fox', signature: 'maple', tip: '扇风会扫过全场，躲进标有叶子的空隙。' },
+      winter: { name: '奶康', signature: 'ice', tip: '冰柱锁定后走到缝隙里，别只靠跳跃。' }
+    },
+    signatures: {
+      berry: { title: '莓酱飞罐', cue: '走出红圈', windup: 1.2, damage: 24, radius: 112, height: 96 },
+      tide: { title: '叠浪掌', cue: '逐浪起跳', windup: 1.1, damage: 21, interval: 1.12, speed: 450 },
+      maple: { title: '千叶扇', cue: '进入绿叶区', windup: 1.35, damage: 34, radius: 130, height: 560 },
+      ice: { title: '落冰阵', cue: '避开冰柱', windup: 1.25, damage: 38, radius: 94, height: 560 }
+    },
     boss: {
       name: '奶康',
       image: 'assets/enemies/naikang.png',
@@ -159,6 +175,13 @@
       knockbackResist: 0.15,
       scale: 1.8,
       attackInterval: 2.2,
+      // A breakable second bar, only in the winter campaign.
+      frostWard: { 10: .32, 11: .5, 12: .85 },
+      wardBreak: .32,
+      echoes: ['maple', 'berry', 'tide', 'ice'],
+      guardMul: .38,
+      counterMul: 1.35,
+      counterDuration: 1.55,
       phase2At: 0.5,
       phase2SpeedMul: 1.2,
       phase2IntervalMul: 0.8,

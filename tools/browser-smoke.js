@@ -1156,6 +1156,57 @@ async function main() {
       await cdp.evaluate('ProgressStore.update(p => { p.endlessBest.wave = 0; })');
     });
 
+    await step('四季机关、首领换帧与安全区', async () => {
+      await cdp.viewport(844, 390);
+      await cdp.navigate(`${base}/action-levels.html`);
+      await cdp.evaluate('ProgressStore.update(p => { p.endlessBest.wave = 33; })');
+      await cdp.navigate(`${base}/action-levels.html`);
+      for (const level of [3, 6, 9, 12]) {
+        const ok = await cdp.evaluate(`(async () => {
+          selectLevel(${level});
+          const art = document.querySelector('.guardian-preview');
+          await art.decode();
+          const r = document.querySelector('#startButton').getBoundingClientRect();
+          return art.naturalWidth > 0 && document.elementFromPoint(r.x+r.width/2, r.y+r.height/2)?.id === 'startButton';
+        })()`);
+        must(ok, '首领选关预览或开始按钮异常');
+      }
+      for (const level of [3, 6, 9, 12]) {
+        await cdp.navigate(`${base}/action.html?mode=level&level=${level}`);
+        const ok = await cdp.evaluate(`(async () => {
+          const a = window.__nailong, s = a.state;
+          const feature = document.querySelector('#seasonFeature img');
+          const end = s.levelFlow.screens.length - 1;
+          s.sound = false;
+          s.status = 'paused';
+          await feature.decode();
+          if (!feature.src.includes(s.feature.season + '.webp')) return false;
+          a.startScreen(end);
+          s.player.x = end * 1280 + 395;
+          s.cameraX = end * 1280;
+          s.spawnQueue = [];
+          const b = a.spawnBoss();
+          for (let i = 0; i < 65; i++) a.update(1/60);
+          a.renderFrame();
+          const sprite = document.querySelector('.enemy.boss img');
+          await sprite.decode();
+          if (b.cfg.art && (!sprite.src.endsWith('-ready.webp') || sprite.naturalWidth !== 448)) return false;
+          const cue = document.querySelector('#bossCue');
+          if (!cue.textContent.includes(b.plan.title) || !document.querySelector('#seasonFeature').hidden) return false;
+          if (b.plan.kind === 'maple') {
+            const r = document.querySelector('#bossZones .safe').getBoundingClientRect();
+            if (r.width < 50 || r.top < 0 || r.bottom > innerHeight) return false;
+          }
+          for (let i = 0; i < 67; i++) a.update(1/60);
+          await sprite.decode();
+          return !b.cfg.art || sprite.src.endsWith('-cast.webp');
+        })()`);
+        must(ok, `第 ${level} 关机关或首领帧异常`);
+        noErrors(cdp, '首领换帧');
+      }
+      await cdp.evaluate('ProgressStore.update(p => { p.endlessBest.wave = 0; })');
+    });
+
     await step('切出暂停、保存失败重试与横版连续闯关', async () => {
       await cdp.viewport(844, 390);
       await cdp.navigate(`${base}/game.html`);

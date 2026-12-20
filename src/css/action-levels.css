@@ -316,3 +316,26 @@ html.landscape-mode .primary-button { min-width: 132px; min-height: 36px; paddin
 html.landscape-mode .preview-title strong { font-size: 14px; }
 html.landscape-mode .preview-tip { margin: 2px 0; font-size: 11px; }
 html.landscape-mode .vanguard img { width: 23px; height: 24px; }
+
+.preview-action { position: relative; }
+.guardian-preview {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 2%;
+  width: 92%;
+  height: 145px;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 7px 5px #45331b4d);
+  pointer-events: none;
+}
+html.landscape-mode .guardian-preview { bottom: 100%; }
+@media (max-width: 780px) {
+  html:not(.landscape-mode) .guardian-preview { display: none; }
+}
+
+.feature-tip { display: flex; align-items: center; gap: 7px; margin: 2px 0 6px; font-size: 14px; color: var(--ink); }
+.feature-tip img { width: 27px; height: 27px; }
+html.landscape-mode .feature-tip { margin: 1px 0; gap: 5px; font-size: 11px; }
+html.landscape-mode .feature-tip img { width: 19px; height: 19px; }
+html.landscape-mode .guardian-preview { height: clamp(50px, calc(var(--vl-height) * .17), 84px); }
