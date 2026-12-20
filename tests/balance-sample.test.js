@@ -21,3 +21,17 @@ test('相同输入可复现完整对局的结算，未注入胜利', () => {
     assert.equal(first.reward, first.status === 'won' ? 50 : 0);
   }
 });
+
+test('单模式路线不使用另一种玩法的货币和解锁，主动打法输入可复现', () => {
+  const later = sample.build(12, 'tower');
+  assert.equal(later.budget, 3575);
+  assert.ok(later.cost <= later.budget);
+  const actionOnly = sample.build(12, 'action');
+  assert.equal(actionOnly.budget, 3575);
+  assert.ok(actionOnly.cost < later.cost);
+  const options = { solo: true, tactics: true };
+  const a = sample.play('action', 3, 1234, options);
+  assert.equal(a.cost, 100);
+  assert.deepEqual(a, sample.play('action', 3, 1234, options));
+  assert.ok(Number.isFinite(a.bossDamage) && a.status !== 'playing');
+});

@@ -6,12 +6,14 @@ const Store = require('../src/js/progress');
 const Economy = require('../src/js/economy');
 const seeds = [1234, 151, 42, 4271, 83, 51, 611, 72];
 
-function build(level) {
+// --solo spends just this mode's previous clears. --tactics prioritizes an
+// early producer and reacts to visible cues; neither flag changes the game.
+function build(level, route) {
   const save = createStorage();
   const p = Store.defaultProgress();
   for (let i = 1; i < level; i++) {
-    Economy.settleTowerLevel(p, i, true);
-    Economy.settleActionLevel(p, i);
+    if (route !== 'action') Economy.settleTowerLevel(p, i, true);
+    if (route !== 'tower') Economy.settleActionLevel(p, i);
   }
   const budget = p.milkCoin;
   const early = { egg: 1, ox: 1 };
@@ -29,7 +31,7 @@ function build(level) {
   return { save, budget, cost: budget - p.milkCoin };
 }
 
-function move(api, events) {
+function move(api, events, tactics) {
   const s = api.state;
   if (s.status === 'upgrading') {
     const priority = ['milk', 'power', 'vamp', 'combomaster', 'breath', 'deepbreath', 'ironhead'];
@@ -43,11 +45,31 @@ function move(api, events) {
     .sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
   const dx = enemy ? enemy.x - p.x : s.levelPhase === 'advance' ? 300 : 0;
   api.releaseTouch(1);
-  if (Math.abs(dx) > 66 || dx * p.facing < 0) api.pressTouch(dx > 0 ? 'ArrowRight' : 'ArrowLeft', 1);
-  if (!enemy) return;
   function tap(key) {
     api.pressTouch(key, 2);
     api.releaseTouch(2);
+  }
+  const plan = s.boss?.plan;
+  if (tactics && plan && !s.boss.actionResolved && s.boss.actionTimer > .25) {
+    if (plan.kind === 'tide') {
+      const until = plan.windup + s.boss.releases * plan.interval - s.boss.actionTimer;
+      if (Math.abs(dx) < 125 && until < .18 && p.onGround) tap('Jump');
+    } else {
+      const gap = plan.zones.find(z => z.safe);
+      const danger = plan.zones.find(z => !z.safe && p.x >= z.left && p.x <= z.right);
+      if (gap || danger) {
+        const pivot = s.screenIndex * 1280 + 640;
+        const goal = gap ? (gap.left + gap.right) / 2 : danger.x > pivot ? danger.left - 30 : danger.right + 30;
+        if (Math.abs(goal - p.x) > 16) api.pressTouch(goal > p.x ? 'ArrowRight' : 'ArrowLeft', 1);
+      }
+      return;
+    }
+  }
+  if (Math.abs(dx) > 66 || dx * p.facing < 0) api.pressTouch(dx > 0 ? 'ArrowRight' : 'ArrowLeft', 1);
+  if (!enemy) return;
+  if (tactics && s.feature && !s.feature.used && Math.abs(p.x - s.feature.x) <= 78) {
+    if (s.feature.trigger === 'dash') tap('Dash');
+    if (s.feature.trigger === 'jump') tap('Jump');
   }
   if (Math.abs(dx) < 225) tap('KeyL');
   if (Math.abs(dx) < 99) tap('KeyK');
@@ -56,7 +78,7 @@ function move(api, events) {
       s.enemyShots.some(w => Math.abs(w.x - p.x) < 100)) tap('Jump');
 }
 
-function plant(api) {
+function plant(api, tactics) {
   const g = api.game;
   for (const drop of g.custards.slice()) api.collectCustard(drop.id);
   const occupied = (row, col) => g.plants.some(p => p.row === row && p.col === col);
@@ -68,6 +90,16 @@ function plant(api) {
     x: Math.min(...g.zombies.filter(z => z.row === row && !z.dying).map(z => z.x),
       g.queue[0]?.row === row ? 1250 : 2000)
   })).sort((a, b) => a.x - b.x);
+  if (tactics) {
+    const warning = g.zombies.find(z => z.cast && z.cast.at - g.time < 2.6);
+    if (warning) api.useCell(warning.cast.row, warning.cast.col);
+    else if (g.garden?.season === 'summer' && g.time >= g.gardenReadyAt && rows[0].x < 585) api.useCell(rows[0].row, 7);
+    if (!g.placed) return place('egg', 2, 0);
+    // With a safe front, invest in income before building a second shooter.
+    const free = rows.slice().reverse().find(r => !occupied(r.row, 0));
+    if (free && rows.every(r => r.x > 790 || occupied(r.row, 2)) && rows[0].x > 530)
+      return place('egg', free.row, 0);
+  }
   const urgent = rows.find(r => r.x < 1100 && !occupied(r.row, 2));
   if (urgent) return place('snake', urgent.row, 2);
   const egg = rows.find(r => !occupied(r.row, 0));
@@ -78,8 +110,8 @@ function plant(api) {
   }
 }
 
-function play(mode, level, seed) {
-  const { save, cost } = build(level);
+function play(mode, level, seed, { solo = false, tactics = false } = {}) {
+  const { save, cost } = build(level, solo ? mode : undefined);
   const initial = Store.load(save).milkCoin;
   const tower = mode === 'tower';
   const events = {};
@@ -100,34 +132,39 @@ function play(mode, level, seed) {
   if (tower) api.startLevel(level);
   let bossTime = 0;
   let bossSeen = false;
+  let bossDamage = 0;
   for (let frame = 0; frame < 30 * (tower ? 700 : 360); frame++) {
     if (tower) {
       if (s.state !== 'running') break;
-      if (frame % 15 === 0) plant(api);
+      if (frame % 15 === 0) plant(api, tactics);
     } else {
       if (s.status === 'upgrading') { move(api, events); continue; }
       if (s.status !== 'playing') break;
-      if (frame % 3 === 0) move(api, events);
+      if (frame % 3 === 0) move(api, events, tactics);
       if (s.boss?.hp > 0) { bossTime += 1 / 30; bossSeen = true; }
     }
     now += 1000 / 30;
+    const before = bossSeen ? s.player.hp + s.player.shield : 0;
     api.update(1 / 30);
+    if (bossSeen) bossDamage += Math.max(0, before - s.player.hp - s.player.shield);
   }
   const progress = Store.load(save);
   return {
-    mode, level, seed, cost, status: tower ? s.state : s.status, seconds: Math.round(s.time),
+    mode, level, seed, cost, solo, tactics, status: tower ? s.state : s.status, seconds: Math.round(s.time),
     kills: s.kills, reward: progress.milkCoin - initial, stars: progress.stars[mode][level] || 0,
     ...(tower ? { lost: s.lostPlants, rescues: s.autoLaughs } :
-      { hp: Math.round(s.player.hp), combo: s.combo.max, bossSeconds: bossSeen ? Math.round(bossTime * 10) / 10 : null })
+      { hp: Math.round(s.player.hp), shield: Math.round(s.player.shield), bossDamage: Math.round(bossDamage), combo: s.combo.max, bossSeconds: bossSeen ? Math.round(bossTime * 10) / 10 : null })
   };
 }
 
 if (require.main === module) {
-  const levels = process.argv.slice(2).map(Number);
+  const args = process.argv.slice(2);
+  const options = { solo: args.includes('--solo'), tactics: args.includes('--tactics') };
+  const levels = args.filter(a => a !== '--solo' && a !== '--tactics').map(Number);
   for (const level of levels.length ? levels : [1, 3, 6, 7, 9, 12]) {
     if (!Number.isInteger(level) || level < 1 || level > 12) throw Error('关卡范围 1–12');
     for (const seed of seeds) {
-      for (const mode of ['tower', 'action']) console.log(JSON.stringify(play(mode, level, seed)));
+      for (const mode of ['tower', 'action']) console.log(JSON.stringify(play(mode, level, seed, options)));
     }
   }
 }

@@ -27,6 +27,41 @@
   const ROWS = BOARD.rows;
   const COLS = BOARD.cols;
 
+  const GARDENS = [
+    { season: 'spring', name: '春日莓园', label: '莓垄丰收', hint: '莓垄上的奶蛋、奶猪产出加快 50%', rate: 1.5 },
+    { season: 'summer', name: '夏日荷塘', label: '荷塘涌泉', hint: '点荷花推开同行敌人，减速 6 秒', cooldown: 18, push: 120, slow: 6 },
+    { season: 'autumn', name: '秋日枫庭', label: '枫庭引风', hint: '点任意格引风，整列攻速提高 75%', cooldown: 9, rate: 1.75 },
+    { season: 'winter', name: '冬日梅园', label: '雪夜暖灯', hint: '驻守灯格，每波为同行补 90 点护盾', shield: 90, rate: 1.15 }
+  ];
+  const CHAPTER_ENDS = { 3: 'bear', 6: 'frog', 9: 'fox' };
+
+  function gardenColumn(level, row, windCol = 2) {
+    const season = GARDENS[Math.floor((level - 1) / 3)].season;
+    if (season === 'spring') return (row + level) % 2;
+    if (season === 'summer') return 7;
+    if (season === 'autumn') return windCol;
+    return 2;
+  }
+
+  function isGardenPlot(level, row, col, windCol) {
+    return col === gardenColumn(level, row, windCol) || (level >= 10 && col === 5);
+  }
+
+  function guardianTarget(enemy, plants, windCol) {
+    const row = enemy.row;
+    if (enemy.type === 'boss') {
+      const turn = enemy.frostCount || 0;
+      return { row: row + turn % 2, col: turn % 4 < 2 ? 2 : 5 };
+    }
+    if (enemy.type === 'frog') return { row, col: 7 };
+    if (enemy.type === 'fox') {
+      const col = (windCol + 2) % COLS;
+      return { row, col };
+    }
+    const front = plants.filter(p => p.row === row).sort((a, b) => b.col - a.col)[0];
+    return { row, col: front ? front.col : 2 };
+  }
+
   // 模式A 开局经济节奏：首份掉落 2 秒、之后每 6 秒；下落 75px/s 避免还没落地就过期。
   const PACING = Object.freeze({
     naturalDropStart: 2,
@@ -99,7 +134,11 @@
         if (type === 'brute' && types.includes('brute')) type = 'cone';
         types.push(type);
       }
-      // Boss only on level 12, last wave
+      // Replace one existing slot, preserving timing, lane rolls and brute counts.
+      if (CHAPTER_ENDS[level] && waveIndex === waveCount - 1) {
+        types[types.lastIndexOf('basic')] = CHAPTER_ENDS[level];
+      }
+      // The two-row final boss only appears in the last wave of level 12.
       if (level === 12 && waveIndex === waveCount - 1) types.push('boss');
       waves.push({ start: config.starts[waveIndex], interval: config.intervals[waveIndex], types });
     }
@@ -113,6 +152,7 @@
     if (level >= 4) types.push('jumper');
     if (level >= 5) types.push('spitter');
     if (level >= 6) types.push('brute');
+    if (CHAPTER_ENDS[level]) types.push(CHAPTER_ENDS[level]);
     if (level === MAX_LEVEL) types.push('boss');
     return types;
   }
@@ -186,6 +226,7 @@
   }
 
   const api = {
+    GARDENS, CHAPTER_ENDS, gardenColumn, isGardenPlot, guardianTarget,
     victoryStars, tickDamage, DRAGON_BURN,
     MAX_LEVEL,
     BOARD,

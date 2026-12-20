@@ -1156,6 +1156,40 @@ async function main() {
       await cdp.evaluate('ProgressStore.update(p => { p.endlessBest.wave = 0; })');
     });
 
+    await step('塔防节气格与章末反制', async () => {
+      await cdp.viewport(390, 844);
+      await cdp.navigate(`${base}/game.html`);
+      const result = await cdp.evaluate(`(async () => {
+        const a = window.__nailongTower, g = a.game;
+        ProgressStore.update(p => { p.highestCleared = 12; });
+        g.sound = false;
+        for (const [level, type] of [[3, 'bear'], [6, 'frog'], [9, 'fox'], [12, 'boss']]) {
+          a.startLevel(level);
+          a.spawnZombie(type, 2);
+          const boss = g.zombies.at(-1);
+          boss.x = 790;
+          boss.nextSkill = 0;
+          boss.skillCount = 2;
+          a.updateZombies(.01);
+          a.render();
+          const img = document.querySelector('#zombieLayer img');
+          await img.decode();
+          const mark = document.querySelector('#guardMark');
+          const name = document.querySelector('#towerBossName');
+          if (mark.hidden || !document.querySelector('.season-plot') ||
+              name.textContent !== a.ZOMBIES[type].name) return type + ' 首领或预警未出现';
+          const r = mark.getBoundingClientRect();
+          const cell = document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)?.closest('.cell');
+          if (!cell?.classList.contains('warn-plot')) return type + ' 预警格被遮挡';
+          cell.click();
+          if (boss.cast || !mark.hidden || boss.hp >= boss.maxHp) return type + ' 反制未生效';
+        }
+        return '';
+      })()`);
+      must(!result, result);
+      noErrors(cdp, '塔防章末反制');
+    });
+
     await step('四季机关、首领换帧与安全区', async () => {
       await cdp.viewport(844, 390);
       await cdp.navigate(`${base}/action-levels.html`);

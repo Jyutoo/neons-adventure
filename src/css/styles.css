@@ -982,3 +982,121 @@ html.landscape-mode .arrival { flex: none; margin-top: 3px; padding: 4px; gap: 4
 html.landscape-mode .arrival img { width: 24px; height: 32px; }
 html.landscape-mode .arrival strong { font-size: 12px; }
 html.landscape-mode .arrival span { font-size: 10px; margin-top: 0; }
+
+/* Chapter rules live above the board. Boss cues replace the legend, leaving
+   all five lanes visible and tappable throughout the last wave. */
+.garden-rule, .garden-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #375d37;
+}
+.garden-rule { margin: 6px 0; }
+.garden-state { white-space: nowrap; }
+.garden-state img, .garden-rule img { width: 25px; height: 25px; }
+.level-strip:has(.boss-hud.visible) .zombie-legend { display: none; }
+.level-strip .boss-hud {
+  position: static;
+  display: none;
+  transform: none;
+  width: auto;
+  flex: 0 1 300px;
+  background: #fff4d9;
+  border-color: #e1b97a;
+  box-shadow: none;
+  color: #8a3b20;
+  padding: 5px 10px;
+}
+.level-strip .boss-hud.visible { display: block; }
+.level-strip .boss-hud strong { font: 400 19px var(--display); letter-spacing: 0; }
+.level-strip .boss-hud span { color: #7d3d1a; font-size: 13px; font-weight: 750; }
+.boss-health-track { background: #e5d5aa; }
+@media (max-width: 1460px) {
+  .level-strip .zombie-legend { display: none; }
+}
+html.landscape-mode .garden-rule { margin: 1px 0; font-size: 10px; gap: 4px; }
+html.landscape-mode .garden-state { gap: 3px; font-size: 11px; }
+html.landscape-mode .garden-state img, html.landscape-mode .garden-rule img { width: 17px; height: 17px; }
+html.landscape-mode .level-strip:has(.boss-hud.visible) .garden-state { display: none; }
+html.landscape-mode .level-strip .boss-hud { flex: 0 1 220px; border: 0; padding: 0; background: none; }
+html.landscape-mode .level-strip .boss-hud strong { font-size: 13px; }
+html.landscape-mode .level-strip .boss-hud span { font-size: 10px; }
+html.landscape-mode .level-strip .boss-hud > div:first-child { margin-bottom: 1px; gap: 3px; white-space: nowrap; }
+html.landscape-mode .boss-health-track { height: 4px; }
+
+.board[data-season="spring"] { --plot-color: #ffc3c1; }
+.board[data-season="summer"] { --plot-color: #95f9f7; }
+.board[data-season="autumn"] { --plot-color: #ffd967; }
+.board[data-season="winter"] { --plot-color: #ffcb76; }
+.cell.season-plot::before, .cell.season-plot::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.cell.season-plot::before {
+  inset: 5%;
+  border-radius: 21%;
+  box-shadow: inset 0 0 0 2px var(--plot-color), inset 0 0 15px #fffff483;
+  background: radial-gradient(ellipse, var(--plot-color), transparent 80%);
+}
+.cell.season-plot::after {
+  width: 47%;
+  height: 48%;
+  top: 26%;
+  left: 26.5%;
+  background: var(--plot-art) center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px #66372c75);
+}
+.board[data-season="summer"] .cell.season-plot::before {
+  inset: 15% 4%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #bbecc7 20%, #53bfc8 60%, #348ea7);
+}
+.board[data-season="summer"] .cell.season-plot::after { width: 80%; left: 10%; height: 80%; top: 4%; }
+.board[data-season="summer"].plot-cooling .cell.season-plot::after { filter: grayscale(.85); opacity: .6; }
+.board[data-season="autumn"] .cell.season-plot::before {
+  inset: 0 3%;
+  border-radius: 0;
+  box-shadow: inset 2px 0 var(--plot-color), inset -2px 0 var(--plot-color);
+  background: linear-gradient(90deg, #fdb83688, #fff8af99, #fdb83688);
+}
+#guardMark {
+  position: absolute;
+  z-index: 12;
+  transform: translate(-50%, -50%);
+  width: 9.2%;
+  aspect-ratio: 1;
+  border: 3px solid #fff9cb;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #be241339 46%, transparent 49%),
+    conic-gradient(#fb451e calc(360deg * var(--left)), #683a2599 0);
+  mask: radial-gradient(transparent 51%, black 54%);
+  pointer-events: none;
+}
+#guardMark::before { content: ""; position: absolute; inset: 2px; border-radius: 50%; border: 2px solid #922e16; }
+.zombie.guardian { width: 17%; height: 31%; }
+.zombie.guardian .health-track { left: 20%; right: 20%; }
+.lotus-surge, .berry-impact {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 16%;
+  background: linear-gradient(180deg, transparent, #88fffbc9, transparent);
+  animation: spray .65s ease-out forwards;
+}
+.berry-impact { width: 11%; background: url("../assets/guardians/spring.webp") center / contain no-repeat; }
+@keyframes spray {
+  from { scale: .35; }
+  to { scale: 1; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lotus-surge, .berry-impact { display: none; }
+}
+.plant.frozen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, #28a5da84 30%, #ffffffb3 31% 44%, #73dbf889 45%);
+  clip-path: polygon(0 80%, 8% 20%, 60% 0, 100% 22%, 94% 97%, 24% 99%);
+}

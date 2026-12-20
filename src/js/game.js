@@ -4,7 +4,7 @@ const {
   BOARD_W, BOARD_H, GRID_LEFT, COL_W, ROW_H, ROWS, COLS,
   levelWaveCount, levelWaveConfig, levelWaves, levelScaling, enemyTypesForLevel,
   difficultyLabel, getUpgradeMultiplier, buildQueue, xForCol, yForRow, pctX, pctY,
-  zombieOccupiesRow, zombieLaneRows, PACING
+  zombieOccupiesRow, zombieLaneRows, PACING, GARDENS, CHAPTER_ENDS, isGardenPlot
 } = TowerLogic;
 
 const TYPES = {
@@ -31,10 +31,17 @@ const ZOMBIES = {
   brute: { name: '唐包', image: 'assets/enemies/tangbao.png', hp: 1100, speed: 5.5, bite: 60, aura: { radius: 190, damage: 5, interval: .5 } },
   spitter: { name: '噜噜', image: 'assets/enemies/lulu.png', hp: 260, speed: 8, bite: 24, range: 340, rate: 2.8, damage: 35 },
   jumper: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 190, speed: 20, bite: 26, range: 300, rate: 2.2, damage: 22, phase2At: .5, phase2SpeedMul: 1.55 },
-  boss: { name: '奶康', image: 'assets/enemies/naikang.png', hp: 4200, speed: 3.8, bite: 70 }
+  boss: { name: '奶康', image: 'assets/enemies/naikang.png', hp: 4200, speed: 3.8, bite: 70,
+    counter: '点红圈暖灯驱寒', maxSquads: 3, frostSeconds: 3.5 },
+  bear: { name: '莓罐熊', image: 'assets/guardians/bear.webp', hp: 860, speed: 7, bite: 34,
+    skill: '莓罐投掷', counter: '点红圈反弹莓罐', damage: 105 },
+  frog: { name: '荷笠蛙', image: 'assets/guardians/frog.webp', hp: 1210, speed: 7.2, bite: 42,
+    skill: '潮涌加速', counter: '点红圈荷花退潮', haste: 1.65 },
+  fox: { name: '枫扇狐', image: 'assets/guardians/fox.webp', hp: 1470, speed: 7.5, bite: 48,
+    skill: '枫叶护阵', counter: '点红圈引风破阵', shield: 135 }
 };
 
-const LAUGH_DAMAGE = { brute: 650, boss: 1400 };
+const LAUGH_DAMAGE = { brute: 650, boss: 1400, bear: 380, frog: 535, fox: 650 };
 const { DRAGON_BURN } = TowerLogic;
 const HEAL_PULSE_INTERVAL = 5;
 const DEATH_DURATION = { basic: 850, cone: 850, bucket: 850, runner: 850, spitter: 850, jumper: 850, brute: 1050, boss: 1400 };
@@ -43,12 +50,6 @@ const STARTING_UNITS = ProgressStore.STARTING_UNITS;
 const UNIT_ORDER = ['egg', 'snake', 'ox', 'monkey', 'rat', 'rabbit', 'dog', 'tiger', 'goat', 'rooster', 'pig', 'horse', 'dragon'];
 const CHARACTER_UNLOCK_LEVELS = ProgressStore.CHARACTER_UNLOCK_LEVELS;
 const MAX_LEVEL = ProgressStore.MAX_LEVEL;
-const GARDENS = [
-  { season: 'spring', name: '春日莓园' },
-  { season: 'summer', name: '夏日荷塘' },
-  { season: 'autumn', name: '秋日枫庭' },
-  { season: 'winter', name: '冬日梅园' }
-];
 function saveProgress(mutator) {
   const updated = ProgressStore.update(mutator);
   if (updated) progress = updated;
@@ -458,6 +459,7 @@ function placeUnit(key, row, col) {
     hp: type.hp, maxHp: type.hp,
     timer: key === 'egg' || key === 'pig' ? 4 : .35
   });
+  if (game.garden.season === 'winter') lightLantern(row);
   game.selected = null;
   $('shovelButton').classList.remove('selected');
   $('statusText').textContent = `${type.name}已就位，继续布置防线吧`;
@@ -467,8 +469,104 @@ function placeUnit(key, row, col) {
   return true;
 }
 
+function boardCell(row, col) {
+  return $('grid').children[row * COLS + col];
+}
+
+function markGardenPlots(reset = false) {
+  const icon = 'assets/guardians/' + game.garden.season + '.webp';
+  $('gardenIcon').src = icon;
+  $('gardenIcon').title = game.garden.hint;
+  $('board').style.setProperty('--plot-art', 'url("../' + icon + '")');
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const cell = boardCell(row, col);
+      const active = isGardenPlot(game.levelIndex, row, col, game.windCol);
+      cell.classList.toggle('season-plot', active);
+      if (reset) cell.classList.remove('warn-plot');
+      cell.title = active || game.garden.season === 'autumn' ? game.garden.hint : '';
+      cell.setAttribute('aria-label', `第 ${row + 1} 行第 ${col + 1} 格` + (active ? '，' + game.garden.label : ''));
+    }
+  }
+}
+
+function lightLantern(row) {
+  const wave = Math.max(0, game.wave);
+  if (game.litWaves[row] === wave) return;
+  const allies = game.plants.filter(plant => plant.row === row);
+  if (!allies.some(plant => isGardenPlot(game.levelIndex, row, plant.col))) return;
+  game.litWaves[row] = wave;
+  for (const plant of allies) plant.shield = Math.max(plant.shield || 0, game.garden.shield);
+  spawnEffect('暖灯护盾', xForCol(2), yForRow(row) - 30, 'combat-text shield');
+}
+
+function surge(row) {
+  const enemies = game.zombies.filter(z => !z.dying && zombieOccupiesRow(z, row));
+  if (!enemies.length) return false;
+  for (const z of enemies) {
+    z.x = Math.min(BOARD_W, z.x + game.garden.push);
+    z.slowUntil = Math.max(z.slowUntil, game.time + game.garden.slow);
+    z.eating = false;
+  }
+  spawnEffect('', BOARD_W / 2, yForRow(row), 'lotus-surge', BOARD_W);
+  sound('wave');
+  return true;
+}
+
+function useGarden(row, col) {
+  const { garden } = game;
+  const target = game.zombies.find(z => !z.dying && z.cast?.row === row && z.cast.col === col);
+  if (target) {
+    clearGuardianCast(target);
+    if (target.type === 'frog') surge(row);
+    if (target.type === 'fox') {
+      game.windCol = col;
+      markGardenPlots();
+    }
+    if (target.type === 'boss') {
+      for (const plant of game.plants) {
+        if (zombieOccupiesRow(target, plant.row)) plant.shield = Math.max(plant.shield || 0, game.garden.shield);
+      }
+    }
+    target.nextSkill = game.time + (target.type === 'boss' ? 4 : 9);
+    target.slowUntil = Math.max(target.slowUntil, game.time + 4);
+    damageZombie(target, Math.floor(target.maxHp * (target.type === 'boss' ? .075 : .14)));
+    spawnEffect('反击！', target.x, target.y - 45, 'combat-text damage');
+    sound('hit');
+    return true;
+  }
+  if (garden.season === 'summer' && !isGardenPlot(game.levelIndex, row, col)) return false;
+  if (!garden.cooldown) {
+    if (!isGardenPlot(game.levelIndex, row, col)) return false;
+    toast(garden.hint);
+    return true;
+  }
+  if (game.time < game.gardenReadyAt) {
+    toast(garden.label + '还需 ' + Math.ceil(game.gardenReadyAt - game.time) + ' 秒');
+    return true;
+  }
+  if (garden.season === 'summer') {
+    if (!surge(row)) {
+      toast('这行没有敌人，涌泉已保留');
+      return true;
+    }
+  } else {
+    if (col === game.windCol) {
+      toast('这一列已经有风了');
+      return true;
+    }
+    game.windCol = col;
+    markGardenPlots();
+    spawnEffect('引风', xForCol(col), yForRow(row), 'combat-text haste');
+    sound('wave');
+  }
+  game.gardenReadyAt = game.time + garden.cooldown;
+  return true;
+}
+
 function useCell(row, col) {
   if (performance.now() < dragClickUntil) return;
+  if (game.state === 'running' && !game.selected && useGarden(row, col)) return;
   if (game.state !== 'running' || !game.selected) {
     if (game.state === 'running') toast(isCompactViewport() ? '点击卡牌选择，再点击空草地种植' : '拖动卡牌到空草地即可种植');
     return;
@@ -502,6 +600,8 @@ function resetGame(autostart = false, level = progress.selectedLevel) {
   Object.assign(game, {
     state: autostart ? 'running' : 'ready',
     levelIndex: level,
+    garden: GARDENS[Math.floor((level - 1) / 3)],
+    gardenReadyAt: 0, windCol: 2, litWaves: Array(ROWS).fill(-1),
     waves,
     scaling: levelScaling(level),
     time: 0, custard: GameEconomy.START_CUSTARD, speed: 1,
@@ -529,8 +629,10 @@ function resetGame(autostart = false, level = progress.selectedLevel) {
   $('speedButton').textContent = '1×';
   $('shovelButton').classList.remove('selected');
   $('statusText').textContent = '先放奶蛋攒奶黄，再布置攻击角色';
-  const garden = GARDENS[Math.floor((level - 1) / 3)];
+  const garden = game.garden;
   $('board').dataset.season = garden.season;
+  markGardenPlots(true);
+  $('guardMark').hidden = true;
   $('brandLevel').textContent = `第 ${level} 关 · ${garden.name}`;
   applyCardLocks();
   hideModal();
@@ -557,7 +659,8 @@ function startLevel(level) {
   resetGame(true, target);
   initAudio();
   sound('start');
-  toast(remembered ? `第 ${target} 关开始：点落下的奶黄，再种奶蛋` : '选关保存失败，本局仍可继续');
+  const hint = target === 1 ? '点落下的奶黄，再种奶蛋' : game.garden.hint;
+  toast(remembered ? `第 ${target} 关 · ${hint}` : '选关保存失败，本局仍可继续');
 }
 
 function restartLevel() {
@@ -655,7 +758,7 @@ function renderLevelTrack() {
     const current = level === progress.highestCleared + 1;
     const locked = level > progress.highestCleared + 1;
     const selected = level === previewLevel;
-    const boss = level === MAX_LEVEL;
+    const boss = level === MAX_LEVEL || CHAPTER_ENDS[level];
     const reward = cleared ? repeatReward(level) : firstClearReward(level);
     const status = cleared
       ? '<span class="node-status"><svg><use href="#i-check"></use></svg>已通关</span>'
@@ -683,6 +786,7 @@ function renderLevelPreview() {
   const firstClear = level > progress.highestCleared;
   const reward = firstClear ? firstClearReward(level) : repeatReward(level);
   const boss = level === 12;
+  const guardian = ZOMBIES[CHAPTER_ENDS[level]];
   const scaling = levelScaling(level);
   const waves = levelWaves(level);
   const enemies = [...new Set(waves.flatMap(wave => wave.types))]
@@ -698,8 +802,9 @@ function renderLevelPreview() {
         <span>${waves.reduce((count, wave) => count + wave.types.length, 0)} 名敌人</span>
         <span>${difficultyLabel(level)}</span>
         <span>敌人血量 ×${scaling.hp.toFixed(2)}</span>
-        ${boss ? '<span class="boss-tag">奶康出没</span>' : ''}
+        ${boss ? '<span class="boss-tag">奶康出没</span>' : guardian ? `<span class="boss-tag">${guardian.name}</span>` : ''}
       </div>
+      <p class="garden-rule"><img src="assets/guardians/${garden.season}.webp" alt="">${garden.hint}</p>
       <div class="preview-enemies">${enemies}</div>
       <button id="scoutButton" class="scout-button">查看每波阵容 ›</button>
     </div>
@@ -770,6 +875,7 @@ function showScout(level, waves, close) {
   showModal(`
     <h2>第 ${level} 关 · 来敌预报</h2>
     <p>时间按局内计时，列出每波预定出场的敌人，不含召唤援军。</p>
+    ${CHAPTER_ENDS[level] ? `<p>末波 · ${ZOMBIES[CHAPTER_ENDS[level]].name}　${ZOMBIES[CHAPTER_ENDS[level]].counter}。</p>` : ''}
     <ol>${rows.join('')}</ol>
     <button id="scoutClose" class="primary-button">返回</button>`, 'scout', { onEscape: close });
   $('scoutClose').addEventListener('click', close);
@@ -824,6 +930,10 @@ function spawnZombie(type, row = Math.floor(Math.random() * ROWS), summoned = fa
   });
   game.spawned++;
   if (summoned) game.total++;
+  if (config.skill) {
+    announce(config.name + '来袭！');
+    sound('wave');
+  }
   if (type === 'boss') {
     announce('奶康来了！降维打击！');
     sound('wave');
@@ -877,6 +987,9 @@ function updateWaves() {
   game.waves.forEach((wave, index) => { if (game.time >= wave.start) currentWave = index; });
   if (currentWave !== game.wave) {
     game.wave = currentWave;
+    if (game.garden.season === 'winter') {
+      for (let row = 0; row < ROWS; row++) lightLantern(row);
+    }
     announce(currentWave === game.waves.length - 1 ? '最后一波！' : `第 ${currentWave + 1} / ${game.waves.length} 波`);
     if (currentWave > 0) sound('wave');
   }
@@ -897,7 +1010,9 @@ function updateCustards(dt) {
 function attackRate(plant, base) {
   if (plant.type === 'rooster') return base;
   const boosted = game.plants.some(other => other.type === 'rooster' && other.row === plant.row);
-  return base / (boosted ? 1.25 : 1);
+  const wind = game.garden.season === 'autumn' && plant.col === game.windCol;
+  const warm = game.garden.season === 'winter' && isGardenPlot(game.levelIndex, plant.row, plant.col);
+  return base / (boosted ? 1.25 : 1) / (wind || warm ? game.garden.rate : 1);
 }
 
 function updateRowHealing(dt) {
@@ -919,7 +1034,9 @@ function updatePlants(dt) {
   const damageMul = applyModeAUpgrades().babyDamageMul;
   for (const plant of plantsSnapshot) {
     const type = TYPES[plant.type];
-    plant.timer = Math.max(0, plant.timer - dt);
+    if (plant.frozenUntil > game.time) continue;
+    const fertile = game.garden.season === 'spring' && type.produce && isGardenPlot(game.levelIndex, plant.row, plant.col);
+    plant.timer = Math.max(0, plant.timer - dt * (fertile ? game.garden.rate : 1));
     if (plant.type === 'rooster') continue;
     const targets = game.zombies
       .filter(zombie => !zombie.dying && zombieOccupiesRow(zombie, plant.row) && zombie.x >= plant.x - 15 && zombie.x - plant.x <= (type.range ?? Infinity))
@@ -1091,14 +1208,84 @@ function damagePlant(plant, amount) {
   }
 }
 
+function clearGuardianCast(zombie) {
+  const { row, col } = zombie.cast;
+  boardCell(row, col).classList.remove('warn-plot');
+  $('guardMark').hidden = true;
+  zombie.cast = null;
+}
+
+function beginGuardianCast(zombie) {
+  const { row, col } = TowerLogic.guardianTarget(zombie, game.plants, game.windCol);
+  zombie.cast = { row, col, at: game.time + 3.5 };
+  boardCell(row, col).classList.add('warn-plot');
+  const mark = $('guardMark');
+  mark.hidden = false;
+  mark.style.left = pctX(xForCol(col));
+  mark.style.top = pctY(yForRow(row));
+  sound('wave');
+}
+
+function updateGuardian(zombie) {
+  const cfg = ZOMBIES[zombie.type];
+  if (!zombie.cast) {
+    if (game.time >= zombie.nextSkill) beginGuardianCast(zombie);
+    return;
+  }
+  const { row, col, at } = zombie.cast;
+  if (game.time < at) return;
+  clearGuardianCast(zombie);
+  zombie.castingUntil = game.time + .8;
+  zombie.nextSkill = game.time + (zombie.hp <= zombie.maxHp / 2 ? 6 : 9);
+  if (zombie.type === 'bear') {
+    const target = plantAt(row, col);
+    if (target) damagePlant(target, zombieDamage(zombie, cfg.damage));
+    spawnEffect('', xForCol(col), yForRow(row), 'berry-impact');
+  } else if (zombie.type === 'frog') {
+    for (const ally of game.zombies) {
+      if (ally.dying || ally.row !== row) continue;
+      ally.hasteUntil = Math.max(ally.hasteUntil, game.time + 6);
+      ally.hasteMul = cfg.haste;
+    }
+  } else {
+    for (const ally of game.zombies) {
+      if (ally.dying || Math.abs(ally.row - row) > 1) continue;
+      ally.shield = Math.max(ally.shield, cfg.shield);
+      ally.maxShield = Math.max(ally.maxShield, ally.shield);
+    }
+  }
+  spawnEffect(cfg.skill, zombie.x, zombie.y - 40, 'combat-text haste');
+  sound('throw');
+}
+
 function updateBossSkill(zombie) {
   if (!zombie.enraged && zombie.hp <= zombie.maxHp * .4) {
     zombie.enraged = true;
     announce('奶康暴怒！');
     spawnEffect('暴怒！', zombie.x, zombie.y - 80, 'combat-text damage');
   }
+  if (zombie.cast) {
+    if (game.time < zombie.cast.at) return;
+    const row = zombie.cast.row;
+    clearGuardianCast(zombie);
+    for (const plant of game.plants) {
+      if (plant.row === row) plant.frozenUntil = game.time + ZOMBIES.boss.frostSeconds;
+    }
+    spawnEffect('寒潮', xForCol(3), yForRow(row), 'combat-text shield');
+    zombie.nextSkill = game.time + 4;
+    return;
+  }
   if (game.time < zombie.nextSkill) return;
-  if (zombie.skillCount % 3 === 0 || !game.plants.length) {
+  const rally = zombie.skillCount % 3 === 0 || !game.plants.length;
+  const spent = (zombie.squads || 0) >= ZOMBIES.boss.maxSquads;
+  if (game.levelIndex === MAX_LEVEL && (zombie.skillCount % 3 === 2 || (rally && spent))) {
+    beginGuardianCast(zombie);
+    zombie.frostCount = (zombie.frostCount || 0) + 1;
+    zombie.skillCount++;
+    return;
+  }
+  if (rally) {
+    zombie.squads = (zombie.squads || 0) + 1;
     const summonType = zombie.skillCount % 2 === 0 ? 'runner' : 'basic';
     spawnZombie(summonType, (zombie.row + 1) % ROWS, true);
     spawnZombie(summonType, (zombie.row + ROWS - 1) % ROWS, true);
@@ -1208,6 +1395,7 @@ function updateZombies(dt) {
       if (zombie.dying) continue;
     }
     if (zombie.type === 'boss') updateBossSkill(zombie);
+    if (ZOMBIES[zombie.type].skill) updateGuardian(zombie);
     const blockers = game.plants
       .filter(plant => zombieOccupiesRow(zombie, plant.row) && zombie.x - plant.x < 48 && zombie.x - plant.x > -22)
       .sort((a, b) => b.x - a.x);
@@ -1294,6 +1482,7 @@ function damageZombie(zombie, amount) {
   animateEntity('zombies', zombie.id, 'hit', 130);
   if (zombie.hp <= 0) {
     zombie.hp = 0;
+    if (zombie.cast) clearGuardianCast(zombie);
     zombie.dying = true;
     zombie.eating = false;
     zombie.deathAt = performance.now() + (DEATH_DURATION[zombie.type] || 850);
@@ -1754,7 +1943,7 @@ function renderArrival() {
   if (portrait.dataset.type !== next.type) {
     portrait.dataset.type = next.type;
     portrait.src = enemy.image;
-    setHudText($('arrivalName'), `${enemy.name} · ${arrivalTips[next.type]}`);
+    setHudText($('arrivalName'), `${enemy.name} · ${enemy.skill || arrivalTips[next.type]}`);
   }
   if (portrait.hidden) portrait.hidden = false;
   setHudText($('arrivalText'), `第 ${lane} 行 · ${seconds} 秒后`);
@@ -1776,11 +1965,25 @@ function syncBabyButtons() {
   });
 }
 
+function renderGardenStatus() {
+  const garden = game.garden;
+  const left = Math.ceil(game.gardenReadyAt - game.time);
+  const tips = {
+    spring: '莓垄 · 生产加快 50%',
+    summer: '点荷花推退一行',
+    autumn: `第${game.windCol + 1}列 · 点格引风`,
+    winter: '灯格 · 每波同行补盾'
+  };
+  setHudText($('gardenStatus'), tips[garden.season] + (left > 0 ? ' · ' + left + 's' : ''));
+  $('board').classList.toggle('plot-cooling', left > 0);
+}
+
 function render() {
+  renderGardenStatus();
   renderGardenGuide();
   renderArrival();
   syncBabyButtons();
-  const shieldCap = Math.max(1, applyModeAUpgrades().babyShieldPerUse);
+  const shieldCap = Math.max(1, applyModeAUpgrades().babyShieldPerUse, game.garden.shield || 0);
   syncCollection('plants', game.plants, plant => {
     const element = document.createElement('div');
     element.className = `entity plant ${plant.type}`;
@@ -1789,6 +1992,7 @@ function render() {
     return element;
   }, (element, plant) => {
     updateHealth(element, plant);
+    element.classList.toggle('frozen', plant.frozenUntil > game.time);
     const shieldTrack = element.querySelector('.shield-track');
     if (plant.shield && plant.shield > 0) {
       shieldTrack.style.display = '';
@@ -1802,12 +2006,20 @@ function render() {
 
   syncCollection('zombies', game.zombies, zombie => {
     const element = document.createElement('div');
-    element.className = `entity zombie ${zombie.type}`;
+    element.className = `entity zombie ${zombie.type}${ZOMBIES[zombie.type].skill ? ' guardian' : ''}`;
     element.innerHTML = `<img src="${ZOMBIES[zombie.type].image}" alt="${ZOMBIES[zombie.type].name}"><div class="zombie-shield"><div></div></div><div class="health-track"><div class="health-fill"></div></div>`;
     setEntityPosition(element, zombie);
     return element;
   }, (element, zombie) => {
     setEntityPosition(element, zombie);
+    if (ZOMBIES[zombie.type].skill) {
+      const frame = zombie.cast ? '-ready' : zombie.castingUntil > game.time ? '-cast' : '';
+      if (element.dataset.frame !== frame) {
+        element.dataset.frame = frame;
+        element.querySelector('img').src = 'assets/guardians/' + zombie.type + frame + '.webp';
+      }
+      element.style.top = pctY(Math.max(80, Math.min(BOARD_H - 80, zombie.y)));
+    }
     if (zombie.type === 'brute') element.style.top = pctY(Math.max(85, Math.min(BOARD_H - 85, zombie.y)));
     element.classList.toggle('eating', zombie.eating);
     element.classList.toggle('poisoned', zombie.poisonUntil > game.time);
@@ -1859,11 +2071,16 @@ function render() {
   setHudText($('waveLabel'), `第 ${Math.max(0, game.wave) + 1} / ${game.waves.length} 波`);
   $('levelProgress').style.width = `${game.kills / game.total * 100}%`;
   setHudText($('progressText'), `${game.kills} / ${game.total}`);
-  const boss = game.zombies.find(zombie => zombie.type === 'boss' && !zombie.dying);
+  const boss = game.zombies.find(z => !z.dying && (z.type === 'boss' || ZOMBIES[z.type].skill));
   $('bossHud').classList.toggle('visible', Boolean(boss));
   if (boss) {
     $('bossHealthFill').style.width = `${Math.max(0, boss.hp / boss.maxHp * 100)}%`;
-    setHudText($('bossPhase'), boss.enraged ? '暴怒：加速移动 · 技能更频繁' : '降维打击 · 召唤援军');
+    const cfg = ZOMBIES[boss.type];
+    setHudText($('towerBossName'), cfg.name);
+    const cast = boss.cast;
+    const tip = cast ? `${cfg.counter} · ${Math.ceil(cast.at - game.time)}秒` : cfg.skill;
+    if (cast) $('guardMark').style.setProperty('--left', Math.max(0, (cast.at - game.time) / 3.5));
+    setHudText($('bossPhase'), tip || (boss.enraged ? '暴怒：加速移动 · 技能更频繁' : '降维打击 · 召唤援军'));
   }
   updateCards();
 }
@@ -1933,7 +2150,8 @@ function hideModal() { DialogA11y.close($('modal')); }
 
 function showPauseModal() {
   showModal(`
-    <i class="reaction rest" aria-hidden="true"></i><h2>游戏已暂停</h2><p>奶家人和敌人都在原地等你。</p>
+    <i class="reaction rest" aria-hidden="true"></i><h2>游戏已暂停</h2>
+    <p>${game.garden.label} · ${game.garden.hint}。${game.garden.cooldown ? '先取消选牌再点格子，冷却 ' + game.garden.cooldown + ' 秒。' : ''}</p>
     <div class="result-actions"><button class="primary-button" id="resumeButton">继续游戏<svg><use href="#i-play"></use></svg></button><button class="ghost-button" id="pauseScout">每波阵容</button><button class="secondary-button" id="pauseRestart">重新开局</button><button class="ghost-button" id="pauseHome">返回主页</button></div>
     <button class="music-toggle" id="musicToggle" type="button"></button>
     <small>按空格或 Esc 也可以继续</small>`, 'compact', { onEscape: resumeGame });
@@ -2236,7 +2454,7 @@ window.__nailongTower = {
   startLevel,
   finishGame,
   placeUnit,
-  spawnZombie,
+  useCell,
   damageZombie,
   updatePlants,
   updateProjectiles,
