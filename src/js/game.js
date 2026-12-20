@@ -535,6 +535,8 @@ function useGarden(row, col) {
     sound('hit');
     return true;
   }
+  // A marked counter takes priority, even while a card or shovel is armed.
+  if (game.selected) return false;
   if (garden.season === 'summer' && !isGardenPlot(game.levelIndex, row, col)) return false;
   if (!garden.cooldown) {
     if (!isGardenPlot(game.levelIndex, row, col)) return false;
@@ -566,7 +568,7 @@ function useGarden(row, col) {
 
 function useCell(row, col) {
   if (performance.now() < dragClickUntil) return;
-  if (game.state === 'running' && !game.selected && useGarden(row, col)) return;
+  if (game.state === 'running' && useGarden(row, col)) return;
   if (game.state !== 'running' || !game.selected) {
     if (game.state === 'running') toast(isCompactViewport() ? '点击卡牌选择，再点击空草地种植' : '拖动卡牌到空草地即可种植');
     return;
@@ -2231,7 +2233,8 @@ function showHelp() {
       <div><strong>奶黄与奶币</strong><br>每局开局奶黄从 0 开始，靠收集发光的奶黄以及奶蛋、奶猪产出；局内奶黄只在当局使用，不会带到下一关或带出。奶币只能通过通关关卡获得，只能在主页「强化奶娃」中消耗，与局内奶黄互不通用。</div>
       <div><strong>奶家人解锁</strong><br>初始可用奶蛋、奶蛇、奶牛、奶猴。其他奶家人通过通关对应关卡自动解锁（通关第 2 关解锁奶鼠，第 3 关解锁奶兔，依此类推）。</div>
       <div><strong>收集与放置</strong><br>点击发光的奶黄收集资源。拖动左侧卡牌到空草地即可种植；也可以点击卡牌后点击草地放置。小铲子可移除角色。手机横屏下左侧是两列「奶家人」卡牌栏、右侧是棋盘，点选卡牌再点击空草地即可种植，不需要拖拽。</div>
-      <div><strong>奶娃的最后防线</strong><br>每行奶娃都可点击触发捧腹大笑：普通敌人会被直接笑倒；唐包与奶康不会被直接笑倒，而是按最大生命比例受伤（唐包 59%、奶康 33%）；敌人突破时也会自动触发。升级后每 2 级增加 1 次使用次数（满级 5 次/行）、缩短冷却，并让同行植物在笑声中补满护盾。</div>
+      <div><strong>本章地形</strong><br>${game.garden.hint} 第 3、6、9、12 关的末波有首领，红圈亮起后在 3.5 秒内点中，能打断蓄力、减速并反击。</div>
+      <div><strong>奶娃的最后防线</strong><br>每行奶娃都可点击触发捧腹大笑：普通敌人会被直接笑倒；唐包与奶康按最大生命比例受伤（唐包 59%、奶康 33%），莓罐熊、荷笠蛙和枫扇狐约损失 44%；敌人突破时也会自动触发。升级后每 2 级增加 1 次使用次数（满级 5 次/行）、缩短冷却，并让同行植物在笑声中补满护盾。</div>
       <div><strong>强化效果</strong><br>在主页「强化奶娃」消耗奶币，效果在两种模式都生效：提升全队攻击力与持续伤害（模式A 为蛇毒与灼烧）、增加奶娃大笑次数、缩短奶娃冷却（模式B 同时缩短重击、音波、冲刺；鼠/兔/鸡三线共享 7 级上限）、同行回血每 5 秒触发、同行护盾由奶娃大笑补至上限；模式B 的护盾独立吸收伤害，杀敌可回血。</div>
       <div><strong>奶康</strong><br>第 12 关的最后一波会出现奶康。它占据上下两行，两行的奶家人都能攻击它；它也必须吃掉挡路的角色才会继续前进。</div>
       <div><strong>敌方技能</strong><br>豆脚：被击倒时让同行敌人加速 4 秒。奶豆：每秒治疗附近敌人 10 点。肥嘟嘟：附近敌人攻击 +25%。牛来：每 4 秒为附近敌人补满 60 护盾。噜噜：投掷橘子远程攻击。唐包：降智光环每 0.5 秒扣除附近植物生命。咕咕嘎嘎：一阶段远程射击，半血后狂暴近战。奶康：降维打击双发远程子弹并召唤援军。</div>

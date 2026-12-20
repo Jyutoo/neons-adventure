@@ -231,3 +231,24 @@ test('错过终章寒潮只短暂冻结预告行，跳到下一波不会重复�
   api.updatePlants(.1);
   assert.ok(frozen.timer < before);
 });
+
+test('首领红圈优先于点选种植和铲除，反击保留手牌且不花奶黄', () => {
+  for (const selected of ['shovel', 'snake']) {
+    const { api, g, cell, place, spawn } = tower(3);
+    const ox = place('ox', 3, 4);
+    const bear = spawn('bear', 3);
+    bear.nextSkill = 0;
+    api.updateZombies(.01);
+    const before = g.custard;
+    g.selected = selected;
+    g.state = 'paused';
+    cell(3, 4).click();
+    assert.ok(bear.cast && bear.hp === bear.maxHp);
+    g.state = 'running';
+    cell(3, 4).click();
+    assert.ok(!bear.cast && bear.hp < bear.maxHp);
+    assert.equal(g.selected, selected);
+    assert.equal(g.custard, before);
+    assert.deepEqual(Array.from(g.plants), [ox]);
+  }
+});

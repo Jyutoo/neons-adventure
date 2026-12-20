@@ -321,9 +321,10 @@ async function main() {
           await portrait.decode();
           if (!document.querySelector('#enemyProfile').textContent.includes(entry.textContent)) return false;
         }
-        return entries.length === 8 && document.querySelector('#enemyProfile').textContent.includes('冲击波');
+        return entries.length === 11 && document.querySelector('#enemyProfile').textContent.includes('冰甲')
+          && ['莓罐熊', '荷笠蛙', '枫扇狐'].every(name => entries.some(button => button.textContent === name));
       })()`);
-      must(profiles, '敌人手册未展示全部八位敌人');
+      must(profiles, '敌人手册缺少首领或应对说明');
       for (let i = 0; i < 7; i += 1) await cdp.key('Tab', 'Tab', 9);
       must(await cdp.evaluate(`!!document.activeElement.closest('#helpModal')`), 'Tab 焦点逃出弹窗');
       await cdp.key('Escape', 'Escape', 27);
@@ -333,6 +334,14 @@ async function main() {
       })()`);
       must(!after.visible && after.hidden === 'true', 'Esc 未关闭帮助弹窗');
       must(after.back, '关闭弹窗后焦点未归还触发按钮');
+      must(await cdp.evaluate(`(() => {
+        document.getElementById('actionModeCard').click();
+        const link = document.querySelector('.trial-link');
+        const box = link.getBoundingClientRect();
+        return link.getAttribute('href') === 'action-levels.html#trialPanel'
+          && link.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      })()`), '首页擂台入口不可点');
+      await cdp.key('Escape', 'Escape', 27);
       await noHorizontalOverflow(cdp, '首页');
       noErrors(cdp, '首页');
       return '弹窗语义/焦点圈定/Esc 归还通过';

@@ -1,6 +1,7 @@
 'use strict';
 // Compare the same simple inputs across revisions, never estimate player win rates.
 // node tools/balance-sample.js 1 3 6 7 9 12   (one JSON object per run)
+// node tools/balance-sample.js --rush --tactics   (one fixed-kit relay)
 const { boot, createStorage } = require('../tests/helpers/browser-env');
 const Store = require('../src/js/progress');
 const Economy = require('../src/js/economy');
@@ -111,19 +112,22 @@ function plant(api, tactics) {
 }
 
 function play(mode, level, seed, { solo = false, tactics = false } = {}) {
-  const { save, cost } = build(level, solo ? mode : undefined);
-  const initial = Store.load(save).milkCoin;
+  const rush = mode === 'rush';
+  const { save, cost } = rush ? { save: createStorage(), cost: 0 } : build(level, solo ? mode : undefined);
+  if (rush) Store.update(p => { p.actionCleared = [3, 6, 9, 12]; }, save);
+  const initial = Store.load(save);
+  const starMode = rush ? 'action' : mode;
   const tower = mode === 'tower';
   const events = {};
   const math = Object.create(Math);
   let random = seed;
   math.random = () => (random = (Math.imul(1664525, random) + 1013904223) >>> 0) / 4294967296;
   let now = 0;
-  const { global } = boot({
+  const { global, nodes } = boot({
     files: tower
       ? ['progress.js', 'economy.js', 'tower-logic.js', 'dialog.js', 'orientation.js', 'game.js']
       : ['progress.js', 'economy.js', 'dialog.js', 'orientation.js', 'action-data.js', 'action-logic.js', 'action-pose.js', 'action.js'],
-    save, search: '?mode=level&level=' + level,
+    save, search: rush ? '?mode=rush' : '?mode=level&level=' + level,
     globals: { Math: math, performance: { now: () => now }, addEventListener(k, f) { events[k] = f; } }
   });
   const api = tower ? global.__nailongTower : global.__nailong;
@@ -138,6 +142,7 @@ function play(mode, level, seed, { solo = false, tactics = false } = {}) {
       if (s.state !== 'running') break;
       if (frame % 15 === 0) plant(api, tactics);
     } else {
+      if (s.status === 'break') nodes.get(s.player.hp < 105 ? 'trialRest' : 'trialPower').click();
       if (s.status === 'upgrading') { move(api, events); continue; }
       if (s.status !== 'playing') break;
       if (frame % 3 === 0) move(api, events, tactics);
@@ -151,15 +156,21 @@ function play(mode, level, seed, { solo = false, tactics = false } = {}) {
   const progress = Store.load(save);
   return {
     mode, level, seed, cost, solo, tactics, status: tower ? s.state : s.status, seconds: Math.round(s.time),
-    kills: s.kills, reward: progress.milkCoin - initial, stars: progress.stars[mode][level] || 0,
+    kills: s.kills, reward: progress.milkCoin - initial.milkCoin,
+    stars: (progress.stars[starMode][level] || 0) - (initial.stars[starMode][level] || 0),
+    ...(rush ? { splits: Array.from(s.splits), bestMs: progress.rushBestMs } : {}),
     ...(tower ? { lost: s.lostPlants, rescues: s.autoLaughs } :
-      { hp: Math.round(s.player.hp), shield: Math.round(s.player.shield), bossDamage: Math.round(bossDamage), combo: s.combo.max, bossSeconds: bossSeen ? Math.round(bossTime * 10) / 10 : null })
+      { hp: Math.max(0, Math.round(s.player.hp)), shield: Math.round(s.player.shield), bossDamage: Math.round(bossDamage), combo: s.combo.max, bossSeconds: bossSeen ? Math.round(bossTime * 10) / 10 : null })
   };
 }
 
 if (require.main === module) {
   const args = process.argv.slice(2);
   const options = { solo: args.includes('--solo'), tactics: args.includes('--tactics') };
+  if (args.includes('--rush')) {
+    console.log(JSON.stringify(play('rush', 12, seeds[0], options)));
+    return;
+  }
   const levels = args.filter(a => a !== '--solo' && a !== '--tactics').map(Number);
   for (const level of levels.length ? levels : [1, 3, 6, 7, 9, 12]) {
     if (!Number.isInteger(level) || level < 1 || level > 12) throw Error('关卡范围 1–12');

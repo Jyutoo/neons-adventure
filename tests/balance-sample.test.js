@@ -35,3 +35,14 @@ test('单模式路线不使用另一种玩法的货币和解锁，主动打法�
   assert.deepEqual(a, sample.play('action', 3, 1234, options));
   assert.ok(Number.isFinite(a.bossDamage) && a.status !== 'playing');
 });
+
+test('连战脚本用实际输入通过四场，分段用时与纪录相符，没有奶币或星级收益', () => {
+  const run = sample.play('rush', 12, 1234, { tactics: true });
+  assert.equal(run.status, 'won');
+  assert.equal(run.reward, 0);
+  assert.equal(run.stars, 0);
+  assert.equal(run.cost, 0);
+  assert.equal(run.splits.length, 4);
+  assert.ok(run.splits.every(ms => ms > 1000));
+  assert.equal(run.bestMs, run.splits.reduce((a, b) => a + b, 0));
+});

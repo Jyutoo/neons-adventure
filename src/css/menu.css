@@ -81,6 +81,7 @@ button:focus-visible,a:focus-visible { outline:3px solid #527b37; outline-offset
 .mode-copy strong { font: 400 9.1cqw/1 var(--display); letter-spacing: .06em; -webkit-text-stroke: .025em; text-shadow: 0 .045em #fff9d1; }
 .mode-copy span { margin-top: 1.1cqw; font-size: clamp(11px, 3.45cqw, 17px); font-weight: 700; }
 .modal { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(27,49,28,.38); backdrop-filter:blur(5px); opacity:0; visibility:hidden; transition:opacity .18s ease,visibility 0s linear .18s; }
+.modal[aria-hidden="true"] { pointer-events: none; }
 .modal.visible { opacity:1; visibility:visible; transition:opacity .18s ease,visibility 0s linear 0s; }
 .modal-card { position:relative; width:min(540px,100%); max-height:calc(100svh - 40px); overflow-y:auto; padding:32px; border-radius:24px; background:var(--cream); border:1px solid #e0e9d0; box-shadow:0 24px 70px rgba(30,49,23,.2); }
 .eyebrow { font-size:12px; color:var(--muted); }
@@ -94,7 +95,7 @@ button:focus-visible,a:focus-visible { outline:3px solid #527b37; outline-offset
 .mode-option span { color:var(--muted); font-size:13px; }
 .modal-card small { display:block; margin-top:20px; color:var(--muted); font-size:12px; line-height:1.8; }
 .milkcoin-display { font-size:14px; color:var(--muted); }
-.help-card { width:min(730px,100%); }
+.help-card { width:min(910px,100%); }
 .help-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
 .help-grid section { padding:18px; border-radius:14px; background:#f0f5e7; }
 .help-grid h3 { margin:0 0 8px; font-size:17px; }
@@ -196,6 +197,30 @@ html.landscape-mode .album-rules span { font-size: 11px; }
   html:not(.landscape-mode) .upgrade-entry { font-size: 14px; padding: 0 7px; }
 }
 
+.trial-link {
+  display: flex; align-items: center; gap: 12px;
+  padding: 7px 17px 7px 10px; margin-top: 14px;
+  border-block: 1px solid #dbbd7e; color: #79421e; text-decoration: none;
+  background: #fff0c6;
+}
+.trial-link:hover { background: #ffe098; }
+.trial-link img { width: 56px; height: 46px; object-fit: contain; }
+.trial-link strong { font: 400 24px var(--display); }
+.trial-link span { font-size: 14px; }
+.trial-link b { margin-left: auto; font-size: 26px; }
+html.landscape-mode .trial-link { padding-block: 2px; margin-top: 8px; }
+html.landscape-mode .trial-link img { width: 43px; height: 34px; }
+html.landscape-mode .trial-link strong { font-size: 19px; }
+@media (max-height: 466px) {
+  #modeModal .modal-card { padding: 12px; max-height: calc(100svh - 20px); }
+  #modeModal h2 { font-size: 21px; margin: 4px 0 10px; }
+  #modeModal .mode-option { min-height: min(145px, 44svh); padding: 10px; gap: 2px; }
+  #modeModal .mode-option strong { font-size: 21px; }
+  #modeModal .mode-option span { font-size: 13px; }
+  #modeModal .trial-link { padding-block: 3px; margin-top: 8px; }
+  #modeModal .trial-link img { width: 43px; height: 34px; }
+  #modeModal .trial-link strong { font-size: 19px; }
+}
 .guide-nav, #enemyChoices { display: flex; gap: 8px; margin-bottom: 1em; }
 .guide-nav button, #enemyChoices button {
   border: 0;
@@ -213,6 +238,7 @@ html.landscape-mode .album-rules span { font-size: 11px; }
   font-size: 15px;
   white-space: nowrap;
 }
+#enemyChoices button:nth-last-child(-n+4) { background: #f6dfbd; color: #7e4727; }
 #enemyChoices button:hover { background: #d2e4aa; }
 #enemyChoices img { display: block; margin: 0 auto .35em; width: 50px; height: 58px; object-fit: contain; }
 #enemyChoices [aria-pressed="true"] { background: #ffe893; box-shadow: inset 0 0 0 2px #df9c27; color: #714913; }
@@ -229,8 +255,11 @@ html.landscape-mode #enemyPortrait { width: 20%; height: 108px; }
 html.landscape-mode #enemyTitle { font-size: 20px; }
 html.landscape-mode #enemyProfile { padding: 8px; font-size: 12px; }
 html.landscape-mode #enemyProfile p { line-height: 1.5; margin-top: .5em; }
+@media (max-width: 800px) {
+  html:not(.landscape-mode) #enemyChoices { display: grid; grid-template-columns: repeat(6,1fr); }
+}
 @media (max-width: 680px) {
-  html:not(.landscape-mode) #enemyChoices { display: grid; grid-template-columns: repeat(4,1fr); }
+  html:not(.landscape-mode) #enemyChoices { grid-template-columns: repeat(4,1fr); }
   html:not(.landscape-mode) #enemyProfile { flex-direction: column; }
 }
 

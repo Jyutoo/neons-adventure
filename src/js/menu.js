@@ -57,19 +57,23 @@
     brute: ['光环', '靠近后持续伤害身边的角色。尽早用奶蛇消耗，奶娃大笑也无法一击击倒。', '光环会持续扣血。打完就撤，用远处的音波消耗。'],
     spitter: ['投掷', '在远处停下扔橘子。把耐打的奶牛放在输出角色前面。', '看橘子飞来的高度再跳。趁投掷间隔靠近出拳。'],
     elite: ['狂暴', '半血后会加速冲向防线。提早在它那行布置近战角色。', '前半段跳过子弹，半血后提防快速近战。受击不会打断它的蓄力。'],
-    boss: ['首领', '同时占两行。两边都要留输出，别把两次大笑都用在小兵身上。', '跳过降维子弹和重砸后的冲击波。箭头标记冲锋路线，奶康撞墙眩晕时反击。']
+    spring: ['莓酱飞罐', '莓罐瞄准前排。点红圈把罐子弹回去，保住挡路的奶牛。', '等落点出现再移动。看准红圈边缘，离开后转身重击。'],
+    summer: ['叠浪掌', '潮涌让整行的敌人加速。点红圈退潮，把它们一起推回去。', '冲击波快到脚下再跳。落地后别急着追，先数清还有几道浪。'],
+    autumn: ['千叶扇', '它会给自己和邻行的同伴套盾。点红圈打断，秋风也会移到那一列。', '赶到绿叶下的空隙里，跳起来也躲不过扇风。等风停后再冲刺贴近。'],
+    boss: ['寒潮', '同时占两行。末关点红圈能挡住寒潮，给两行同伴补盾。把大笑留给它。', '跳过子弹和冲击波。冬章半血时出现冰甲，避开落冰能削去约三成。最后一关还会用前三季的招式。']
   };
 
   function initEnemies() {
     const choices = document.getElementById('enemyChoices');
     if (choices.children.length) return;
     for (const [id, [skill, tower, action]] of Object.entries(tactics)) {
-      const enemy = id === 'boss' ? ACTION_DATA.boss : ACTION_DATA.enemies[id];
+      const enemy = ACTION_DATA.guardians[id] || (id === 'boss' ? ACTION_DATA.boss : ACTION_DATA.enemies[id]);
+      const image = enemy.art ? 'assets/guardians/' + enemy.art + '.webp' : enemy.image;
       const button = document.createElement('button');
-      button.innerHTML = `<img src="${enemy.image}" alt="">${enemy.name}`;
+      button.innerHTML = `<img src="${image}" alt="">${enemy.name}`;
       button.addEventListener('click', () => {
         for (const other of choices.children) other.setAttribute('aria-pressed', String(other === button));
-        document.getElementById('enemyPortrait').src = enemy.image;
+        document.getElementById('enemyPortrait').src = image;
         document.getElementById('enemyTitle').textContent = `${enemy.name} · ${skill}`;
         document.getElementById('enemyTower').textContent = tower;
         document.getElementById('enemyAction').textContent = action;
@@ -104,7 +108,8 @@
   function describe(p) {
     const ranks = Object.values(p.upgrades).reduce((a, b) => a + b, 0);
     const stars = [...Object.values(p.stars.action), ...Object.values(p.stars.tower)].reduce((a, b) => a + b, 0);
-    return `庭院 ${p.highestCleared} 关 · 横版 ${p.actionCleared.length} 关 · ${stars} 星 · 无尽 ${p.endlessBest.wave} 波 · 强化 ${ranks} 级 · ${p.milkCoin} 奶币`;
+    const rush = p.rushBestMs ? ' · 连战 ' + (p.rushBestMs / 1000).toFixed(2) + ' 秒' : '';
+    return `庭院 ${p.highestCleared} 关 · 横版 ${p.actionCleared.length} 关 · ${stars} 星 · 无尽 ${p.endlessBest.wave} 波 · 强化 ${ranks} 级 · ${p.milkCoin} 奶币${rush}`;
   }
 
   document.getElementById('downloadSave').addEventListener('click', () => {
