@@ -12,13 +12,13 @@ function bootLevels(progress = {}) {
   });
 }
 
-for (const [level, segments] of [[1, 2], [5, 3], [9, 4], [12, 5]]) {
+for (const [level, segments, boss] of [[1, 2, '奶康'], [3, 3, '莓罐熊'], [5, 3, '荷笠蛙'], [9, 4, '枫扇狐'], [12, 5, '奶康']]) {
   test(`level ${level} preview reports ${segments} combat segments and the boss`, () => {
     const page = bootLevels({ endlessBest: { wave: 36 } });
     page.global.selectLevel(level);
     const preview = page.nodes.get('levelPreview').innerHTML;
     assert.match(preview, new RegExp(`${segments} 段战斗`));
-    assert.match(preview, /奶康/);
+    assert.match(preview, new RegExp(boss));
   });
 }
 
@@ -91,4 +91,31 @@ test('cleared state follows the real cleared set instead of the highest record',
   assert.equal(cards[4].classList.contains('cleared'), true, '第 5 关应显示已通关');
   assert.equal(cards[0].classList.contains('cleared'), false, '第 1 关没有真实通关过');
   assert.equal(page.nodes.get('actionCleared').textContent, 1);
+});
+
+test('unlock guidance points to the first gap after skipping levels', () => {
+  const page = bootLevels({ endlessBest: { wave: 6 }, actionCleared: [1, 3] });
+  assert.match(page.nodes.get('unlockHint').textContent, /第 2 关.*第 9 波.*第 4 关/);
+  const locked = page.nodes.get('levelTrack').children[3];
+  locked.click();
+  assert.match(locked.getAttribute('aria-label'), /第 2 关/);
+  assert.match(page.nodes.get('unlockHint').textContent, /第 2 关/);
+});
+
+test('four chapters share artwork between stage and preview across all twelve levels', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const logic = require('../src/js/action-logic');
+  const names = ['草莓牧场', '水车茶坊', '红枫廊桥', '雪夜云宫'];
+  for (let level = 1; level <= 12; level++) {
+    const chapter = logic.levelConfig(level).chapter;
+    assert.equal(chapter.name, names[Math.floor((level - 1) / 3)]);
+    const file = path.join(__dirname, '../src', chapter.image);
+    assert.ok(fs.statSync(file).size < 360 * 1024);
+    const page = bootLevels({ endlessBest: { wave: 33 } });
+    page.global.selectLevel(level);
+    const preview = page.nodes.get('levelPreview');
+    assert.ok(preview.innerHTML.includes(chapter.name));
+    assert.ok(preview.style.getPropertyValue('--chapter-art').includes(chapter.image));
+  }
 });

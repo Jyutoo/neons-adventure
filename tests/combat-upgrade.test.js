@@ -273,7 +273,7 @@ test('upgrade cards and tower help describe the real wired effects', () => {
     save: seedSave({})
   });
   const cards = env.document.getElementById('upgradeGrid').children.map(card => card.innerHTML).join('\n');
-  for (const phrase of ['全队攻击力', '蛇毒伤害', '灼烧伤害', '同行回血', '+10HP/5秒', '同行护盾', '独立护盾', '技能冷却']) {
+  for (const phrase of ['全队攻击力', '蛇毒伤害', '灼烧伤害', '同行回血', '0 → 10 HP/5秒', '同行护盾', '独立护盾', '技能冷却']) {
     assert.ok(cards.includes(phrase), `强化卡片文案缺少「${phrase}」`);
   }
   const desc = env.document.getElementById('milkCoinBalance');
@@ -345,8 +345,8 @@ test('Mode A monkey throws one seed per target for up to two targets in its row'
   const seedRule = css.match(/\.projectile\.seed\s*\{[^}]*\}/)?.[0] || '';
   assert.match(seedRule, /#8a5a2b|#6f451f/i, '果核应为棕色系');
   assert.doesNotMatch(seedRule, /#fff0a5/, '不应再是奶黄色发光球');
-  const gameJs = fs.readFileSync(path.join(root, 'src/js/game.js'), 'utf8');
-  assert.match(gameJs, /本行有 2 个目标时同时各投 1 颗/);
+  const towerData = fs.readFileSync(path.join(root, 'src/js/tower-data.js'), 'utf8');
+  assert.match(towerData, /本行有 2 个目标时同时各投 1 颗/);
 });
 
 

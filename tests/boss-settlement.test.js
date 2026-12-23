@@ -133,3 +133,18 @@ test('boss shows the windup warning class during the last 0.3s of a skill', () =
     'Boss 剩余前摇不足 0.3s 时应出现蓄力预警类');
   assert.equal(boss.el.classList.contains('charging'), false);
 });
+
+test('闯关最后一击足够升级时直接结算，倒地演出期间余弹和光环不翻盘', () => {
+  const { api, state, overlay } = bootLevel();
+  const boss = enterBossPhase(api);
+  state.xp = 65;
+  state.player.hp = 1;
+  api.spawnEnemy('brute', state.player.x);
+  api.damageEnemy(boss, boss.hp + 1, 0, 1);
+  assert.equal(state.status, 'playing');
+  assert.equal(state.pendingLevelUps, 0);
+  api.hurtPlayer(9999);
+  for (let i = 0; i < 35 && state.status === 'playing'; i++) api.update(.025);
+  assert.equal(state.status, 'won');
+  assert.match(overlay.innerHTML, /闯关成功/);
+});

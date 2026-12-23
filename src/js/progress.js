@@ -27,7 +27,7 @@
   };
   const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
     'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel',
-    'unlocked', 'upgrades'];
+    'unlocked', 'upgrades', 'stars', 'rushBestMs'];
 
   function intOf(value, fallback) {
     const num = Math.floor(Number(value));
@@ -55,7 +55,7 @@
       selectedLevel: 1,
       actionSelectedLevel: 1,
       unlocked: [...STARTING_UNITS],
-      upgrades: defaultUpgrades()
+      upgrades: defaultUpgrades(), stars: { tower: {}, action: {} }, rushBestMs: 0
     };
   }
 
@@ -110,6 +110,16 @@
     };
   }
 
+  function normalizeStars(raw, highestCleared, actionCleared) {
+    const stars = { tower: {}, action: {} };
+    const score = value => Math.max(1, Math.min(3, intOf(value, 1)));
+    for (let level = 1; level <= highestCleared; level++) {
+      stars.tower[level] = score(raw?.tower?.[level]);
+    }
+    for (const level of actionCleared) stars.action[level] = score(raw?.action?.[level]);
+    return stars;
+  }
+
   // Turns any object into a complete, in-range save.
   function normalize(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
@@ -128,7 +138,9 @@
       actionSelectedLevel: Math.max(1, Math.min(actionLevelsUnlocked(endlessBest.wave, actionCleared),
         intOf(source.actionSelectedLevel, 1))),
       unlocked: normalizeUnlocked(source.unlocked, highestCleared),
-      upgrades: normalizeUpgrades(source.upgrades)
+      upgrades: normalizeUpgrades(source.upgrades),
+      stars: normalizeStars(source.stars, highestCleared, actionCleared),
+      rushBestMs: Number.isSafeInteger(source.rushBestMs) ? Math.max(0, source.rushBestMs) : 0
     };
   }
 
@@ -145,7 +157,9 @@
         intOf(source.selectedLevel, 1)))),
       actionSelectedLevel: 1,
       unlocked: normalizeUnlocked(source.unlocked, highestCleared),
-      upgrades: defaultUpgrades()
+      upgrades: defaultUpgrades(),
+      stars: normalizeStars(null, highestCleared, []),
+      rushBestMs: 0
     };
   }
 
@@ -189,6 +203,7 @@
     if (!carriedCleared) {
       merged.actionCleared = normalizeActionCleared(undefined, merged.actionHighestCleared);
     }
+    merged.stars = normalizeStars(rawV3?.stars, merged.highestCleared, merged.actionCleared);
     return merged;
   }
 
@@ -251,14 +266,46 @@
     return progress;
   }
 
-  // Read-modify-write that always persists a complete save.
+  // Return null on failure so callers never present an uncommitted balance.
   function update(mutator, storage) {
     const store = storage || localStorage;
     const progress = load(store);
     mutator(progress);
     const normalized = normalize(progress);
-    save(normalized, store);
-    return normalized;
+    return save(normalized, store) ? normalized : null;
+  }
+
+  const BACKUP_LIMIT = 64 * 1024;
+
+  function exportBackup(storage) {
+    return JSON.stringify({ game: SAVE_KEY, version: 1, progress: load(storage) });
+  }
+
+  function parseBackup(text) {
+    if (typeof text !== 'string' || text.length > BACKUP_LIMIT) return null;
+    const file = parseJson(text);
+    if (file?.game !== SAVE_KEY || file.version !== 1 || !file.progress) return null;
+    const raw = file.progress;
+    const date = raw.endlessBest?.date;
+    if (date !== null && typeof date !== 'string') return null;
+    // Backups exported before the arena have no time record.
+    if (!has(raw, 'rushBestMs')) raw.rushBestMs = 0;
+    // Accept only complete snapshots in the canonical format produced above.
+    // Never silently turn a partial, damaged or newer backup into defaults.
+    try {
+      const progress = normalize(raw);
+      return JSON.stringify(progress) === JSON.stringify(raw) ? progress : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Explicit replacement, never a balance merge. Re-check the preview before writing.
+  function restoreBackup(text, expected, storage) {
+    const progress = parseBackup(text);
+    if (!progress) return 'invalid';
+    if (JSON.stringify(load(storage)) !== JSON.stringify(expected)) return 'changed';
+    return save(progress, storage) ? 'ok' : 'storage';
   }
 
   // Mode B level track: endless waves open a level every 3 waves, and clearing a
@@ -292,6 +339,10 @@
 
   const api = {
     SAVE_KEY,
+    BACKUP_LIMIT,
+    exportBackup,
+    parseBackup,
+    restoreBackup,
     V2_SAVE_KEY,
     V1_SAVE_KEY,
     MAX_LEVEL,

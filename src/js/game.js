@@ -1,54 +1,28 @@
 const TowerLogic = window.TowerLogic;
+const TowerData = window.TowerData;
+const { TYPES, ZOMBIES, LAUGH_DAMAGE, DEATH_DURATION, UNIT_ORDER } = TowerData;
 const Orientation = window.GameOrientation;
 const {
   BOARD_W, BOARD_H, GRID_LEFT, COL_W, ROW_H, ROWS, COLS,
   levelWaveCount, levelWaveConfig, levelWaves, levelScaling, enemyTypesForLevel,
   difficultyLabel, getUpgradeMultiplier, buildQueue, xForCol, yForRow, pctX, pctY,
-  zombieOccupiesRow, zombieLaneRows, PACING
+  zombieOccupiesRow, zombieLaneRows, PACING, GARDENS, CHAPTER_ENDS, isGardenPlot
 } = TowerLogic;
 
-const TYPES = {
-  egg: { name: '奶蛋', role: '奶黄生产', cost: 60, hp: 160, cooldown: 5, rate: 10, produce: 20, description: '每隔 10 秒生成 20 奶黄，需要更谨慎地规划阵容。' },
-  rat: { name: '奶鼠', role: '远程投石', cost: 120, hp: 190, cooldown: 5, rate: 1.15, damage: 30, range: Infinity, projectile: 'rock', description: '向本行最近的敌人丢石头，稳定单体输出。' },
-  snake: { name: '奶蛇', role: '毒液持续伤害', cardRole: '持续毒伤', cost: 90, hp: 160, cooldown: 7, rate: 1.7, damage: 16, range: Infinity, projectile: 'glob', description: '喷出毒液，命中后造成 4 秒持续毒伤。' },
-  dragon: { name: '奶龙', role: '范围火焰', cost: 210, hp: 280, cooldown: 11, rate: 1.9, damage: 48, range: 330, projectile: 'fire', description: '喷出奶香火焰，对目标及附近敌人造成范围伤害，并让目标持续灼烧。' },
-  rabbit: { name: '奶兔', role: '群体治疗', cost: 90, hp: 170, cooldown: 9, rate: 3, description: '每 3 秒治疗自身及周围八格的奶家人 24 点耐久。' },
-  tiger: { name: '奶虎', role: '近战爆发', cost: 210, hp: 330, cooldown: 9, rate: .95, damage: 62, range: 100, description: '近距离猛击敌人，单次伤害高，但投入更高。' },
-  ox: { name: '奶牛', role: '高耐久防线', cardRole: '肉盾防线', cost: 90, hp: 900, cooldown: 11, rate: 2.2, damage: 20, range: 90, description: '拥有 900 点耐久，能长时间挡住敌人并近身顶撞。' },
-  monkey: { name: '奶猴', role: '双目标攻击', cardRole: '双发果核', cost: 150, hp: 200, cooldown: 8, rate: 1.4, damage: 24, range: Infinity, projectile: 'seed', description: '灵活投掷果核，本行有 2 个目标时同时各投 1 颗果核；本行只有 1 个目标时只投 1 颗。' },
-  goat: { name: '奶羊', role: '击退控制', cost: 150, hp: 250, cooldown: 9, rate: 2.2, damage: 38, range: 135, description: '用头槌造成伤害并击退敌人，击退后敌人会获得短暂抗性。' },
-  horse: { name: '奶马', role: '冲锋突击', cost: 180, hp: 250, cooldown: 10, rate: 3.4, damage: 65, range: 310, description: '向远处敌人发起冲锋，造成高伤害并将其撞退，击退后有抗性窗口。' },
-  rooster: { name: '奶鸡', role: '攻速增益', cost: 120, hp: 180, cooldown: 10, rate: 0, description: '晨鸣助威，使本行其他奶家人的攻击速度提高 25%。' },
-  pig: { name: '奶猪', role: '奶黄寻宝', cost: 110, hp: 320, cooldown: 9, rate: 10, produce: 30, description: '每 10 秒拱出 30 奶黄，耐久比奶蛋更高，回本更快。' },
-  dog: { name: '奶狗', role: '减速守卫', cost: 120, hp: 260, cooldown: 8, rate: 4.5, damage: 30, range: 120, description: '吠叫使本行敌人减速；敌人靠近时会直接撕咬。' }
-};
-
-const ZOMBIES = {
-  basic: { name: '奶豆', image: 'assets/enemies/naidou.png', hp: 190, speed: 11, bite: 24, heal: { radius: 220, amount: 10, interval: 1 } },
-  cone: { name: '肥嘟嘟', image: 'assets/enemies/feidudu.png', hp: 325, speed: 11, bite: 27, aura: { radius: 220, attackMul: 1.25 } },
-  bucket: { name: '牛来', image: 'assets/enemies/niulai.png', hp: 525, speed: 9, bite: 31, shieldAura: { radius: 220, amount: 60, interval: 4 } },
-  runner: { name: '豆脚', image: 'assets/enemies/doujiao.png', hp: 155, speed: 16, bite: 22, deathHaste: { mul: 1.6, seconds: 4 } },
-  brute: { name: '唐包', image: 'assets/enemies/tangbao.png', hp: 1100, speed: 5.5, bite: 60, aura: { radius: 190, damage: 5, interval: .5 } },
-  spitter: { name: '噜噜', image: 'assets/enemies/lulu.png', hp: 260, speed: 8, bite: 24, range: 340, rate: 2.8, damage: 35 },
-  jumper: { name: '咕咕嘎嘎', image: 'assets/enemies/gugugaga.png', hp: 190, speed: 20, bite: 26, range: 300, rate: 2.2, damage: 22, phase2At: .5, phase2SpeedMul: 1.55 },
-  boss: { name: '奶康', image: 'assets/enemies/naikang.png', hp: 4200, speed: 3.8, bite: 70 }
-};
-
-const LAUGH_DAMAGE = { brute: 650, boss: 1400 };
-const DRAGON_BURN = { dps: 4, interval: .5, seconds: 3 };
+const { DRAGON_BURN } = TowerLogic;
 const HEAL_PULSE_INTERVAL = 5;
-const DEATH_DURATION = { basic: 850, cone: 850, bucket: 850, runner: 850, spitter: 850, jumper: 850, brute: 1050, boss: 1400 };
 
 const STARTING_UNITS = ProgressStore.STARTING_UNITS;
-const UNIT_ORDER = ['egg', 'snake', 'ox', 'monkey', 'rat', 'rabbit', 'dog', 'tiger', 'goat', 'rooster', 'pig', 'horse', 'dragon'];
 const CHARACTER_UNLOCK_LEVELS = ProgressStore.CHARACTER_UNLOCK_LEVELS;
 const MAX_LEVEL = ProgressStore.MAX_LEVEL;
 function saveProgress(mutator) {
-  progress = ProgressStore.update(mutator);
+  const updated = ProgressStore.update(mutator);
+  if (updated) progress = updated;
+  return Boolean(updated);
 }
 
 let progress = ProgressStore.load();
-let homeTrackStart = 1;
+let previewLevel = progress.selectedLevel;
 let lastResult = null;
 
 function isUnlocked(key) {
@@ -97,10 +71,6 @@ const activeBabyRenderers = new Map();
 const activeBabyCleanups = new Map();
 // 裁切框是 baby-laugh.mp4 的原始像素坐标（592×1280 手机录屏），
 // 取这个矩形是为了同时躲开状态栏、录屏胶囊、底部"停止"按钮和左边缘 1px 黑边。
-const BABY_VIDEO_CROP = { x: 48, y: 304, width: 504, height: 696 };
-const BABY_CANVAS_WIDTH = 176;
-const BABY_CANVAS_HEIGHT = 243;
-let noiseBuffer;
 let lastFrame = performance.now();
 let cardPress = null;
 let dragState = null;
@@ -114,7 +84,7 @@ const game = {
   time: 0,
   custard: GameEconomy.START_CUSTARD,
   speed: 1,
-  sound: true,
+  sound: SeasonMusic.soundEnabled(),
   plants: [],
   zombies: [],
   projectiles: [],
@@ -193,6 +163,7 @@ function applyCardLocks() {
     card.setAttribute('aria-disabled', String(locked));
     card.title = locked && CHARACTER_UNLOCK_LEVELS[key] ? `通关第 ${CHARACTER_UNLOCK_LEVELS[key]} 关解锁${TYPES[key].name}` : '';
   });
+  $('cardGrid').classList.toggle('small-hand', progress.unlocked.length <= 6);
   $('unitCount').textContent = `可用 ${progress.unlocked.length} / ${Object.keys(TYPES).length}`;
 }
 
@@ -343,7 +314,13 @@ window.addEventListener('pointerup', event => {
   else cardPress = null;
 });
 window.addEventListener('pointercancel', () => cancelCardDrag());
-window.addEventListener('blur', () => cancelCardDrag());
+function pauseOnBlur() {
+  if (game.state === 'running') togglePause();
+}
+window.addEventListener('blur', pauseOnBlur);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseOnBlur();
+});
 document.addEventListener('click', event => {
   if (performance.now() >= dragClickUntil) return;
   event.preventDefault();
@@ -443,6 +420,7 @@ function placeUnit(key, row, col) {
     hp: type.hp, maxHp: type.hp,
     timer: key === 'egg' || key === 'pig' ? 4 : .35
   });
+  if (game.garden.season === 'winter') lightLantern(row);
   game.selected = null;
   $('shovelButton').classList.remove('selected');
   $('statusText').textContent = `${type.name}已就位，继续布置防线吧`;
@@ -452,8 +430,106 @@ function placeUnit(key, row, col) {
   return true;
 }
 
+function boardCell(row, col) {
+  return $('grid').children[row * COLS + col];
+}
+
+function markGardenPlots(reset = false) {
+  const icon = 'assets/guardians/' + game.garden.season + '.webp';
+  $('gardenIcon').src = icon;
+  $('gardenIcon').title = game.garden.hint;
+  $('board').style.setProperty('--plot-art', 'url("../' + icon + '")');
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const cell = boardCell(row, col);
+      const active = isGardenPlot(game.levelIndex, row, col, game.windCol);
+      cell.classList.toggle('season-plot', active);
+      if (reset) cell.classList.remove('warn-plot');
+      cell.title = active || game.garden.season === 'autumn' ? game.garden.hint : '';
+      cell.setAttribute('aria-label', `第 ${row + 1} 行第 ${col + 1} 格` + (active ? '，' + game.garden.label : ''));
+    }
+  }
+}
+
+function lightLantern(row) {
+  const wave = Math.max(0, game.wave);
+  if (game.litWaves[row] === wave) return;
+  const allies = game.plants.filter(plant => plant.row === row);
+  if (!allies.some(plant => isGardenPlot(game.levelIndex, row, plant.col))) return;
+  game.litWaves[row] = wave;
+  for (const plant of allies) plant.shield = Math.max(plant.shield || 0, game.garden.shield);
+  spawnEffect('暖灯护盾', xForCol(2), yForRow(row) - 30, 'combat-text shield');
+}
+
+function surge(row) {
+  const enemies = game.zombies.filter(z => !z.dying && zombieOccupiesRow(z, row));
+  if (!enemies.length) return false;
+  for (const z of enemies) {
+    z.x = Math.min(BOARD_W, z.x + game.garden.push);
+    z.slowUntil = Math.max(z.slowUntil, game.time + game.garden.slow);
+    z.eating = false;
+  }
+  spawnEffect('', BOARD_W / 2, yForRow(row), 'lotus-surge', BOARD_W);
+  sound('wave');
+  return true;
+}
+
+function useGarden(row, col) {
+  const { garden } = game;
+  const target = game.zombies.find(z => !z.dying && z.cast?.row === row && z.cast.col === col);
+  if (target) {
+    clearGuardianCast(target);
+    if (target.type === 'frog') surge(row);
+    if (target.type === 'fox') {
+      game.windCol = col;
+      markGardenPlots();
+    }
+    if (target.type === 'boss') {
+      for (const plant of game.plants) {
+        if (zombieOccupiesRow(target, plant.row)) plant.shield = Math.max(plant.shield || 0, game.garden.shield);
+      }
+    }
+    target.nextSkill = game.time + (target.type === 'boss' ? 4 : 9);
+    target.slowUntil = Math.max(target.slowUntil, game.time + 4);
+    damageZombie(target, Math.floor(target.maxHp * (target.type === 'boss' ? .075 : .14)));
+    spawnEffect('反击！', target.x, target.y - 45, 'combat-text damage');
+    sound('hit');
+    return true;
+  }
+  // A marked counter takes priority, even while a card or shovel is armed.
+  if (game.selected) return false;
+  if (garden.season === 'summer' && !isGardenPlot(game.levelIndex, row, col)) return false;
+  if (!garden.cooldown) {
+    if (!isGardenPlot(game.levelIndex, row, col)) return false;
+    toast(garden.hint);
+    return true;
+  }
+  if (game.time < game.gardenReadyAt) {
+    toast(garden.label + '还需 ' + Math.ceil(game.gardenReadyAt - game.time) + ' 秒');
+    return true;
+  }
+  if (garden.season === 'summer') {
+    if (!surge(row)) {
+      toast('这行没有敌人，涌泉已保留');
+      return true;
+    }
+  } else {
+    if (col === game.windCol) {
+      toast('这一列已经有风了');
+      return true;
+    }
+    game.windCol = col;
+    markGardenPlots();
+    spawnEffect('引风', xForCol(col), yForRow(row), 'combat-text haste');
+    sound('wave');
+  }
+  game.gardenReadyAt = game.time + garden.cooldown;
+  return true;
+}
+
 function useCell(row, col) {
   if (performance.now() < dragClickUntil) return;
+  if (game.state === 'running' && useGarden(row, col)) return;
   if (game.state !== 'running' || !game.selected) {
     if (game.state === 'running') toast(isCompactViewport() ? '点击卡牌选择，再点击空草地种植' : '拖动卡牌到空草地即可种植');
     return;
@@ -461,11 +537,17 @@ function useCell(row, col) {
   const existing = plantAt(row, col);
   if (game.selected === 'shovel') {
     if (!existing) return toast('这块草地上没有奶家人');
+    const refund = Math.floor((TYPES[existing.type].cost || 0) * 0.5);
     removePlant(existing);
+    if (refund > 0) {
+      game.custard += refund;
+      spawnEffect(`+${refund}`, existing.x, existing.y - 30, 'combat-text heal');
+    }
     game.selected = null;
     $('shovelButton').classList.remove('selected');
-    $('statusText').textContent = '已移除角色，可以重新布置阵容';
+    $('statusText').textContent = refund > 0 ? `已移除角色，返还 ${refund} 奶黄` : '已移除角色，可以重新布置阵容';
     sound('shovel');
+    render();
     return;
   }
   placeUnit(game.selected, row, col);
@@ -487,12 +569,14 @@ function resetGame(autostart = false, level = progress.selectedLevel) {
   Object.assign(game, {
     state: autostart ? 'running' : 'ready',
     levelIndex: level,
+    garden: GARDENS[Math.floor((level - 1) / 3)],
+    gardenReadyAt: 0, windCol: 2, litWaves: Array(ROWS).fill(-1),
     waves,
     scaling: levelScaling(level),
     time: 0, custard: GameEconomy.START_CUSTARD, speed: 1,
     plants: [], zombies: [], projectiles: [], enemyProjectiles: [], custards: [], babies: [],
     selected: null, queue, spawned: 0, kills: 0,
-    collected: 0, placed: 0, wave: -1, naturalTimer: PACING.naturalDropStart, healTimer: HEAL_PULSE_INTERVAL,
+    collected: 0, placed: 0, lostPlants: 0, autoLaughs: 0, wave: -1, naturalTimer: PACING.naturalDropStart, healTimer: HEAL_PULSE_INTERVAL,
     total: queue.length
   });
   Object.keys(game.cooldowns).forEach(key => game.cooldowns[key] = 0);
@@ -514,7 +598,11 @@ function resetGame(autostart = false, level = progress.selectedLevel) {
   $('speedButton').textContent = '1×';
   $('shovelButton').classList.remove('selected');
   $('statusText').textContent = '先放奶蛋攒奶黄，再布置攻击角色';
-  $('brandLevel').textContent = `第 ${level} 关`;
+  const garden = game.garden;
+  $('board').dataset.season = garden.season;
+  markGardenPlots(true);
+  $('guardMark').hidden = true;
+  $('brandLevel').textContent = `第 ${level} 关 · ${garden.name}`;
   applyCardLocks();
   hideModal();
   updatePauseButton();
@@ -536,11 +624,12 @@ function startLevel(level) {
     sound('deny');
     return;
   }
-  saveProgress(saved => { saved.selectedLevel = target; });
+  const remembered = saveProgress(saved => { saved.selectedLevel = target; });
   resetGame(true, target);
   initAudio();
   sound('start');
-  toast(`第 ${target} 关开始：先种奶蛋，收集奶黄`);
+  const hint = target === 1 ? '点落下的奶黄，再种奶蛋' : game.garden.hint;
+  toast(remembered ? `第 ${target} 关 · ${hint}` : '选关保存失败，本局仍可继续');
 }
 
 function restartLevel() {
@@ -552,8 +641,7 @@ function showHome() {
   hideModal();
   document.body.classList.add('home-open');
   $('homeScreen').classList.add('visible');
-  const maxLevel = maxDisplayLevel();
-  homeTrackStart = Math.max(1, Math.min(progress.selectedLevel - 4, Math.max(1, maxLevel - 9)));
+  previewLevel = progress.selectedLevel;
   renderHome();
   updatePauseButton();
   lastFrame = performance.now();
@@ -595,18 +683,11 @@ function fitTowerBoard() {
 }
 
 function leaveToHome() {
-  // 中途离开不结算：局内奶黄直接清空，不写回存档。
+  // 中途离开不结算：局内奶黄直接清空，不写回存档；直接回主菜单，避免闪现内嵌选关大厅。
   progress = ProgressStore.load();
   stopBabyPerformances();
-  showHome();
   sound('select');
-  setTimeout(() => {
-    window.location.href = 'index.html';
-  }, 300);
-}
-
-function maxDisplayLevel() {
-  return MAX_LEVEL;
+  window.location.href = 'index.html';
 }
 
 function nextChallengeLevel() {
@@ -630,25 +711,20 @@ function renderHome() {
   applyCardLocks();
 }
 
-function prefersReducedMotion() {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 function renderLevelTrack() {
-  const maxLevel = maxDisplayLevel();
-  const maxStart = Math.max(1, maxLevel - 9);
-  homeTrackStart = Math.max(1, Math.min(homeTrackStart, maxStart));
-  const end = Math.min(maxLevel, homeTrackStart + 9);
-  $('trackRange').textContent = `第 ${homeTrackStart} – ${end} 关`;
-  $('trackPrev').disabled = homeTrackStart <= 1;
-  $('trackNext').disabled = end >= maxLevel;
+  const chapter = Math.floor((previewLevel - 1) / 3);
+  const start = chapter * 3 + 1;
+  const end = start + 2;
+  $('trackRange').textContent = `${GARDENS[chapter].name} · 第 ${start} – ${end} 关`;
+  $('trackPrev').disabled = start <= 1;
+  $('trackNext').disabled = end >= MAX_LEVEL;
   const nodes = [];
-  for (let level = homeTrackStart; level <= end; level++) {
+  for (let level = start; level <= end; level++) {
     const cleared = level <= progress.highestCleared;
     const current = level === progress.highestCleared + 1;
     const locked = level > progress.highestCleared + 1;
-    const selected = level === progress.selectedLevel;
-    const boss = level === MAX_LEVEL;
+    const selected = level === previewLevel;
+    const boss = level === MAX_LEVEL || CHAPTER_ENDS[level];
     const reward = cleared ? repeatReward(level) : firstClearReward(level);
     const status = cleared
       ? '<span class="node-status"><svg><use href="#i-check"></use></svg>已通关</span>'
@@ -659,60 +735,53 @@ function renderLevelTrack() {
       ? '<span class="node-lock"><svg><use href="#i-lock"></use></svg></span>'
       : `<span class="node-reward"><svg><use href="#i-coin"></use></svg>+${reward}</span>`;
     nodes.push(`
-      <button class="level-node ${cleared ? 'cleared' : ''} ${current ? 'current' : ''} ${locked ? 'locked' : ''} ${selected ? 'selected' : ''}" data-level="${level}" aria-label="第 ${level} 关${locked ? '，未解锁' : cleared ? '，已通关' : '，待挑战'}">
+      <button class="level-node ${cleared ? 'cleared' : ''} ${current ? 'current' : ''} ${locked ? 'locked' : ''} ${selected ? 'selected' : ''}" data-level="${level}" aria-pressed="${selected}" aria-label="第 ${level} 关${locked ? '，未解锁' : cleared ? `，已通关${progress.stars.tower[level]}星` : '，待挑战'}">
         ${boss ? '<span class="node-boss">BOSS</span>' : ''}
-        <span class="node-index">LEVEL ${String(level).padStart(2, '0')}</span>
+        <span class="node-index">${cleared ? '★'.repeat(progress.stars.tower[level]) : levelWaveCount(level) + ' 波'}</span>
         <strong class="node-title">第 ${level} 关</strong>
         ${status}
         ${rewardMarkup}
       </button>`);
   }
   $('levelTrack').innerHTML = nodes.join('');
-  requestAnimationFrame(() => {
-    // 只横向滚动关卡轨道，避免 scrollIntoView 连带把横屏主页纵向滚走、裁掉顶栏/开始按钮。
-    const track = $('levelTrack');
-    const selectedNode = track.querySelector(`[data-level="${progress.selectedLevel}"]`);
-    if (!selectedNode) return;
-    const nodeLeft = Number(selectedNode.offsetLeft) || 0;
-    const nodeWidth = Number(selectedNode.offsetWidth) || 0;
-    const viewWidth = Number(track.clientWidth) || 0;
-    const targetLeft = Math.max(0, nodeLeft - (viewWidth - nodeWidth) / 2);
-    if (typeof track.scrollTo === 'function') {
-      track.scrollTo({ left: targetLeft, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-    } else {
-      track.scrollLeft = targetLeft;
-    }
-  });
 }
 
 function renderLevelPreview() {
-  const level = progress.selectedLevel;
-  const firstClear = level === progress.highestCleared + 1;
+  const level = previewLevel;
+  const locked = level > progress.highestCleared + 1;
+  const firstClear = level > progress.highestCleared;
   const reward = firstClear ? firstClearReward(level) : repeatReward(level);
   const boss = level === 12;
+  const guardian = ZOMBIES[CHAPTER_ENDS[level]];
   const scaling = levelScaling(level);
-  const enemies = enemyTypesForLevel(level)
-    .map(type => `<span class="enemy-chip ${type}"><i></i>${ZOMBIES[type].name}</span>`)
+  const waves = levelWaves(level);
+  const enemies = [...new Set(waves.flatMap(wave => wave.types))]
+    .map(type => `<img src="${ZOMBIES[type].image}" title="${ZOMBIES[type].name}" alt="${ZOMBIES[type].name}">`)
     .join('');
+  const garden = GARDENS[Math.floor((level - 1) / 3)];
+  $('levelPreview').dataset.season = garden.season;
   $('levelPreview').innerHTML = `
     <div class="preview-main">
-      <span class="preview-kicker">LEVEL ${level} · ${boss ? 'BOSS 关' : '庭院守护'}</span>
-      <h3>第 ${level} 关<small>${levelWaveCount(level)} 波敌人</small></h3>
+      <span class="preview-kicker">守护${garden.name}${boss ? ' · 最终决战' : ''}</span>
+      <h3>第 ${level} 关<small>${levelWaveCount(level)} 波敌人 · 无自动救场 / 无阵亡</small></h3>
       <div class="preview-tags">
-        <span>${levelWaveCount(level)} 波</span>
+        <span>${waves.reduce((count, wave) => count + wave.types.length, 0)} 名敌人</span>
         <span>${difficultyLabel(level)}</span>
         <span>敌人血量 ×${scaling.hp.toFixed(2)}</span>
-        ${boss ? '<span class="boss-tag">奶康出没</span>' : ''}
+        ${boss ? '<span class="boss-tag">奶康出没</span>' : guardian ? `<span class="boss-tag">${guardian.name}</span>` : ''}
       </div>
+      <p class="garden-rule"><img src="assets/guardians/${garden.season}.webp" alt="">${garden.hint}</p>
       <div class="preview-enemies">${enemies}</div>
+      <button id="scoutButton" class="scout-button">查看每波阵容 ›</button>
     </div>
     <div class="preview-action">
       <span class="preview-reward-label">${firstClear ? '首通奖励' : '重复通关 · 30%'}</span>
       <strong class="preview-reward"><svg><use href="#i-coin"></use></svg>+${reward}</strong>
-      <small>${firstClear ? '通关后解锁下一关' : '不推进关卡进度'}</small>
-      <button id="homeStartButton" class="primary-button home-start-button">${firstClear ? '开始守护' : '重玩本关'}<svg><use href="#i-play"></use></svg></button>
+      <small>${locked ? `先守住第 ${level - 1} 关` : boss ? '最终关' : firstClear ? '通关后解锁下一关' : '再战可得奶币'}</small>
+      <button id="homeStartButton" class="primary-button home-start-button" ${locked ? 'disabled' : ''}>${locked ? '尚未解锁' : firstClear ? '开始守护' : '重玩本关'}<svg><use href="#i-play"></use></svg></button>
     </div>`;
-  $('homeStartButton').addEventListener('click', () => startLevel(level));
+  $('scoutButton').addEventListener('click', () => showScout(level, waves, hideModal));
+  if (!locked) $('homeStartButton').addEventListener('click', () => startLevel(level));
 }
 
 function renderRoster() {
@@ -739,38 +808,64 @@ function renderRoster() {
 
 function selectLevel(level) {
   progress = ProgressStore.load();
-  if (level > progress.highestCleared + 1) {
-    toast(`通关第 ${progress.highestCleared + 1} 关后解锁`);
-    sound('deny');
-    return;
-  }
-  if (progress.selectedLevel !== level) {
-    saveProgress(saved => { saved.selectedLevel = level; });
+  if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) return;
+  if (level <= progress.highestCleared + 1 && progress.selectedLevel !== level) {
+    if (!saveProgress(saved => { saved.selectedLevel = level; })) {
+      toast('选关保存失败，请检查浏览器存储空间');
+    }
     sound('select');
   }
+  previewLevel = level;
   renderHome();
 }
 
-function shiftTrack(delta) {
-  const maxStart = Math.max(1, maxDisplayLevel() - 9);
-  homeTrackStart = Math.max(1, Math.min(maxStart, homeTrackStart + delta));
+function shiftTrack(direction) {
+  const start = Math.floor((previewLevel - 1) / 3 + direction) * 3 + 1;
+  if (start < 1 || start > MAX_LEVEL) return;
+  previewLevel = Math.max(start, Math.min(start + 2, progress.selectedLevel));
   renderLevelTrack();
+  renderLevelPreview();
+}
+
+function showScout(level, waves, close) {
+  const rows = waves.map(({ start, types }, index) => {
+    const counts = new Map();
+    for (const type of types) counts.set(type, (counts.get(type) || 0) + 1);
+    const group = [...counts].map(([type, count]) => {
+      const enemy = ZOMBIES[type];
+      return `<span class="enemy-chip"><img src="${enemy.image}" alt="">${enemy.name} ×${count}</span>`;
+    }).join('');
+    const time = `${Math.floor(start / 60)}:${String(start % 60).padStart(2, '0')}`;
+    return `<li class="scout-wave"><strong>第 ${index + 1} 波<small>${time}</small></strong><div>${group}</div></li>`;
+  });
+  showModal(`
+    <h2>第 ${level} 关 · 来敌预报</h2>
+    <p>时间按局内计时，列出每波预定出场的敌人，不含召唤援军。</p>
+    ${CHAPTER_ENDS[level] ? `<p>末波 · ${ZOMBIES[CHAPTER_ENDS[level]].name}　${ZOMBIES[CHAPTER_ENDS[level]].counter}。</p>` : ''}
+    <ol>${rows.join('')}</ol>
+    <button id="scoutClose" class="primary-button">返回</button>`, 'scout', { onEscape: close });
+  $('scoutClose').addEventListener('click', close);
 }
 
 function showResetConfirm() {
   showModal(`
     <span class="modal-kicker">重置进度</span>
-    <h2>重新开始庭院守护？</h2>
-    <p>奶币、强化等级、两个模式的通关与选关记录、无尽最佳、已解锁角色都会清空（回到初始四人），无法恢复。</p>
+    <h2>清空两种玩法的进度？</h2>
+    <p>奶币、强化等级、两个模式的通关星级、徽章、选关记录和无尽最佳都会清空。已解锁角色只保留初始四人。可先到首页「玩法说明」下载存档备份。</p>
     <div class="result-actions">
       <button class="secondary-button" id="resetCancel">取消</button>
-      <button class="danger-button" id="resetConfirm">确认重置</button>
+      <button class="danger-button" id="resetConfirm">清空全部进度</button>
     </div>`, 'compact', { onEscape: hideModal });
   $('resetCancel').addEventListener('click', hideModal);
   $('resetConfirm').addEventListener('click', () => {
-    progress = ProgressStore.defaultProgress();
-    homeTrackStart = 1;
-    ProgressStore.save(progress);
+    const fresh = ProgressStore.defaultProgress();
+    if (!ProgressStore.save(fresh)) {
+      hideModal();
+      toast('重置失败，原进度已保留');
+      return;
+    }
+    progress = fresh;
+    previewLevel = 1;
     hideModal();
     resetGame(false);
     toast('进度已重置，重新开始吧');
@@ -797,10 +892,14 @@ function spawnZombie(type, row = Math.floor(Math.random() * ROWS), summoned = fa
     phase2: false,
     hasteUntil: 0, hasteMul: 1,
     knockbackGraceUntil: 0,
-    dying: false, deathAt: 0, fallTilt: 0
+    dying: false, deathAt: 0, fallTilt: 0, poisonRem: 0, burnRem: 0
   });
   game.spawned++;
   if (summoned) game.total++;
+  if (config.skill) {
+    announce(config.name + '来袭！');
+    sound('wave');
+  }
   if (type === 'boss') {
     announce('奶康来了！降维打击！');
     sound('wave');
@@ -854,11 +953,15 @@ function updateWaves() {
   game.waves.forEach((wave, index) => { if (game.time >= wave.start) currentWave = index; });
   if (currentWave !== game.wave) {
     game.wave = currentWave;
+    if (game.garden.season === 'winter') {
+      for (let row = 0; row < ROWS; row++) lightLantern(row);
+    }
     announce(currentWave === game.waves.length - 1 ? '最后一波！' : `第 ${currentWave + 1} / ${game.waves.length} 波`);
     if (currentWave > 0) sound('wave');
   }
   while (game.queue.length && game.queue[0].time <= game.time) {
-    spawnZombie(game.queue.shift().type);
+    const { type, row } = game.queue.shift();
+    spawnZombie(type, row);
   }
 }
 
@@ -873,7 +976,9 @@ function updateCustards(dt) {
 function attackRate(plant, base) {
   if (plant.type === 'rooster') return base;
   const boosted = game.plants.some(other => other.type === 'rooster' && other.row === plant.row);
-  return base / (boosted ? 1.25 : 1);
+  const wind = game.garden.season === 'autumn' && plant.col === game.windCol;
+  const warm = game.garden.season === 'winter' && isGardenPlot(game.levelIndex, plant.row, plant.col);
+  return base / (boosted ? 1.25 : 1) / (wind || warm ? game.garden.rate : 1);
 }
 
 function updateRowHealing(dt) {
@@ -895,7 +1000,9 @@ function updatePlants(dt) {
   const damageMul = applyModeAUpgrades().babyDamageMul;
   for (const plant of plantsSnapshot) {
     const type = TYPES[plant.type];
-    plant.timer = Math.max(0, plant.timer - dt);
+    if (plant.frozenUntil > game.time) continue;
+    const fertile = game.garden.season === 'spring' && type.produce && isGardenPlot(game.levelIndex, plant.row, plant.col);
+    plant.timer = Math.max(0, plant.timer - dt * (fertile ? game.garden.rate : 1));
     if (plant.type === 'rooster') continue;
     const targets = game.zombies
       .filter(zombie => !zombie.dying && zombieOccupiesRow(zombie, plant.row) && zombie.x >= plant.x - 15 && zombie.x - plant.x <= (type.range ?? Infinity))
@@ -928,7 +1035,8 @@ function updatePlants(dt) {
       if (plant.timer <= 0 && (targets.length || game.zombies.some(z => !z.dying && zombieOccupiesRow(z, plant.row)))) {
         if (targets.length && targets[0].x - plant.x <= type.range) {
           damageZombie(targets[0], type.damage * damageMul);
-          spawnEffect('嗷呜', plant.x + 45, plant.y - 30, 'combat-text');
+          targets[0].slowUntil = Math.max(targets[0].slowUntil || 0, game.time + 3);
+          spawnEffect('嗷呜·减速', plant.x + 45, plant.y - 30, 'combat-text');
         } else {
           game.zombies.filter(z => !z.dying && zombieOccupiesRow(z, plant.row)).forEach(z => z.slowUntil = game.time + 4);
           spawnEffect('汪汪！减速', plant.x + 60, plant.y - 25, 'combat-text');
@@ -939,13 +1047,25 @@ function updatePlants(dt) {
       }
       continue;
     }
+    // 末关灯格上的远程角色在本行无敌人时可斜射支援奶康，不再要求先清完三批援军；
+    // 仍受射程、冰冻、弹道飞行与命中效果限制，不改变其他格子的同行限制。
+    let guided = false;
+    if (plant.timer <= 0 && type.projectile && !targets.length && game.levelIndex === MAX_LEVEL
+        && isGardenPlot(game.levelIndex, plant.row, plant.col)) {
+      const boss = game.zombies.find(z => z.type === 'boss' && !z.dying);
+      const laneBusy = game.zombies.some(z => !z.dying && zombieOccupiesRow(z, plant.row));
+      if (boss && !laneBusy && Math.hypot(boss.x - plant.x, boss.y - plant.y) <= type.range) {
+        targets.push(boss);
+        guided = true;
+      }
+    }
     if (!targets.length || plant.timer > 0) continue;
     const target = targets[0];
     if (type.projectile) {
       const count = plant.type === 'monkey' ? Math.min(2, targets.length) : 1;
       for (let i = 0; i < count; i++) {
         game.projectiles.push({
-          id: nextId++, kind: type.projectile, row: plant.row,
+          id: nextId++, kind: type.projectile, row: plant.row, guided,
           x: plant.x + 28, y: plant.y - 18 + i * 12,
           speed: type.projectile === 'fire' ? 280 : 350,
           damage: type.damage * damageMul, targetId: targets[i].id,
@@ -961,9 +1081,12 @@ function updatePlants(dt) {
       sound('hit');
     } else if (plant.type === 'ox' || plant.type === 'goat' || plant.type === 'horse') {
       damageZombie(target, type.damage * damageMul);
-      const canKnock = plant.type !== 'ox' && !target.eating && game.time >= target.knockbackGraceUntil;
+      // 羊/马可打断正在啃咬前排的非 Boss 敌人；仍共享 4 秒击退抗性窗口。
+      const canKnock = plant.type !== 'ox' && target.type !== 'boss'
+        && game.time >= target.knockbackGraceUntil;
       if (canKnock) {
         target.x += plant.type === 'goat' ? 65 : 48;
+        target.eating = false;
         target.knockbackGraceUntil = game.time + 4;
         if (plant.type === 'horse') {
           spawnEffect('', (plant.x + target.x) / 2, plant.y, 'charge-effect', Math.max(80, target.x - plant.x));
@@ -984,22 +1107,31 @@ function updatePlants(dt) {
 function updateProjectiles(dt) {
   const active = new Set();
   for (const projectile of game.projectiles) {
-    projectile.x += projectile.speed * dt;
     let target = game.zombies.find(zombie => zombie.id === projectile.targetId && !zombie.dying);
-    if (!target) {
-      target = game.zombies.find(zombie => !zombie.dying && zombieOccupiesRow(zombie, projectile.row) && Math.abs(zombie.x - projectile.x) < 24);
+    let impact;
+    if (projectile.guided) {
+      if (!target) continue;
+      impact = advanceGuided(projectile, target, dt);
+    } else {
+      projectile.x += projectile.speed * dt;
+      if (!target) {
+        target = game.zombies.find(zombie => !zombie.dying && zombieOccupiesRow(zombie, projectile.row) && Math.abs(zombie.x - projectile.x) < 24);
+      }
+      impact = target && projectile.x >= target.x - 15;
     }
-    if (target && projectile.x >= target.x - 15) {
+    if (impact) {
       damageZombie(target, projectile.damage);
       if (projectile.poison) {
+        // 刷新持续伤害只延长持续时间：仍在持续期内则保留原 tick 与小数余数，
+        // 避免双蛇/奶鸡加速下高频刷新反复清零余数、吞掉低等级强化增伤。
+        if (!(target.poisonUntil > game.time)) target.poisonTick = game.time + .5;
         target.poisonUntil = game.time + 4;
-        target.poisonTick = game.time + .5;
         spawnEffect('', target.x, target.y - 15, 'poison-burst');
       }
       if (projectile.splash) {
         if (!target.dying) {
+          if (!(target.burnUntil > game.time)) target.burnTick = game.time + DRAGON_BURN.interval;
           target.burnUntil = game.time + DRAGON_BURN.seconds;
-          target.burnTick = game.time + DRAGON_BURN.interval;
         }
         game.zombies.filter(zombie => !zombie.dying && zombie.id !== target.id && Math.abs(zombie.x - target.x) < 115 && zombieLaneRows(target).some(row => zombieOccupiesRow(zombie, row)))
           .forEach(zombie => damageZombie(zombie, projectile.splashDamage || 24));
@@ -1026,22 +1158,27 @@ function spawnEnemyProjectile(zombie, target, kind = 'orange') {
   sound(bossShot ? 'fire' : 'throw');
 }
 
+function advanceGuided(projectile, target, dt) {
+  const dx = target.x - projectile.x;
+  const dy = target.y - 20 - projectile.y;
+  const distance = Math.hypot(dx, dy);
+  const step = projectile.speed * dt;
+  if (distance <= step + 22) return true;
+  projectile.x += dx / distance * step;
+  projectile.y += dy / distance * step;
+  return false;
+}
+
 function updateEnemyProjectiles(dt) {
   const active = new Set();
   for (const projectile of game.enemyProjectiles) {
     const target = game.plants.find(plant => plant.id === projectile.targetId);
     if (!target) continue;
-    const dx = target.x - projectile.x;
-    const dy = target.y - 20 - projectile.y;
-    const distance = Math.hypot(dx, dy);
-    const step = projectile.speed * dt;
-    if (distance <= step + 22) {
+    if (advanceGuided(projectile, target, dt)) {
       damagePlant(target, projectile.damage);
       spawnEffect(`-${projectile.damage}`, target.x, target.y - 35, 'combat-text damage');
       sound('impact');
     } else {
-      projectile.x += dx / distance * step;
-      projectile.y += dy / distance * step;
       active.add(projectile.id);
     }
   }
@@ -1061,17 +1198,95 @@ function damagePlant(plant, amount) {
   }
   plant.hp -= amount;
   animateEntity('plants', plant.id, 'hurt', 180);
-  if (plant.hp <= 0) removePlant(plant);
+  if (plant.hp <= 0) {
+    game.lostPlants++;
+    removePlant(plant);
+  }
+}
+
+function clearGuardianCast(zombie) {
+  const { row, col } = zombie.cast;
+  boardCell(row, col).classList.remove('warn-plot');
+  $('guardMark').hidden = true;
+  zombie.cast = null;
+}
+
+function beginGuardianCast(zombie) {
+  const { row, col } = TowerLogic.guardianTarget(zombie, game.plants, game.windCol);
+  zombie.cast = { row, col, at: game.time + 3.5 };
+  boardCell(row, col).classList.add('warn-plot');
+  const mark = $('guardMark');
+  mark.hidden = false;
+  mark.style.left = pctX(xForCol(col));
+  mark.style.top = pctY(yForRow(row));
+  sound('wave');
+}
+
+function updateGuardian(zombie) {
+  const cfg = ZOMBIES[zombie.type];
+  if (!zombie.cast) {
+    if (game.time >= zombie.nextSkill) beginGuardianCast(zombie);
+    return;
+  }
+  const { row, col, at } = zombie.cast;
+  if (game.time < at) return;
+  clearGuardianCast(zombie);
+  zombie.castingUntil = game.time + .8;
+  zombie.nextSkill = game.time + (zombie.hp <= zombie.maxHp / 2 ? 6 : 9);
+  if (zombie.type === 'bear') {
+    const target = plantAt(row, col);
+    if (target) damagePlant(target, zombieDamage(zombie, cfg.damage));
+    spawnEffect('', xForCol(col), yForRow(row), 'berry-impact');
+  } else if (zombie.type === 'frog') {
+    for (const ally of game.zombies) {
+      if (ally.dying || ally.row !== row) continue;
+      ally.hasteUntil = Math.max(ally.hasteUntil, game.time + 6);
+      ally.hasteMul = cfg.haste;
+    }
+  } else {
+    for (const ally of game.zombies) {
+      if (ally.dying || Math.abs(ally.row - row) > 1) continue;
+      ally.shield = Math.max(ally.shield, cfg.shield);
+      ally.maxShield = Math.max(ally.maxShield, ally.shield);
+    }
+  }
+  spawnEffect(cfg.skill, zombie.x, zombie.y - 40, 'combat-text haste');
+  sound('throw');
 }
 
 function updateBossSkill(zombie) {
+  const spent = (zombie.squads || 0) >= ZOMBIES.boss.maxSquads;
+  if (game.levelIndex === MAX_LEVEL && spent && !zombie.isolated && !game.queue.length
+      && game.zombies.every(z => z === zombie || z.dying)) {
+    zombie.isolated = true;
+    announce('援军已清 · 灯格射手合围！');
+  }
   if (!zombie.enraged && zombie.hp <= zombie.maxHp * .4) {
     zombie.enraged = true;
     announce('奶康暴怒！');
     spawnEffect('暴怒！', zombie.x, zombie.y - 80, 'combat-text damage');
   }
+  if (zombie.cast) {
+    if (game.time < zombie.cast.at) return;
+    const row = zombie.cast.row;
+    clearGuardianCast(zombie);
+    for (const plant of game.plants) {
+      if (plant.row === row) plant.frozenUntil = game.time + ZOMBIES.boss.frostSeconds;
+    }
+    spawnEffect('寒潮', xForCol(3), yForRow(row), 'combat-text shield');
+    zombie.nextSkill = game.time + 4;
+    return;
+  }
   if (game.time < zombie.nextSkill) return;
-  if (zombie.skillCount % 3 === 0 || !game.plants.length) {
+  const rally = zombie.skillCount % 3 === 0 || !game.plants.length;
+  if (game.levelIndex === MAX_LEVEL && (zombie.skillCount % 3 === 2 || (rally && spent))) {
+    beginGuardianCast(zombie);
+    zombie.frostCount = (zombie.frostCount || 0) + 1;
+    zombie.skillCount++;
+    return;
+  }
+  if (rally) {
+    zombie.squads = (zombie.squads || 0) + 1;
     const summonType = zombie.skillCount % 2 === 0 ? 'runner' : 'basic';
     spawnZombie(summonType, (zombie.row + 1) % ROWS, true);
     spawnZombie(summonType, (zombie.row + ROWS - 1) % ROWS, true);
@@ -1119,10 +1334,17 @@ function updateZombieSupport(dt) {
       zombie.healTimer += heal.interval;
       nearbyZombies(zombie, heal.radius).forEach(ally => {
         if (ally.hp >= ally.maxHp) return;
-        const amount = Math.min(ally.maxHp - ally.hp, heal.amount);
+        // 同一目标 1 秒内前两只奶豆全额治疗，第 3 只起按 50% 衰减，避免无限叠奶。
+        if (!ally.healWindowAt || game.time - ally.healWindowAt >= 1 - 1e-4) {
+          ally.healWindowAt = game.time;
+          ally.healCount = 0;
+        }
+        ally.healCount = (ally.healCount || 0) + 1;
+        const baseAmount = Math.min(ally.maxHp - ally.hp, heal.amount);
+        const amount = ally.healCount > 2 ? Math.max(1, Math.round(baseAmount * 0.5)) : baseAmount;
         ally.hp += amount;
         ally.healedUntil = game.time + .5;
-        // 多只奶豆的数值照常叠加，同一目标每秒只弹一条 +N 飘字降噪。
+        // 同一目标每秒只弹一条 +N 飘字降噪。
         if (game.time >= (ally.healFloatUntil || 0)) {
           ally.healFloatUntil = game.time + 1;
           spawnEffect(`+${amount}`, ally.x, ally.y - 45, 'combat-text heal');
@@ -1166,21 +1388,26 @@ function updateZombieSupport(dt) {
 }
 
 function updateZombies(dt) {
-  const dotMul = applyModeAUpgrades().babyDotMul;
+  const ticks = TowerLogic.tickDamage(applyModeAUpgrades().babyDotMul);
   updateZombieSupport(dt);
   for (const zombie of [...game.zombies]) {
     if (zombie.dying) continue;
     if (zombie.poisonUntil > game.time && game.time >= zombie.poisonTick) {
       zombie.poisonTick += .5;
-      damageZombie(zombie, Math.floor(4 * dotMul));
+      const tick = TowerLogic.applyTick(zombie.poisonRem, ticks.poison);
+      zombie.poisonRem = tick.remainder;
+      if (tick.damage > 0) damageZombie(zombie, tick.damage);
       if (zombie.dying) continue;
     }
     if (zombie.burnUntil > game.time && game.time >= zombie.burnTick) {
       zombie.burnTick += DRAGON_BURN.interval;
-      damageZombie(zombie, Math.floor(DRAGON_BURN.dps * DRAGON_BURN.interval * dotMul));
+      const tick = TowerLogic.applyTick(zombie.burnRem, ticks.burn);
+      zombie.burnRem = tick.remainder;
+      if (tick.damage > 0) damageZombie(zombie, tick.damage);
       if (zombie.dying) continue;
     }
     if (zombie.type === 'boss') updateBossSkill(zombie);
+    if (ZOMBIES[zombie.type].skill) updateGuardian(zombie);
     const blockers = game.plants
       .filter(plant => zombieOccupiesRow(zombie, plant.row) && zombie.x - plant.x < 48 && zombie.x - plant.x > -22)
       .sort((a, b) => b.x - a.x);
@@ -1196,7 +1423,7 @@ function updateZombies(dt) {
       rangedTarget = game.plants
         .filter(plant => zombieOccupiesRow(zombie, plant.row) && plant.x < zombie.x && zombie.x - plant.x <= ZOMBIES.spitter.range)
         .sort((a, b) => b.x - a.x)[0] || null;
-    } else if (zombie.type === 'jumper' && !zombie.phase2) {
+    } else if (zombie.type === 'jumper' && !zombie.phase2 && !blocker) {
       rangedTarget = game.plants
         .filter(plant => zombieOccupiesRow(zombie, plant.row) && plant.x < zombie.x && zombie.x - plant.x <= ZOMBIES.jumper.range)
         .sort((a, b) => b.x - a.x)[0] || null;
@@ -1231,9 +1458,10 @@ function updateZombies(dt) {
     }
     const babyRow = zombieLaneRows(zombie).find(row => game.babies[row] && game.babies[row].usesLeft > 0 && game.time >= game.babies[row].cooldownUntil);
     if (zombie.x < 122 && babyRow !== undefined) triggerBaby(babyRow, true);
-    if (!zombie.dying && zombie.x < 20 && game.state === 'running') finishGame(false);
+    if (!zombie.dying && zombie.x < 20 && game.state === 'running') finishGame(false, zombie);
   }
-  game.zombies = game.zombies.filter(zombie => !zombie.dying || performance.now() < zombie.deathAt);
+  // 倒地移除跟随模拟时间：暂停时不推进，2× 倍速与结算节奏一致。
+  game.zombies = game.zombies.filter(zombie => !zombie.dying || game.time < zombie.deathAt);
 }
 
 function triggerDeathSkill(zombie) {
@@ -1267,9 +1495,10 @@ function damageZombie(zombie, amount) {
   animateEntity('zombies', zombie.id, 'hit', 130);
   if (zombie.hp <= 0) {
     zombie.hp = 0;
+    if (zombie.cast) clearGuardianCast(zombie);
     zombie.dying = true;
     zombie.eating = false;
-    zombie.deathAt = performance.now() + (DEATH_DURATION[zombie.type] || 850);
+    zombie.deathAt = game.time + (DEATH_DURATION[zombie.type] || 850) / 1000;
     zombie.fallTilt = (Math.random() < .5 ? -1 : 1) * (68 + Math.random() * 18);
     game.kills++;
     triggerDeathSkill(zombie);
@@ -1305,74 +1534,9 @@ function playBabyVideo(video) {
   });
 }
 
-function keyBabyBackdrop(context, width, height) {
-  const frame = context.getImageData(0, 0, width, height);
-  const pixels = frame.data;
-  const count = width * height;
-  const background = new Uint8Array(count);
-  const visited = new Uint8Array(count);
-  const queue = new Int32Array(count);
-  let head = 0;
-  let tail = 0;
-  // Enclosed belly and teeth stay opaque; only edge-connected or bottom backdrop is dropped.
-  const isBackdrop = index => {
-    const offset = index * 4;
-    return Math.max(255 - pixels[offset], 255 - pixels[offset + 1], 255 - pixels[offset + 2]) <= 70;
-  };
-  const enqueue = index => {
-    if (!visited[index] && isBackdrop(index)) {
-      visited[index] = 1;
-      queue[tail++] = index;
-    }
-  };
-  for (let startIndex = 0; startIndex < count; startIndex++) {
-    if (visited[startIndex] || !isBackdrop(startIndex)) continue;
-    const start = tail;
-    let minY = height;
-    let touchesEdge = false;
-    visited[startIndex] = 1;
-    queue[tail++] = startIndex;
-    while (head < tail) {
-      const index = queue[head++];
-      const x = index % width;
-      const y = (index / width) | 0;
-      if (y < minY) minY = y;
-      if (x === 0 || x === width - 1 || y === 0 || y === height - 1) touchesEdge = true;
-      if (x > 0) enqueue(index - 1);
-      if (x < width - 1) enqueue(index + 1);
-      if (y > 0) enqueue(index - width);
-      if (y < height - 1) enqueue(index + width);
-    }
-    if (touchesEdge || minY > height * .7) {
-      for (let i = start; i < tail; i++) background[queue[i]] = 1;
-    }
-  }
-  for (let index = 0; index < count; index++) {
-    const offset = index * 4;
-    if (background[index]) {
-      pixels[offset + 3] = 0;
-      continue;
-    }
-    const x = index % width;
-    const y = (index / width) | 0;
-    const touchesBackdrop =
-      (x > 0 && background[index - 1]) ||
-      (x < width - 1 && background[index + 1]) ||
-      (y > 0 && background[index - width]) ||
-      (y < height - 1 && background[index + width]);
-    if (!touchesBackdrop) continue;
-    const distance = 255 - Math.min(pixels[offset], pixels[offset + 1], pixels[offset + 2]);
-    pixels[offset + 3] = Math.round(255 * Math.min(1, Math.max(.2, (distance - 5) / 40)));
-  }
-  context.putImageData(frame, 0, 0);
-}
-
 function drawBabyFrame(video, canvas, context) {
-  if (video.readyState < 2 || !video.videoWidth) return;
-  const { x, y, width, height } = BABY_VIDEO_CROP;
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(video, x, y, width, height, 0, 0, canvas.width, canvas.height);
-  keyBabyBackdrop(context, canvas.width, canvas.height);
+  // 裁切、背景键控与画布绘制集中在 baby-video.js，便于独立测试与替换素材。
+  window.BabyVideo.drawFrame(video, canvas, context);
 }
 
 function watchBabyPerformance(video, canvas) {
@@ -1407,8 +1571,8 @@ function startBabyPerformance(row) {
   container.style.left = pctX(62);
   container.style.top = pctY(yForRow(row));
   const canvas = document.createElement('canvas');
-  canvas.width = BABY_CANVAS_WIDTH;
-  canvas.height = BABY_CANVAS_HEIGHT;
+  canvas.width = window.BabyVideo.CANVAS_WIDTH;
+  canvas.height = window.BabyVideo.CANVAS_HEIGHT;
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', `第 ${row + 1} 行奶娃捧腹大笑`);
   const video = document.createElement('video');
@@ -1501,6 +1665,7 @@ function triggerBaby(row, automatic) {
   }
 
   baby.usesLeft--;
+  if (automatic) game.autoLaughs++;
 
   // Update baby button state
   baby.element.title = `奶娃 (${baby.usesLeft}/${baby.maxUses} 次)`;
@@ -1554,27 +1719,49 @@ function triggerBaby(row, automatic) {
   render();
 }
 
-function finishGame(won) {
+function finishGame(won, breach) {
   if (game.state !== 'running') return;
   game.state = won ? 'won' : 'lost';
+  $('toast').classList.remove('show');
   game.selected = null;
   cancelCardDrag();
   stopBabyPerformances();
   updatePauseButton();
   sound(won ? 'win' : 'lose');
+  settleGame(won, breach);
+}
+
+function settleGame(won, breach) {
   const level = game.levelIndex;
+  const stars = TowerLogic.victoryStars(game);
   const unlockedBefore = [...progress.unlocked];
   let settlement = { firstClear: false, reward: 0 };
-  saveProgress(saved => {
-    // 只按通关结果结算奶币；局内剩余奶黄不结转、不入账。
+  if (won && !saveProgress(saved => {
     settlement = GameEconomy.settleTowerLevel(saved, level, won);
-  });
+    saved.stars.tower[level] = Math.max(stars, saved.stars.tower[level] || 0);
+  })) {
+    showModal(`
+      <h2>守护成功，保存失败</h2>
+      <p>本关进度和奶币尚未保存。请检查浏览器存储空间后重试。</p>
+      <div class="result-actions">
+        <button class="primary-button" id="retrySave">重新保存</button>
+        <button class="ghost-button" id="discardResult">放弃奖励并返回</button>
+      </div>`, 'compact');
+    const retry = $('retrySave');
+    retry.addEventListener('click', () => {
+      retry.disabled = true;
+      settleGame(true);
+    });
+    $('discardResult').addEventListener('click', leaveToHome);
+    return;
+  }
   const firstClear = settlement.firstClear;
   const reward = settlement.reward;
   if (firstClear) checkCharacterUnlocks(unlockedBefore);
   renderHome();
   lastResult = {
-    won, level, reward, firstClear, milkCoin: progress.milkCoin,
+    won, level, stars, reward, firstClear, milkCoin: progress.milkCoin,
+    breach: breach && `${ZOMBIES[breach.type].name}突破了第 ${zombieLaneRows(breach).map(row => row + 1).join('、')} 行。${game.garden.hint}。`,
     kills: game.kills, collected: game.collected, placed: game.placed
   };
   showResult(lastResult);
@@ -1591,7 +1778,7 @@ function showResult(result) {
       ? firstClear
         ? `首次通关第 ${level} 关，获得奶币奖励，第 ${level + 1} 关正式解锁。`
         : `再次守住第 ${level} 关，重复通关获得 30% 奶币奖励。`
-      : `第 ${level} 关防守失败，本局未获得奶币，剩余奶黄不保留。调整阵容再来一次。`;
+      : result.breach || `第 ${level} 关防守失败，本局未获得奶币，剩余奶黄不保留。调整阵容再来一次。`;
   const rewardBox = reward > 0
     ? `<div class="result-reward">
         <svg><use href="#i-coin"></use></svg>
@@ -1603,16 +1790,20 @@ function showResult(result) {
     ? `<div class="result-actions">
         ${isFinal ? '' : '<button class="primary-button" id="nextLevelButton">下一关<svg><use href="#i-play"></use></svg></button>'}
         <button class="${isFinal ? 'primary' : 'secondary'}-button" id="resultRetry">重玩本关</button>
-        <button class="ghost-button" id="resultHome">返回主页</button>
+        <button class="ghost-button" id="resultHome">返回主菜单</button>
       </div>`
     : `<div class="result-actions">
         <button class="primary-button" id="resultRetry">再试一次<svg><use href="#i-restart"></use></svg></button>
-        <button class="ghost-button" id="resultHome">返回主页</button>
+        <button class="ghost-button" id="resultHome">返回主菜单</button>
       </div>`;
   showModal(`
-    <span class="modal-kicker">${won ? `第 ${level} 关 · 守护成功` : '本局结束'}</span>
+    <i class="reaction ${won ? 'victory' : 'defeat'}" aria-hidden="true"></i>
+    ${won
+      ? `<div class="result-stars" aria-label="获得 ${result.stars} 星">${'<span class="lit">★</span>'.repeat(result.stars)}${'<span class="dim">★</span>'.repeat(3 - result.stars)}</div>`
+      : '<span class="modal-kicker">本局结束</span>'}
     <h2>${title}</h2>
     <p>${copy}</p>
+    ${won ? `<div class="star-goals">${game.autoLaughs ? '○' : '★'} 无自动救场　${game.lostPlants ? '○' : '★'} 无角色阵亡</div>` : ''}
     <div class="result-stats">
       <div><strong>${result.kills}</strong><span>击退敌人</span></div>
       <div><strong>${result.collected}</strong><span>收集奶黄</span></div>
@@ -1657,6 +1848,65 @@ function updateHealth(element, entity) {
   element.querySelector('.health-fill').style.width = `${ratio * 100}%`;
 }
 
+function setHudText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+const arrivalTips = {
+  basic: '治疗同伴', cone: '鼓舞加攻', bucket: '群体护盾', runner: '倒地加速',
+  brute: '近身光环', spitter: '远程投掷', jumper: '半血突进', boss: '双行首领'
+};
+
+function renderGardenGuide() {
+  const guide = $('gardenGuide');
+  const active = game.levelIndex === 1 && !progress.highestCleared && game.placed < 4 &&
+    game.plants.every(plant => plant.type === 'egg');
+  if (guide.hidden !== !active) guide.hidden = !active;
+  if (!active) return;
+  const saving = !game.plants.length;
+  const key = saving ? 'egg' : 'snake';
+  const cost = TYPES[key].cost;
+  const ready = game.custard >= cost;
+  if (game.selected === key) {
+    setHudText(guide, saving ? '点左侧空格种奶蛋，持续产奶黄。' : '对准来敌那一行，点空格放奶蛇。');
+  } else if (ready) {
+    setHudText(guide, saving ? '选奶蛋，再点左侧的空格。' : '选奶蛇，守住来敌那一行。');
+  } else {
+    setHudText(guide, saving ? `点金色水滴收集奶黄，攒到 ${cost} 放奶蛋。` : `再收集 ${cost - game.custard} 奶黄，放奶蛇迎敌。`);
+  }
+}
+
+function renderArrival() {
+  const next = game.queue[0];
+  const flag = $('arrivalFlag');
+  const portrait = $('arrivalPortrait');
+  if (!next) {
+    flag.hidden = true;
+    portrait.hidden = true;
+    setHudText($('arrivalName'), '出兵完毕');
+    setHudText($('arrivalText'), '清理最后的敌人');
+    return;
+  }
+  const enemy = ZOMBIES[next.type];
+  const seconds = Math.ceil(next.time - game.time);
+  const boss = next.type === 'boss';
+  const lane = boss ? `${next.row + 1}、${next.row + 2}` : next.row + 1;
+  if (portrait.dataset.type !== next.type) {
+    portrait.dataset.type = next.type;
+    portrait.src = enemy.image;
+    setHudText($('arrivalName'), `${enemy.name} · ${enemy.skill || arrivalTips[next.type]}`);
+  }
+  if (portrait.hidden) portrait.hidden = false;
+  setHudText($('arrivalText'), `第 ${lane} 行 · ${seconds} 秒后`);
+  const visible = seconds <= 5;
+  if (flag.hidden !== !visible) flag.hidden = !visible;
+  if (visible) {
+    flag.style.top = pctY(next.row * ROW_H);
+    flag.style.height = boss ? '40%' : '20%';
+    setHudText(flag, String(seconds));
+  }
+}
+
 function syncBabyButtons() {
   game.babies.forEach(baby => {
     if (!baby || !baby.element) return;
@@ -1666,9 +1916,25 @@ function syncBabyButtons() {
   });
 }
 
+function renderGardenStatus() {
+  const garden = game.garden;
+  const left = Math.ceil(game.gardenReadyAt - game.time);
+  const tips = {
+    spring: '莓垄 · 生产加快 50%',
+    summer: '点荷花推退一行',
+    autumn: `第${game.windCol + 1}列 · 点格引风`,
+    winter: '灯格 · 每波同行补盾'
+  };
+  setHudText($('gardenStatus'), tips[garden.season] + (left > 0 ? ' · ' + left + 's' : ''));
+  $('board').classList.toggle('plot-cooling', left > 0);
+}
+
 function render() {
+  renderGardenStatus();
+  renderGardenGuide();
+  renderArrival();
   syncBabyButtons();
-  const shieldCap = Math.max(1, applyModeAUpgrades().babyShieldPerUse);
+  const shieldCap = Math.max(1, applyModeAUpgrades().babyShieldPerUse, game.garden.shield || 0);
   syncCollection('plants', game.plants, plant => {
     const element = document.createElement('div');
     element.className = `entity plant ${plant.type}`;
@@ -1677,6 +1943,7 @@ function render() {
     return element;
   }, (element, plant) => {
     updateHealth(element, plant);
+    element.classList.toggle('frozen', plant.frozenUntil > game.time);
     const shieldTrack = element.querySelector('.shield-track');
     if (plant.shield && plant.shield > 0) {
       shieldTrack.style.display = '';
@@ -1690,12 +1957,20 @@ function render() {
 
   syncCollection('zombies', game.zombies, zombie => {
     const element = document.createElement('div');
-    element.className = `entity zombie ${zombie.type}`;
+    element.className = `entity zombie ${zombie.type}${ZOMBIES[zombie.type].skill ? ' guardian' : ''}`;
     element.innerHTML = `<img src="${ZOMBIES[zombie.type].image}" alt="${ZOMBIES[zombie.type].name}"><div class="zombie-shield"><div></div></div><div class="health-track"><div class="health-fill"></div></div>`;
     setEntityPosition(element, zombie);
     return element;
   }, (element, zombie) => {
     setEntityPosition(element, zombie);
+    if (ZOMBIES[zombie.type].skill) {
+      const frame = zombie.cast ? '-ready' : zombie.castingUntil > game.time ? '-cast' : '';
+      if (element.dataset.frame !== frame) {
+        element.dataset.frame = frame;
+        element.querySelector('img').src = 'assets/guardians/' + zombie.type + frame + '.webp';
+      }
+      element.style.top = pctY(Math.max(80, Math.min(BOARD_H - 80, zombie.y)));
+    }
     if (zombie.type === 'brute') element.style.top = pctY(Math.max(85, Math.min(BOARD_H - 85, zombie.y)));
     element.classList.toggle('eating', zombie.eating);
     element.classList.toggle('poisoned', zombie.poisonUntil > game.time);
@@ -1721,7 +1996,7 @@ function render() {
 
   syncCollection('projectiles', game.projectiles, projectile => {
     const element = document.createElement('div');
-    element.className = `projectile ${projectile.kind}`;
+    element.className = `projectile ${projectile.kind}${projectile.guided ? ' guided' : ''}`;
     return element;
   }, setEntityPosition);
 
@@ -1743,15 +2018,20 @@ function render() {
     return element;
   }, setEntityPosition);
 
-  $('custardCount').textContent = game.custard;
-  $('waveLabel').textContent = `第 ${Math.max(0, game.wave) + 1} / ${game.waves.length} 波`;
+  setHudText($('custardCount'), String(game.custard));
+  setHudText($('waveLabel'), `第 ${Math.max(0, game.wave) + 1} / ${game.waves.length} 波`);
   $('levelProgress').style.width = `${game.kills / game.total * 100}%`;
-  $('progressText').textContent = `${game.kills} / ${game.total}`;
-  const boss = game.zombies.find(zombie => zombie.type === 'boss' && !zombie.dying);
+  setHudText($('progressText'), `${game.kills} / ${game.total}`);
+  const boss = game.zombies.find(z => !z.dying && (z.type === 'boss' || ZOMBIES[z.type].skill));
   $('bossHud').classList.toggle('visible', Boolean(boss));
   if (boss) {
     $('bossHealthFill').style.width = `${Math.max(0, boss.hp / boss.maxHp * 100)}%`;
-    $('bossPhase').textContent = boss.enraged ? '暴怒：加速移动 · 技能更频繁' : '降维打击 · 召唤援军';
+    const cfg = ZOMBIES[boss.type];
+    setHudText($('towerBossName'), cfg.name);
+    const cast = boss.cast;
+    const tip = cast ? `${cfg.counter} · ${Math.ceil(cast.at - game.time)}秒` : boss.isolated ? '灯格射手跨行合围' : cfg.skill;
+    if (cast) $('guardMark').style.setProperty('--left', Math.max(0, (cast.at - game.time) / 3.5));
+    setHudText($('bossPhase'), tip || (boss.enraged ? '暴怒：加速移动 · 技能更频繁' : '降维打击 · 召唤援军'));
   }
   updateCards();
 }
@@ -1764,7 +2044,7 @@ function updateCards() {
     card.classList.toggle('unaffordable', game.custard < TYPES[key].cost);
     const ratio = cooling ? game.cooldowns[key] / TYPES[key].cooldown : 0;
     card.querySelector('.cooldown-mask').style.height = `${ratio * 100}%`;
-    card.querySelector('.cooldown-text').textContent = cooling ? Math.ceil(game.cooldowns[key]) : '';
+    setHudText(card.querySelector('.cooldown-text'), cooling ? String(Math.ceil(game.cooldowns[key])) : '');
   }
 }
 
@@ -1812,6 +2092,7 @@ function shakeCard(key) {
 }
 
 function showModal(content, className = '', options = {}) {
+  $('toast').classList.remove('show');
   $('modal').innerHTML = `<div class="modal-card ${className}">${content}</div>`;
   DialogA11y.open($('modal'), options);
 }
@@ -1820,10 +2101,14 @@ function hideModal() { DialogA11y.close($('modal')); }
 
 function showPauseModal() {
   showModal(`
-    <span class="modal-kicker">休息一下</span><h2>游戏已暂停</h2><p>奶家人和敌人都在原地等你。</p>
-    <div class="result-actions"><button class="primary-button" id="resumeButton">继续游戏<svg><use href="#i-play"></use></svg></button><button class="secondary-button" id="pauseRestart">重新开局</button><button class="ghost-button" id="pauseHome">返回主页</button></div>
+    <i class="reaction rest" aria-hidden="true"></i><h2>游戏已暂停</h2>
+    <p>${game.garden.label} · ${game.garden.hint}。${game.garden.cooldown ? '先取消选牌再点格子，冷却 ' + game.garden.cooldown + ' 秒。' : ''}</p>
+    <div class="result-actions"><button class="primary-button" id="resumeButton">继续游戏<svg><use href="#i-play"></use></svg></button><button class="ghost-button" id="pauseScout">每波阵容</button><button class="secondary-button" id="pauseRestart">重新开局</button><button class="ghost-button" id="pauseHome">返回主菜单</button></div>
+    <button class="music-toggle" id="musicToggle" type="button"></button>
     <small>按空格或 Esc 也可以继续</small>`, 'compact', { onEscape: resumeGame });
+  SeasonMusic.bind($('musicToggle'));
   $('resumeButton').addEventListener('click', resumeGame);
+  $('pauseScout').addEventListener('click', () => showScout(game.levelIndex, game.waves, showPauseModal));
   $('pauseRestart').addEventListener('click', restartLevel);
   $('pauseHome').addEventListener('click', leaveToHome);
 }
@@ -1850,8 +2135,8 @@ function requestHome() {
   pauseBabyPerformances();
   updatePauseButton();
   showModal(`
-    <span class="modal-kicker">返回主页</span><h2>离开当前关卡？</h2><p>离开后本局剩余奶黄会清空，且不发放通关奶币奖励。</p>
-    <div class="result-actions"><button class="secondary-button" id="leaveCancel">继续守护</button><button class="danger-button" id="leaveConfirm">返回主页</button></div>`, 'compact', { onEscape: resumeGame });
+    <span class="modal-kicker">返回主菜单</span><h2>离开当前关卡？</h2><p>离开后本局剩余奶黄会清空，且不发放通关奶币奖励。</p>
+    <div class="result-actions"><button class="secondary-button" id="leaveCancel">继续守护</button><button class="danger-button" id="leaveConfirm">返回主菜单</button></div>`, 'compact', { onEscape: resumeGame });
   $('leaveCancel').addEventListener('click', resumeGame);
   $('leaveConfirm').addEventListener('click', leaveToHome);
 }
@@ -1896,11 +2181,12 @@ function showHelp() {
       <div><strong>关卡与奶币</strong><br>每关有多波敌人（5-8 波，随关卡递增）。首次通关获得全额奶币奖励并解锁下一关；重复挑战已通关关卡获得 30% 奶币奖励；失败不扣奶币，也不会获得奶币。</div>
       <div><strong>奶黄与奶币</strong><br>每局开局奶黄从 0 开始，靠收集发光的奶黄以及奶蛋、奶猪产出；局内奶黄只在当局使用，不会带到下一关或带出。奶币只能通过通关关卡获得，只能在主页「强化奶娃」中消耗，与局内奶黄互不通用。</div>
       <div><strong>奶家人解锁</strong><br>初始可用奶蛋、奶蛇、奶牛、奶猴。其他奶家人通过通关对应关卡自动解锁（通关第 2 关解锁奶鼠，第 3 关解锁奶兔，依此类推）。</div>
-      <div><strong>收集与放置</strong><br>点击发光的奶黄收集资源。拖动左侧卡牌到空草地即可种植；也可以点击卡牌后点击草地放置。小铲子可移除角色。手机横屏下左侧是两列「奶家人」卡牌栏、右侧是棋盘，点选卡牌再点击空草地即可种植，不需要拖拽。</div>
-      <div><strong>奶娃的最后防线</strong><br>每行奶娃都可点击触发捧腹大笑：普通敌人会被直接笑倒；唐包与奶康不会被直接笑倒，而是按最大生命比例受伤（唐包 59%、奶康 33%）；敌人突破时也会自动触发。升级后每 2 级增加 1 次使用次数（满级 5 次/行）、缩短冷却，并让同行植物在笑声中补满护盾。</div>
-      <div><strong>强化效果</strong><br>在主页「强化奶娃」消耗奶币，效果在两种模式都生效：提升全队攻击力与持续伤害（模式A 为蛇毒与灼烧）、增加奶娃大笑次数、缩短奶娃冷却（模式B 同时缩短重击、音波、冲刺；鼠/兔/鸡三线共享 7 级上限）、同行回血每 5 秒触发、同行护盾由奶娃大笑补至上限；模式B 的护盾独立吸收伤害，杀敌可回血。</div>
+      <div><strong>收集与放置</strong><br>点击发光的奶黄收集资源。拖动左侧卡牌到空草地即可种植；也可以点击卡牌后点击草地放置。小铲子可移除角色并返还 50% 奶黄。手机横屏下左侧是两列「奶家人」卡牌栏、右侧是棋盘，点选卡牌再点击空草地即可种植，不需要拖拽。</div>
+      <div><strong>本章地形</strong><br>${game.garden.hint} 第 3、6、9、12 关的末波有首领，红圈亮起后在 3.5 秒内点中，能打断蓄力、减速并反击。末关灯格上的远程角色在本行无敌人时即可跨行支援奶康（仍受射程、冰冻与弹道限制）。</div>
+      <div><strong>奶娃的最后防线</strong><br>每行奶娃都可点击触发捧腹大笑：普通敌人会被直接笑倒；唐包与奶康按最大生命比例受伤（唐包 59%、奶康 33%），莓罐熊、荷笠蛙和枫扇狐约损失 44%；敌人突破时也会自动触发。升级后每 2 级增加 1 次使用次数（满级 5 次/行）、缩短冷却，并让同行植物在笑声中补满护盾。</div>
+      <div><strong>强化效果</strong><br>在主页「强化奶娃」消耗奶币，效果在两种模式都生效：提升全队攻击力与持续伤害（模式A 为蛇毒与灼烧）、增加奶娃大笑次数、缩短奶娃冷却（模式B 同时缩短重击、音波、冲刺；鼠/兔/鸡三线共享 7 级上限）、同行回血每 5 秒触发、同行护盾由奶娃大笑补至上限；模式B 的护盾独立吸收伤害，杀敌可回血。奶羊/奶马可击退正在啃咬前排的非 Boss 敌人；奶狗撕咬附带 3 秒减速。</div>
       <div><strong>奶康</strong><br>第 12 关的最后一波会出现奶康。它占据上下两行，两行的奶家人都能攻击它；它也必须吃掉挡路的角色才会继续前进。</div>
-      <div><strong>敌方技能</strong><br>豆脚：被击倒时让同行敌人加速 4 秒。奶豆：每秒治疗附近敌人 10 点。肥嘟嘟：附近敌人攻击 +25%。牛来：每 4 秒为附近敌人补满 60 护盾。噜噜：投掷橘子远程攻击。唐包：降智光环每 0.5 秒扣除附近植物生命。咕咕嘎嘎：一阶段远程射击，半血后狂暴近战。奶康：降维打击双发远程子弹并召唤援军。</div>
+      <div><strong>敌方技能</strong><br>豆脚：被击倒时让同行敌人加速 4 秒。奶豆：每秒治疗附近敌人 10 点（同目标 1 秒内第 3 只起治疗减半）。肥嘟嘟：附近敌人攻击 +25%。牛来：每 4 秒为附近敌人补满 60 护盾。噜噜：投掷橘子远程攻击。唐包：降智光环每 0.5 秒扣除附近植物生命。咕咕嘎嘎：一阶段远程射击，半血后狂暴近战。奶康：降维打击双发远程子弹并召唤援军。</div>
       <div><strong>快捷键</strong><br>空格暂停或继续，数字 1 / 2 切换速度，Esc 或鼠标右键取消选择。</div>
     </div>
     <button class="primary-button" id="helpClose">知道了</button>`, 'compact', { onEscape: closeHelp });
@@ -1924,89 +2210,23 @@ function playNaikangEntranceAudio() {
   naikangEntranceAudio.play().catch(() => {});
 }
 
-function tone(frequency, duration, type = 'sine', volume = .025, delay = 0) {
-  if (!game.sound || !audioContext) return;
-  const start = audioContext.currentTime + delay;
-  const oscillator = audioContext.createOscillator();
-  const gain = audioContext.createGain();
-  oscillator.type = type;
-  oscillator.frequency.setValueAtTime(frequency, start);
-  gain.gain.setValueAtTime(volume, start);
-  gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
-  oscillator.connect(gain).connect(audioContext.destination);
-  oscillator.start(start);
-  oscillator.stop(start + duration);
-}
-
-function getNoiseBuffer() {
-  if (noiseBuffer || !audioContext) return noiseBuffer;
-  const length = Math.floor(audioContext.sampleRate * .4);
-  noiseBuffer = audioContext.createBuffer(1, length, audioContext.sampleRate);
-  const data = noiseBuffer.getChannelData(0);
-  for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
-  return noiseBuffer;
-}
-
-function noiseBurst({ duration = .07, volume = .03, frequency = 1400, q = .8, delay = 0, type = 'bandpass' } = {}) {
-  if (!game.sound || !audioContext) return;
-  const start = audioContext.currentTime + delay;
-  const source = audioContext.createBufferSource();
-  source.buffer = getNoiseBuffer();
-  const filter = audioContext.createBiquadFilter();
-  filter.type = type;
-  filter.frequency.setValueAtTime(frequency, start);
-  filter.Q.value = q;
-  const gain = audioContext.createGain();
-  gain.gain.setValueAtTime(volume, start);
-  gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
-  source.connect(filter).connect(gain).connect(audioContext.destination);
-  source.start(start);
-  source.stop(start + duration + .02);
-}
-
-function pop(volume = .03, pitch = 400, delay = 0, duration = .07) {
-  noiseBurst({ duration: duration * .8, volume, frequency: pitch * 3.2, q: .7, delay });
-  tone(pitch, duration * .8, 'triangle', volume * .8, delay);
-  tone(pitch * .55, duration, 'sine', volume, delay + .012);
-}
-
+// 音效统一交给共享 audio.js 合成，塔防只保留游戏状态开关与 8-bit 音效调用名。
 function sound(name) {
-  if (!game.sound) return;
-  const sounds = {
-    select: () => tone(440, .06, 'sine', .015),
-    deny: () => tone(150, .14, 'square', .015),
-    plant: () => { tone(220, .09, 'sine'); tone(330, .12, 'sine', .025, .07); },
-    collect: () => { tone(660, .1, 'sine'); tone(880, .15, 'sine', .025, .07); },
-    produce: () => tone(520, .12, 'sine', .012),
-    throw: () => { pop(.032, 340, 0, .065); pop(.018, 470, .05, .045); },
-    fire: () => { noiseBurst({ duration: .18, volume: .026, frequency: 820, q: .5, type: 'lowpass' }); tone(145, .18, 'sawtooth', .018); tone(82, .2, 'sine', .015, .035); },
-    snake: () => { pop(.032, 300, 0, .08); noiseBurst({ duration: .11, volume: .022, frequency: 2300, q: 1.1, delay: .015, type: 'highpass' }); tone(210, .1, 'triangle', .014, .03); },
-    monkey: () => { pop(.028, 520, 0, .055); pop(.024, 700, .055, .05); },
-    tiger: () => { pop(.025, 180, 0, .09); tone(190, .07, 'sawtooth', .013); tone(110, .1, 'triangle', .012, .045); },
-    ox: () => { noiseBurst({ duration: .09, volume: .022, frequency: 300, q: .7, type: 'lowpass' }); tone(112, .17, 'sawtooth', .015); tone(82, .2, 'triangle', .013, .08); },
-    goat: () => { pop(.026, 380, 0, .07); tone(500, .06, 'square', .011); tone(410, .09, 'square', .012, .065); },
-    horse: () => { noiseBurst({ duration: .1, volume: .022, frequency: 900, q: .6 }); tone(250, .08, 'sawtooth', .014); tone(370, .12, 'triangle', .012, .06); },
-    impact: () => { noiseBurst({ duration: .035, volume: .012, frequency: 900, q: .8 }); tone(110, .045, 'square', .009); },
-    hit: () => { noiseBurst({ duration: .045, volume: .016, frequency: 650, q: .8 }); tone(95, .09, 'triangle', .018); },
-    bite: () => { noiseBurst({ duration: .035, volume: .01, frequency: 420, q: .7 }); tone(85, .06, 'sawtooth', .007); },
-    heal: () => { tone(520, .15, 'sine', .015); tone(690, .18, 'sine', .015, .08); },
-    bark: () => { pop(.02, 240, 0, .06); tone(180, .08, 'square', .013); tone(140, .1, 'square', .013, .1); },
-    shovel: () => tone(190, .12, 'triangle'),
-    wave: () => { tone(220, .18, 'triangle'); tone(330, .2, 'triangle', .025, .13); },
-    start: () => { tone(330, .12); tone(440, .12, 'sine', .025, .1); tone(660, .2, 'sine', .025, .2); },
-    win: () => [523, 659, 784, 1047].forEach((freq, i) => tone(freq, .3, 'sine', .025, i * .13)),
-    lose: () => [300, 240, 180].forEach((freq, i) => tone(freq, .3, 'triangle', .025, i * .18))
-  };
-  sounds[name]?.();
+  if (!game.sound || !audioContext || !window.GameAudio) return;
+  window.GameAudio.play(name, audioContext, true);
 }
 
 function frame(now) {
-  const dt = Math.min((now - lastFrame) / 1000, .05);
+  // startLevel/重开会在两帧之间把 lastFrame 设为 performance.now()，而下一帧 rAF 的 now
+  // 是帧起始时间，可能略小于 lastFrame；dt 必须非负，避免 game.time 变负卡死首领技能计时。
+  const dt = Math.max(0, Math.min((now - lastFrame) / 1000, .05));
   lastFrame = now;
   if (game.state === 'running') {
     update(dt * game.speed);
     render();
   }
+  SeasonMusic.sync(audioContext, game.sound && game.state === 'running' && !activeBabyVideos.size,
+    Math.floor((game.levelIndex - 1) / 3), $('bossHud').classList.contains('visible'));
   requestAnimationFrame(frame);
 }
 
@@ -2022,8 +2242,8 @@ $('restartButton').addEventListener('click', restartLevel);
 $('homeButton').addEventListener('click', requestHome);
 $('helpButton').addEventListener('click', showHelp);
 $('resetProgressButton').addEventListener('click', showResetConfirm);
-$('trackPrev').addEventListener('click', () => shiftTrack(-10));
-$('trackNext').addEventListener('click', () => shiftTrack(10));
+$('trackPrev').addEventListener('click', () => shiftTrack(-1));
+$('trackNext').addEventListener('click', () => shiftTrack(1));
 $('levelTrack').addEventListener('click', event => {
   const node = event.target.closest('[data-level]');
   if (node) selectLevel(Number(node.dataset.level));
@@ -2035,12 +2255,18 @@ $('speedButton').addEventListener('click', () => {
 });
 $('soundButton').addEventListener('click', () => {
   game.sound = !game.sound;
+  SeasonMusic.saveSound(game.sound);
   if (game.sound) initAudio();
   activeBabyVideos.forEach(video => { video.muted = !game.sound; });
   if (naikangEntranceAudio) naikangEntranceAudio.muted = !game.sound;
+  updateSoundButton();
+});
+function updateSoundButton() {
   $('soundButton').innerHTML = `<svg><use href="#i-${game.sound ? 'sound' : 'muted'}"></use></svg>`;
   $('soundButton').title = game.sound ? '关闭声音' : '打开声音';
-});
+  $('soundButton').setAttribute('aria-label', $('soundButton').title);
+}
+updateSoundButton();
 $('board').addEventListener('contextmenu', event => {
   event.preventDefault();
   cancelCardDrag();
@@ -2112,7 +2338,7 @@ window.__nailongTower = {
   startLevel,
   finishGame,
   placeUnit,
-  spawnZombie,
+  useCell,
   damageZombie,
   updatePlants,
   updateProjectiles,

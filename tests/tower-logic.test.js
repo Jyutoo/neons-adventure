@@ -44,7 +44,7 @@ test('H-4 关卡缩放、兵种池、难度标签与 Boss 位置', () => {
 
   assert.deepEqual(logic.enemyTypesForLevel(1), ['basic', 'cone']);
   assert.ok(!logic.enemyTypesForLevel(5).includes('brute'), '第 5 关不应出现唐包');
-  assert.deepEqual(logic.enemyTypesForLevel(6), ['basic', 'cone', 'runner', 'bucket', 'jumper', 'spitter', 'brute']);
+  assert.deepEqual(logic.enemyTypesForLevel(6), ['basic', 'cone', 'runner', 'bucket', 'jumper', 'spitter', 'brute', 'frog']);
   assert.ok(logic.enemyTypesForLevel(12).includes('boss'));
   assert.ok(!logic.enemyTypesForLevel(11).includes('boss'));
 

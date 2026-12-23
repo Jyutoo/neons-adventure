@@ -3,6 +3,7 @@
   const Logic = window.ActionLogic;
   const Orientation = window.GameOrientation;
   const Pose = window.ActionPose || null;
+  const BossLogic = window.ActionBoss;
 
   const PLAYER_BODY_HEIGHT = 128;
   const ENEMY_BODY_HEIGHT = 118;
@@ -13,7 +14,9 @@
 
   const stage = document.getElementById('stage');
   const world = document.getElementById('world');
-  const parallax = Array.from(document.querySelectorAll('.parallax'));
+  const landscape = document.getElementById('landscape');
+  const road = document.getElementById('road');
+  const weather = document.getElementById('weather');
   const playerLayer = document.getElementById('playerLayer');
   const enemyLayer = document.getElementById('enemyLayer');
   const effectLayer = document.getElementById('effectLayer');
@@ -28,6 +31,18 @@
   const comboText = document.getElementById('comboText');
   const bossBar = document.getElementById('bossBar');
   const bossFill = document.getElementById('bossFill');
+  const wardFill = document.getElementById('wardFill');
+  const bossPath = document.getElementById('bossPath');
+  const bossCue = document.getElementById('bossCue');
+  const featureEl = document.getElementById('seasonFeature');
+  const bossName = document.getElementById('bossName');
+  const bossZones = document.getElementById('bossZones');
+  const bossCues = {
+    slam: '重砸 · 起跳躲开冲击波',
+    charge: '冲锋 · 离开路线',
+    shoot: '降维子弹 · 留意弹道',
+    summon: '召唤 · 援军将至'
+  };
   const overlay = document.getElementById('overlay');
   const touchSettingsPanel = document.getElementById('touchSettings');
   const joystickEl = document.getElementById('touchJoystick');
@@ -48,91 +63,50 @@
     if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
     if (audioContext.state === 'suspended') audioContext.resume();
   }
-  function tone(freq, duration, type = 'sine', volume = 0.03, delay = 0) {
-    if (!state.sound || !audioContext) return;
-    const start = audioContext.currentTime + delay;
-    const osc = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, start);
-    gain.gain.setValueAtTime(volume, start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(gain).connect(audioContext.destination);
-    osc.start(start);
-    osc.stop(start + duration);
-  }
+  // 音效统一交给共享 audio.js 合成（与塔防同一套噪声+音高打击层次）；未加载模块时静默降级。
   function sound(name) {
-    if (!state.sound || !audioContext) return;
-    const map = {
-      jump: () => tone(420, 0.1, 'sine'),
-      swing: () => tone(260, 0.05, 'triangle'),
-      hit: () => tone(120, 0.06, 'square', 0.02),
-      heavy: () => { tone(90, 0.12, 'sawtooth', 0.03); tone(60, 0.18, 'sawtooth', 0.02, 0.05); },
-      fire: () => tone(600, 0.15, 'sine', 0.025),
-      dash: () => tone(520, 0.08, 'triangle', 0.015),
-      hurt: () => tone(110, 0.15, 'square', 0.02),
-      death: () => tone(180, 0.12, 'triangle', 0.02),
-      levelup: () => [523, 659, 784].forEach((f, i) => tone(f, 0.18, 'sine', 0.025, i * 0.09)),
-      boss: () => tone(70, 0.5, 'sawtooth', 0.04),
-      win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.28, 'sine', 0.03, i * 0.12)),
-      lose: () => [300, 240, 180].forEach((f, i) => tone(f, 0.3, 'triangle', 0.03, i * 0.15))
-    };
-    map[name]?.();
+    if (!state.sound || !audioContext || !window.GameAudio) return;
+    window.GameAudio.play(name, audioContext, true);
   }
 
   const params = new URLSearchParams(location.search);
-  const mode = params.get('mode') === 'endless' ? 'endless' : 'level';
-  const levelParam = Math.max(1, Math.min(DATA.level.maxLevel, parseInt(params.get('level')) || 1));
+  const requestedMode = params.get('mode');
+  const mode = ['endless', 'duel', 'rush'].includes(requestedMode) ? requestedMode : 'level';
+  const isTrial = mode === 'duel' || mode === 'rush';
+  const levelParam = mode === 'rush' ? DATA.trial.levels[0] : mode === 'duel' ? Number(params.get('level'))
+    : Math.max(1, Math.min(DATA.level.maxLevel, parseInt(params.get('level')) || 1));
   const entryProgress = ProgressStore.load();
-  if (mode === 'level' && levelParam > ProgressStore.actionLevelsUnlocked(entryProgress.endlessBest.wave, entryProgress.actionCleared)) {
+  const unlocked = ProgressStore.actionLevelsUnlocked(entryProgress.endlessBest.wave, entryProgress.actionCleared);
+  const access = Logic.trialAccess(unlocked, entryProgress.actionCleared);
+  if ((mode === 'level' && levelParam > unlocked) || (mode === 'rush' && !access.rush)
+      || (mode === 'duel' && !access.practice.includes(levelParam))) {
     window.location.href = 'action-levels.html';
     return;
   }
-  const levelFlow = mode === 'level' ? Logic.levelConfig(levelParam) : null;
+  const levelFlow = isTrial ? Logic.trialFight(levelParam) : mode === 'level' ? Logic.levelConfig(levelParam) : null;
 
   function prefersReducedMotion() {
     return typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  function loadActionProgress() {
-    return ProgressStore.load();
-  }
-
-  function getUpgradeMultiplier(totalLevels, percentPerLevel) {
-    return 1 + (totalLevels * percentPerLevel / 100);
-  }
-
+  const { getUpgradeMultiplier } = Logic;
   function applyModeBUpgrades() {
-    const progress = loadActionProgress();
-    const upgrades = progress.upgrades || {};
-    return {
-      autoHealPerSec: (upgrades.egg || 0) * 1,
-      skillCooldownMul: 1 - Math.min(0.7,
-        ((upgrades.rat || 0) + (upgrades.rabbit || 0) + (upgrades.rooster || 0)) * 0.1
-      ),
-      attackDamageMul: getUpgradeMultiplier(
-        (upgrades.ox || 0) + (upgrades.tiger || 0) + (upgrades.monkey || 0), 15
-      ),
-      dotDamageMul: getUpgradeMultiplier(
-        (upgrades.snake || 0) + (upgrades.dragon || 0), 20
-      ),
-      healOnKill: ((upgrades.horse || 0) + (upgrades.goat || 0)) * 2,
-      shieldHp: ((upgrades.dog || 0) + (upgrades.pig || 0)) * 30
-    };
+    return Logic.modeBUpgrades(ProgressStore.load().upgrades);
   }
 
   function createPlayer(mode) {
-    const upgradeEffects = applyModeBUpgrades();
+    const upgradeEffects = isTrial ? DATA.trial.kit : applyModeBUpgrades();
+    const maxHp = isTrial ? DATA.trial.startHp : DATA.player.maxHp;
     return {
-      x: mode === 'level' ? DATA.level.startX : DATA.arena.endlessStartX,
+      x: mode === 'endless' ? DATA.arena.endlessStartX : DATA.level.startX,
       y: DATA.arena.groundY,
       vy: 0,
       facing: 1,
       onGround: true,
       jumps: 0,
-      hp: DATA.player.maxHp,
-      maxHpBase: DATA.player.maxHp,
+      hp: maxHp,
+      maxHpBase: maxHp,
       shield: upgradeEffects.shieldHp,
       maxShield: upgradeEffects.shieldHp,
       coyote: 0,
@@ -144,6 +118,7 @@
       comboIndex: 0,
       comboTimer: 0,
       queuedCombo: false,
+      airAttack: false,
       hitIds: new Set(),
       hitResolved: false,
       heavyReadyAt: 0,
@@ -177,8 +152,9 @@
     mode,
     levelParam,
     levelFlow,
+    splits: [],
     status: 'playing',
-    sound: true,
+    sound: SeasonMusic.soundEnabled(),
     time: 0,
     cameraX: 0,
     shake: 0,
@@ -187,6 +163,7 @@
     levelPhase: 'combat',
     screenIndex: 0,
     screenCleared: false,
+    feature: null,
     spawnQueue: [],
     wave: 0,
     bossCount: 0,
@@ -196,7 +173,10 @@
     level: 1,
     xp: 0,
     pendingLevelUps: 0,
+    upgradeDeadline: 0,
     ownedUpgrades: [],
+    synergies: new Map(),
+    rerolls: 1,
     upgradeChoices: [],
     enemies: [],
     enemyShots: [],
@@ -224,25 +204,16 @@
 
   // ---------- 触控布局与设置（N-1）：每个按钮可拖动自由摆放，选中后调大小/透明度 ----------
   // 仅作用于触控按键的视觉层，不改变键盘、玩法数值与输入逻辑。
-  const TOUCH_SETTINGS_KEY = 'nailong-action-touch-settings-v2';
-  const TOUCH_SETTINGS_LEGACY_KEY = 'nailong-action-touch-settings-v1';
-  const TOUCH_DEFAULT_SIZE = 125;
-  const TOUCH_DEFAULT_OPACITY = 90;
-  const TOUCH_CONTROL_IDS = Object.freeze(['ArrowLeft', 'ArrowRight', 'Jump', 'Dash', 'KeyJ', 'KeyK', 'KeyL', 'Joystick']);
+  const ActionTouch = window.ActionTouch;
+  const {
+    TOUCH_SETTINGS_KEY, TOUCH_SETTINGS_LEGACY_KEY, TOUCH_DEFAULT_SIZE, TOUCH_DEFAULT_OPACITY,
+    TOUCH_CONTROL_IDS, TOUCH_CONTROL_BASES, clampSetting, sanitizeFraction,
+    defaultButtonSetting, defaultTouchSettings, sanitizeButtonSetting, sanitizeTouchSettings,
+    controlPixelSize, defaultControlCenter, resolveControl
+  } = ActionTouch;
   const TOUCH_CONTROL_LABELS = Object.freeze({
     ArrowLeft: '左移', ArrowRight: '右移', Jump: '跳跃', Dash: '冲刺',
     KeyJ: '普攻', KeyK: '重击', KeyL: '音波', Joystick: '虚拟摇杆'
-  });
-  // 100% 大小时的基准像素尺寸与字号；默认 125% 对应历史 80px / 96px 按钮与 170×88 摇杆
-  const TOUCH_CONTROL_BASES = Object.freeze({
-    ArrowLeft: { w: 64, h: 64, font: 20 },
-    ArrowRight: { w: 64, h: 64, font: 20 },
-    Jump: { w: 64, h: 64, font: 13 },
-    Dash: { w: 64, h: 64, font: 11 },
-    KeyJ: { w: 76.8, h: 76.8, font: 17 },
-    KeyK: { w: 64, h: 64, font: 11 },
-    KeyL: { w: 64, h: 64, font: 11 },
-    Joystick: { w: 136, h: 70.4, font: 0 }
   });
   const JOY_DEADZONE = 0.28;
   const joystickState = { pointerId: null, axis: 0, left: false, right: false };
@@ -253,91 +224,18 @@
   let dismissHelp = null;
   let controlDrag = null;
 
-  function clampSetting(value, min, max, fallback) {
-    const num = Number(value);
-    if (!Number.isFinite(num)) return fallback;
-    return Math.max(min, Math.min(max, Math.round(num)));
-  }
-
-  function sanitizeFraction(value) {
-    if (value === null || value === undefined || value === '') return null;
-    const num = Number(value);
-    if (!Number.isFinite(num)) return null;
-    return Math.max(0, Math.min(1, Math.round(num * 10000) / 10000));
-  }
-
-  function defaultButtonSetting() {
-    return { x: null, y: null, size: TOUCH_DEFAULT_SIZE, opacity: TOUCH_DEFAULT_OPACITY };
-  }
-
-  function defaultTouchSettings() {
-    const buttons = {};
-    for (const id of TOUCH_CONTROL_IDS) buttons[id] = defaultButtonSetting();
-    return { dirMode: 'dpad', buttons };
-  }
-
   const DEFAULT_TOUCH_SETTINGS = defaultTouchSettings();
 
-  function sanitizeButtonSetting(raw) {
-    const src = raw && typeof raw === 'object' ? raw : {};
-    return {
-      x: sanitizeFraction(src.x),
-      y: sanitizeFraction(src.y),
-      size: clampSetting(src.size, 80, 160, TOUCH_DEFAULT_SIZE),
-      opacity: clampSetting(src.opacity, 30, 100, TOUCH_DEFAULT_OPACITY)
-    };
-  }
-
-  function sanitizeTouchSettings(raw) {
-    const source = raw && typeof raw === 'object' ? raw : {};
-    const hasButtons = Boolean(source.buttons && typeof source.buttons === 'object');
-    const out = { dirMode: source.dirMode === 'joystick' ? 'joystick' : 'dpad', buttons: {} };
-    for (const id of TOUCH_CONTROL_IDS) {
-      const src = hasButtons && source.buttons[id] ? source.buttons[id] : null;
-      const btn = sanitizeButtonSetting(src);
-      // 旧版 v1 只有全局 size/opacity，迁移为每个按钮的初始大小与透明度（旧偏移不再使用）
-      if (!hasButtons) {
-        if (source.size !== undefined && source.size !== null) btn.size = clampSetting(source.size, 80, 160, TOUCH_DEFAULT_SIZE);
-        if (source.opacity !== undefined && source.opacity !== null) btn.opacity = clampSetting(source.opacity, 30, 100, TOUCH_DEFAULT_OPACITY);
-      }
-      out.buttons[id] = btn;
-    }
-    return out;
-  }
-
-  function cloneTouchSettings(settings = touchSettings) {
-    const buttons = {};
-    for (const id of TOUCH_CONTROL_IDS) buttons[id] = { ...settings.buttons[id] };
-    return { dirMode: settings.dirMode, buttons };
+  function cloneTouchSettings(settings) {
+    return ActionTouch.cloneTouchSettings(settings || touchSettings);
   }
 
   function readTouchSettings() {
-    try {
-      const storage = window.localStorage;
-      const read = key => storage && typeof storage.getItem === 'function' ? storage.getItem(key) : null;
-      const rawV2 = read(TOUCH_SETTINGS_KEY);
-      if (rawV2) return sanitizeTouchSettings(JSON.parse(rawV2));
-      const legacy = read(TOUCH_SETTINGS_LEGACY_KEY);
-      if (legacy) {
-        // v1 旧设置（全局大小/透明度 + 集群偏移）迁移为 v2 每按钮设置并落盘
-        const migrated = sanitizeTouchSettings(JSON.parse(legacy));
-        if (storage && typeof storage.setItem === 'function') {
-          storage.setItem(TOUCH_SETTINGS_KEY, JSON.stringify(migrated));
-        }
-        return migrated;
-      }
-      return defaultTouchSettings();
-    } catch {
-      return defaultTouchSettings();
-    }
+    return ActionTouch.readTouchSettings();
   }
 
   function storeTouchSettings() {
-    try {
-      if (window.localStorage && typeof window.localStorage.setItem === 'function') {
-        window.localStorage.setItem(TOUCH_SETTINGS_KEY, JSON.stringify(touchSettings));
-      }
-    } catch {}
+    ActionTouch.storeTouchSettings(touchSettings);
   }
 
   function touchViewport() {
@@ -353,65 +251,8 @@
     return touchButtonEls[id] || null;
   }
 
-  function controlPixelSize(id, sizePct) {
-    const base = TOUCH_CONTROL_BASES[id] || TOUCH_CONTROL_BASES.Jump;
-    const scale = clampSetting(sizePct, 80, 160, TOUCH_DEFAULT_SIZE) / 100;
-    return { w: base.w * scale, h: base.h * scale, font: base.font * scale };
-  }
-
-  function defaultControlCenter(id, vw, vh) {
-    const u = 64 * (TOUCH_DEFAULT_SIZE / 100);
-    const gap = 8 * (TOUCH_DEFAULT_SIZE / 100);
-    const padX = 14;
-    const padY = 12;
-    const topRowY = vh - padY - (2 * u + gap) + u / 2;
-    const bottomRowY = vh - padY - u / 2;
-    const leftCol1 = padX + u / 2;
-    const leftCol2 = padX + u + gap + u / 2;
-    const rightEdge = vw - padX;
-    const attack = u * 1.2;
-    switch (id) {
-      case 'ArrowLeft': return { x: leftCol1, y: bottomRowY };
-      case 'ArrowRight': return { x: leftCol2, y: bottomRowY };
-      case 'Jump': return { x: leftCol2, y: topRowY };
-      case 'Dash': return { x: leftCol1, y: topRowY };
-      case 'KeyJ': return { x: rightEdge - attack / 2, y: vh - padY - attack / 2 };
-      case 'KeyK': return { x: rightEdge - attack - gap - u / 2, y: topRowY };
-      case 'KeyL': return { x: rightEdge - attack - gap - u / 2, y: bottomRowY };
-      case 'Joystick': return { x: padX + (2 * u + gap) / 2, y: vh - padY - (70.4 * (TOUCH_DEFAULT_SIZE / 100)) / 2 };
-      default: return { x: vw / 2, y: vh / 2 };
-    }
-  }
-
-  function resolveControl(id, btn, vp, topInset = 0) {
-    const dims = vp || touchViewport();
-    const size = controlPixelSize(id, btn.size);
-    let cx;
-    let cy;
-    if (btn.x !== null && btn.x !== undefined && btn.y !== null && btn.y !== undefined) {
-      cx = btn.x * dims.width;
-      cy = btn.y * dims.height;
-    } else {
-      const d = defaultControlCenter(id, dims.width, dims.height);
-      cx = d.x;
-      cy = d.y;
-    }
-    const halfW = size.w / 2;
-    const halfH = size.h / 2;
-    const minX = halfW + 4;
-    const maxX = dims.width - halfW - 4;
-    const minY = Math.max(0, Number(topInset) || 0) + halfH + 4;
-    const maxY = dims.height - halfH - 4;
-    if (minX > maxX) cx = dims.width / 2;
-    else cx = Math.max(minX, Math.min(maxX, cx));
-    if (minY > maxY) cy = dims.height / 2;
-    else cy = Math.max(minY, Math.min(maxY, cy));
-    return { x: cx, y: cy, w: size.w, h: size.h, font: size.font };
-  }
-
   function isControlVisible(id) {
-    if (touchSettings.dirMode === 'joystick') return id !== 'ArrowLeft' && id !== 'ArrowRight';
-    return id !== 'Joystick';
+    return ActionTouch.isControlVisible(id, touchSettings.dirMode);
   }
 
   function applySelectionClasses() {
@@ -444,6 +285,8 @@
     });
   }
 
+  // Convert controls into stage coordinates only on layout changes.
+  const controlRects = [];
   function applyTouchSettings(next) {
     touchSettings = sanitizeTouchSettings(next);
     if (selectedControlId && !touchSettings.buttons[selectedControlId]) selectedControlId = null;
@@ -452,6 +295,8 @@
     }
     const vp = touchViewport();
     const topInset = isTouchEditing() ? selectorTopInset() : 0;
+    controlRects.length = 0;
+    const scale = Math.min(vp.width / DATA.arena.width, vp.height / DATA.arena.height);
     const rootStyle = document.documentElement && document.documentElement.style;
     for (const id of TOUCH_CONTROL_IDS) {
       const btn = touchSettings.buttons[id];
@@ -467,6 +312,14 @@
       }
       const el = controlElement(id);
       if (el && el.style && typeof el.style.setProperty === 'function') {
+        if (isControlVisible(id) && document.body.classList.contains('touch-ui')) {
+          controlRects.push({
+            el,
+            x: (resolved.x - resolved.w / 2 - vp.width / 2) / scale + DATA.arena.width / 2,
+            y: (resolved.y - resolved.h / 2 - vp.height / 2) / scale + DATA.arena.height / 2,
+            w: resolved.w / scale, h: resolved.h / scale
+          });
+        }
         el.style.setProperty('--ctrl-x', `${xPct}%`);
         el.style.setProperty('--ctrl-y', `${yPct}%`);
         el.style.setProperty('--ctrl-w', `${resolved.w.toFixed(1)}px`);
@@ -480,21 +333,7 @@
   }
 
   function mergeTouchSettings(base, patch) {
-    const next = cloneTouchSettings(base);
-    if (!patch || typeof patch !== 'object') return next;
-    if (patch.dirMode === 'joystick' || patch.dirMode === 'dpad') next.dirMode = patch.dirMode;
-    // 兼容旧调用：顶层 size / opacity 视为所有按钮的统一调整
-    for (const id of TOUCH_CONTROL_IDS) {
-      if (patch.size !== undefined && patch.size !== null) next.buttons[id].size = patch.size;
-      if (patch.opacity !== undefined && patch.opacity !== null) next.buttons[id].opacity = patch.opacity;
-    }
-    if (patch.buttons && typeof patch.buttons === 'object') {
-      for (const id of TOUCH_CONTROL_IDS) {
-        const item = patch.buttons[id];
-        if (item && typeof item === 'object') next.buttons[id] = { ...next.buttons[id], ...item };
-      }
-    }
-    return next;
+    return ActionTouch.mergeTouchSettings(base, patch);
   }
 
   function saveTouchSettings(patch) {
@@ -800,6 +639,7 @@
     const p = state.player;
     // 已消耗一次跳跃后再触发即二段跳（普通跳与土狼时间的首次空中跳都不会命中）。
     const airJump = p.jumps > 0;
+    if (!airJump) useFeature('jump');
     p.vy = DATA.player.jumpVelocity;
     p.onGround = false;
     p.coyote = 0;
@@ -882,7 +722,24 @@
     const p = state.player;
     const step = DATA.player.combo[index];
     p.action = 'attack';
+    p.airAttack = false;
     p.comboIndex = index;
+    p.actionWindup = step.windup;
+    p.actionTotal = step.windup + step.recover;
+    p.actionTimer = 0;
+    p.hitResolved = false;
+    p.hitIds.clear();
+    p.queuedCombo = false;
+    sound('swing');
+  }
+
+  // 上升段空中按 J：短前冲轻拳，不再强制下坠；只有下坠/↓+J 才进入跳劈。
+  function startAirPoke() {
+    const p = state.player;
+    const step = DATA.player.combo[0];
+    p.action = 'attack';
+    p.airAttack = true;
+    p.comboIndex = 0;
     p.actionWindup = step.windup;
     p.actionTotal = step.windup + step.recover;
     p.actionTimer = 0;
@@ -900,7 +757,12 @@
       return;
     }
     if (p.action) return;
-    if (!p.onGround) { startDive(); return; }
+    if (!p.onGround) {
+      const down = keys.has('ArrowDown') || keys.has('KeyS');
+      if (down || p.vy > 0) { startDive(); return; }
+      startAirPoke();
+      return;
+    }
     startAttack(p.comboTimer > 0 ? p.comboIndex : 0);
   }
 
@@ -916,6 +778,12 @@
 
   function damageEnemy(enemy, amount, knockback, direction, isDot = false, source = 'melee') {
     if (enemy.hp <= 0) return;
+    if (enemy.plan && source !== 'ward') amount *= enemy.actionResolved ? DATA.boss.counterMul : DATA.boss.guardMul;
+    // 构筑效果：破盾专精只对带盾目标生效，首领克星覆盖精英与首领，共振易伤在共振持续期间增伤。
+    const stats = state.stats;
+    if (enemy.shield > 0) amount *= stats.shieldBreakMul || 1;
+    if (enemy.type === 'elite' || enemy.type === 'boss') amount *= stats.bossDamageMul || 1;
+    if (enemy.resonanceUntil > state.time && stats.resonanceVuln) amount *= 1 + stats.resonanceVuln;
     let remaining = amount;
     if (enemy.shield > 0) {
       const absorbed = Math.min(enemy.shield, remaining);
@@ -928,6 +796,7 @@
         const breakDelay = DATA.enemies.bucket.shieldAura.breakDelay || 0;
         enemy.shieldLockUntil = Math.max(enemy.shieldLockUntil || 0, state.time + breakDelay);
         spawnEffect('破盾！', enemy.x, enemy.y - 160, 'combat-text shield');
+        sound('shield');
       }
       if (remaining <= 0) return;
     }
@@ -949,7 +818,11 @@
       }
     }
     enemy.x += knockback * enemy.cfg.knockbackResist * direction;
-    if (knockback > 0) sound('hit');
+    if (enemy.type === 'boss') {
+      const { min, max } = bossBounds();
+      enemy.x = Math.max(min, Math.min(max, enemy.x));
+    }
+    if (knockback > 0) sound(heavyHit ? 'hit-heavy' : 'hit');
     spawnEffect(`-${Math.round(amount)}`, enemy.x, enemy.y - 130, heavyHit ? 'damage-number heavy' : 'damage-number');
     if (enemy.hp <= 0) {
       enemy.dying = 0.4;
@@ -960,13 +833,26 @@
         state.player.slowUntil = state.time + 2.5;
         spawnEffect('减速！', state.player.x, state.player.y - 150, 'combat-text slow');
       }
-      if (state.stats.lifesteal > 0) healPlayer(state.stats.lifesteal);
-      if (state.player.healOnKill > 0) healPlayer(state.player.healOnKill);
+      const healing = state.stats.lifesteal + state.player.healOnKill;
+      if (healing > 0) {
+        const p = state.player;
+        const overflow = Math.max(0, p.hp + healing - state.stats.maxHp);
+        healPlayer(healing);
+        if (overflow && state.synergies.has('guard')) {
+          p.shield = Math.min(p.maxShield, p.shield + overflow);
+        }
+      }
       gainXp(enemy.cfg.xp);
     }
   }
 
+  // The last 0.4s are a defeat animation. No posthumous damage or upgrade draft.
+  function guardianDefeated() {
+    return state.levelFlow && state.levelPhase === 'boss' && state.boss?.hp <= 0;
+  }
+
   function gainXp(amount) {
+    if (isTrial || guardianDefeated()) return;
     state.xp += amount;
     while (state.xp >= Logic.xpToNext(state.level)) {
       state.xp -= Logic.xpToNext(state.level);
@@ -974,27 +860,57 @@
       state.pendingLevelUps += 1;
       sound('levelup');
     }
-    if (state.pendingLevelUps > 0 && state.status === 'playing') openUpgrade();
+    if (state.pendingLevelUps > 0 && state.status === 'playing') scheduleUpgrade();
+  }
+
+  function scheduleUpgrade() {
+    if (state.status !== 'playing' || state.pendingLevelUps <= 0) return;
+    // 普攻/跳劈未收招时先不硬断动作：收招即弹，最长等待 0.6 秒。
+    if (!state.player.action) {
+      state.upgradeDeadline = 0;
+      openUpgrade();
+      return;
+    }
+    if (!state.upgradeDeadline) state.upgradeDeadline = state.time + 0.6;
   }
 
   function openUpgrade() {
     if (state.status !== 'playing') return;
+    state.upgradeDeadline = 0;
     state.status = 'upgrading';
     keys.clear();
-    state.upgradeChoices = Logic.rollUpgrades(DATA.upgrades, state.ownedUpgrades, 3);
+    offerUpgrades(DATA.upgrades);
+  }
+
+  function rerollUpgrades() {
+    if (state.status !== 'upgrading' || !state.rerolls) return;
+    state.rerolls--;
+    offerUpgrades(DATA.upgrades.filter(up => !state.upgradeChoices.includes(up.id)));
+  }
+
+  function offerUpgrades(pool) {
+    state.upgradeChoices = Logic.rollUpgrades(pool, state.ownedUpgrades);
     const cards = state.upgradeChoices.map((id, index) => {
       if (id === 'recover') {
-        return `<button class="upgrade-option" data-upgrade="recover"><b>${index + 1}</b><strong>元气恢复</strong><span>回复 30% 最大生命</span></button>`;
+        return `<button class="upgrade-option" data-upgrade="recover"><b>${index + 1}</b><i class="perk recover" aria-hidden="true"></i><strong>元气恢复</strong><span>回复 30% 最大生命</span></button>`;
       }
       const up = DATA.upgrades.find(item => item.id === id);
-      return `<button class="upgrade-option" data-upgrade="${id}"><b>${index + 1}</b><strong>${up.name}</strong><span>${up.desc}</span></button>`;
+      const link = DATA.synergies.find(item => item.pair.includes(id));
+      const partner = link && DATA.upgrades.find(item => item.id !== id && link.pair.includes(item.id));
+      const ready = partner && state.ownedUpgrades.includes(partner.id);
+      const hint = !link || state.synergies.has(link.id) ? '' : ready
+        ? `<small class="link-ready">激活${link.name} · ${link.desc}</small>`
+        : `<small>搭配${partner.name} · ${link.name}</small>`;
+      return `<button class="upgrade-option" data-upgrade="${id}"><b>${index + 1}</b><i class="perk ${id}" aria-hidden="true"></i><strong>${up.name}</strong><span>${up.desc}</span>${hint}</button>`;
     }).join('');
     openOverlay(`
       <div class="upgrade-card">
-        <span class="eyebrow">LEVEL ${state.level}</span>
+        <span class="eyebrow">奶娃升至 ${state.level} 级</span>
         <h2>选择一项强化</h2>
         <div class="upgrade-grid">${cards}</div>
+        ${state.rerolls ? '<button class="reroll" id="rerollButton">换一批 · 本局剩 1 次 <kbd>R</kbd></button>' : ''}
       </div>`);
+    document.getElementById('rerollButton')?.addEventListener('click', rerollUpgrades);
     overlay.querySelectorAll('[data-upgrade]').forEach(button => {
       button.addEventListener('click', () => pickUpgrade(button.dataset.upgrade));
     });
@@ -1009,7 +925,22 @@
       if (upgrade) {
         state.stats = Logic.applyUpgrade(state.stats, upgrade);
         state.ownedUpgrades.push(id);
+        const link = Logic.synergyFor(id, state.ownedUpgrades);
+        if (link && !state.synergies.has(link.id)) {
+          state.synergies.set(link.id, link);
+          if (link.shield) state.player.maxShield += link.shield;
+          if (link.multiply) {
+            for (const [key, value] of Object.entries(link.multiply)) {
+              state.stats[key] = (state.stats[key] || 1) * value;
+            }
+          }
+          announceWave(link.name);
+        }
         if (upgrade.apply.maxHpAdd) state.player.hp = state.stats.maxHp;
+        if (upgrade.apply.shieldAdd) {
+          state.player.maxShield += upgrade.apply.shieldAdd;
+          state.player.shield = Math.min(state.player.maxShield, state.player.shield + upgrade.apply.shieldAdd);
+        }
       }
     }
     state.pendingLevelUps = Math.max(0, state.pendingLevelUps - 1);
@@ -1024,7 +955,8 @@
     const chips = unique.map(id => {
       const up = DATA.upgrades.find(item => item.id === id);
       const count = state.ownedUpgrades.filter(item => item === id).length;
-      return `<span class="upgrade-chip" title="${up.name} ×${count}">${up.name.slice(0, 2)}${count > 1 ? `×${count}` : ''}</span>`;
+      const short = up.short || up.name.slice(0, 2);
+      return `<span class="upgrade-chip" title="${up.name} ×${count}" aria-label="${up.name} ×${count}"><i class="perk ${id}" aria-hidden="true"></i><span class="chip-name">${short}</span>${count > 1 ? `<b>×${count}</b>` : ''}</span>`;
     });
     document.getElementById('upgradeChips').innerHTML = chips.join('');
   }
@@ -1037,7 +969,12 @@
     const ratio = Math.max(0, Math.min(1, remaining / total));
     el.style.setProperty('--ratio', String(ratio));
     el.classList.toggle('cooling', ratio > 0);
-    el.dataset.cd = ratio > 0 ? String(Math.ceil(remaining)) : '';
+    const label = ratio > 0 ? String(Math.ceil(remaining)) : '';
+    if (el.dataset.cd !== label) {
+      el.dataset.cd = label;
+      const key = el === skillK ? 'KeyK' : el === skillL ? 'KeyL' : 'Dash';
+      if (touchButtonEls[key]) touchButtonEls[key].dataset.cd = label;
+    }
   }
 
   function updateSkillHud() {
@@ -1048,6 +985,24 @@
     setSkillRatio(skillShift, p.dashReadyAt - state.time, DATA.player.dashCooldown * state.stats.dashCooldownMul);
   }
 
+  function comboDamageMul() {
+    const count = state.combo.count;
+    if (count >= 25) return 1.2;
+    if (count >= 10) return 1.1;
+    return 1;
+  }
+
+  function rollDirectDamage(base) {
+    const stats = state.stats;
+    let amount = base;
+    let crit = false;
+    if ((stats.critChance || 0) > 0 && Math.random() < stats.critChance) {
+      amount *= stats.critMul || 1.6;
+      crit = true;
+    }
+    return { amount, crit };
+  }
+
   function resolveAttackHit(range, damage, knockback) {
     const box = playerHitbox(range);
     const p = state.player;
@@ -1055,6 +1010,7 @@
     let landed = 0;
     let contactX = 0;
     let contactY = 0;
+    const comboMul = comboDamageMul();
     for (const enemy of state.enemies) {
       if (enemy.hp <= 0 || p.hitIds.has(enemy.id)) continue;
       const width = 68 * enemy.cfg.scale;
@@ -1062,7 +1018,9 @@
       const body = { x: enemy.x - width / 2, y: enemy.y - height, w: width, h: height };
       if (!Logic.rectsOverlap(box, body)) continue;
       p.hitIds.add(enemy.id);
-      damageEnemy(enemy, damage, knockback, p.facing);
+      const rolled = rollDirectDamage(damage * comboMul);
+      damageEnemy(enemy, rolled.amount, knockback, p.facing);
+      if (rolled.crit) spawnEffect('暴击', enemy.x, enemy.y - 154, 'combat-text damage crit');
       landed += 1;
       contactX = enemy.x - p.facing * width * 0.18;
       contactY = enemy.y - height * 0.56;
@@ -1076,6 +1034,7 @@
   function startDive() {
     const p = state.player;
     p.action = 'dive';
+    p.airAttack = false;
     p.actionTimer = 0;
     p.hitIds.clear();
     p.queuedCombo = false;
@@ -1083,15 +1042,33 @@
     sound('swing');
   }
 
+  function canDashCancel(p) {
+    return Boolean(p.action && p.hitResolved && ['attack', 'heavy', 'fire'].includes(p.action));
+  }
+
   function tryDash() {
     if (state.status !== 'playing') return;
     const p = state.player;
-    if (state.time < p.dashReadyAt || p.action) return;
+    if (state.time < p.dashReadyAt) return;
+    if (p.action && !canDashCancel(p)) return;
+    if (p.action) {
+      // 命中已结算，允许用冲刺取消攻击/重击/音波的后摇。
+      p.action = null;
+      p.hitResolved = false;
+      p.queuedCombo = false;
+      p.airAttack = false;
+      p.comboIndex = 0;
+      p.comboTimer = 0;
+    }
     p.action = 'dash';
     p.actionTimer = 0;
     p.dashUntil = state.time + DATA.player.dashDuration;
     p.dashIframesUntil = state.time + DATA.player.dashIframes + state.stats.dashIframesBonus;
     p.dashReadyAt = state.time + DATA.player.dashCooldown * state.stats.dashCooldownMul;
+    const breeze = state.synergies.get('breeze');
+    if (breeze && p.fireReadyAt > state.time) {
+      p.fireReadyAt = Math.max(state.time, p.fireReadyAt - breeze.seconds);
+    }
     sound('dash');
   }
 
@@ -1124,22 +1101,39 @@
   function resolveSoundWave() {
     const p = state.player;
     const fire = DATA.player.fire;
+    const echo = state.synergies.get('echo');
     const box = {
       x: p.facing > 0 ? p.x - FIRE_BACK_TOLERANCE : p.x - fire.range - FIRE_BACK_TOLERANCE,
       y: p.y - FIRE_MOUTH_OFFSET - FIRE_BAND_HEIGHT / 2,
       w: fire.range + FIRE_BACK_TOLERANCE,
       h: FIRE_BAND_HEIGHT
     };
+    const damage = fire.damage * state.stats.fireDamageMul * state.stats.attackDamageMul;
+    const comboMul = comboDamageMul();
+    const resonanceBonus = state.synergies.get('echoing')?.seconds || 0;
+    const back = echo && { ...box, x: p.facing > 0 ? p.x - fire.range : p.x, w: fire.range };
+    useFeature('fire', [box, back]);
+    if (echo) spawnEffect('', p.x - p.facing * fire.range / 2, box.y + box.h / 2, 'sound-wave echo', fire.range);
     for (const enemy of [...state.enemies]) {
       if (enemy.hp <= 0) continue;
       const width = 68 * enemy.cfg.scale;
       const height = enemyBodyHeight(enemy);
       const body = { x: enemy.x - width / 2, y: enemy.y - height, w: width, h: height };
-      if (!Logic.rectsOverlap(box, body)) continue;
+      if (!Logic.rectsOverlap(box, body)) {
+        // The echo hits only targets missed by the main wave.
+        if (back && Logic.rectsOverlap(back, body)) {
+          const backHit = rollDirectDamage(damage * echo.ratio * comboMul);
+          damageEnemy(enemy, backHit.amount, 18, -p.facing, false, 'ranged');
+          if (backHit.crit) spawnEffect('暴击', enemy.x, enemy.y - 154, 'combat-text damage crit');
+        }
+        continue;
+      }
       const wasResonating = enemy.resonanceUntil > state.time;
-      damageEnemy(enemy, fire.damage * state.stats.fireDamageMul * state.stats.attackDamageMul, 30, p.facing, false, 'ranged');
+      const rolled = rollDirectDamage(damage * comboMul);
+      damageEnemy(enemy, rolled.amount, 30, p.facing, false, 'ranged');
+      if (rolled.crit) spawnEffect('暴击', enemy.x, enemy.y - 154, 'combat-text damage crit');
       if (enemy.hp > 0) {
-        enemy.resonanceUntil = state.time + fire.resonanceSeconds;
+        enemy.resonanceUntil = state.time + fire.resonanceSeconds + resonanceBonus;
         enemy.resonanceTick = state.time + 1;
         if (!wasResonating) spawnEffect('震荡', enemy.x, enemy.y - 130, 'combat-text sonic');
       }
@@ -1152,12 +1146,18 @@
     if (p.action === 'attack') {
       p.actionTimer += dt;
       const step = DATA.player.combo[p.comboIndex];
+      if (p.airAttack && p.actionTimer <= step.windup) {
+        p.x += p.facing * 150 * dt;
+        clampPlayerX();
+      }
       if (!p.hitResolved && p.actionTimer >= step.windup) {
         p.hitResolved = true;
         const isThird = p.comboIndex === 2;
-        const damage = step.damage * state.stats.attackDamageMul * (isThird ? state.stats.thirdHitDamageMul : 1);
-        const range = step.range * (isThird ? state.stats.thirdHitRangeMul : 1);
-        resolveAttackHit(range, damage, step.knockback);
+        const airMul = p.airAttack ? 0.75 : 1;
+        const damage = step.damage * airMul * state.stats.attackDamageMul * (isThird ? state.stats.thirdHitDamageMul : 1);
+        const range = step.range * (p.airAttack ? 0.85 : 1) * (isThird ? state.stats.thirdHitRangeMul : 1);
+        const hits = resolveAttackHit(range, damage, step.knockback);
+        if (hits && isThird && state.synergies.has('finisher')) p.heavyReadyAt = state.time;
         if (!prefersReducedMotion()) {
           spawnEffect('', p.x + p.facing * 56, p.y - 70, isThird ? 'punch-arc heavy' : 'punch-arc');
         }
@@ -1165,10 +1165,15 @@
       if (p.actionTimer >= p.actionTotal) {
         const nextIndex = p.comboIndex + 1;
         const queued = p.queuedCombo && nextIndex < 3;
+        const wasAir = p.airAttack;
         p.action = null;
         p.hitResolved = false;
+        p.airAttack = false;
         if (queued) {
           startAttack(nextIndex);
+        } else if (wasAir) {
+          p.comboIndex = 0;
+          p.comboTimer = 0;
         } else if (nextIndex < 3) {
           p.comboIndex = nextIndex;
           p.comboTimer = DATA.player.comboWindow;
@@ -1207,17 +1212,20 @@
     } else if (p.action === 'dive') {
       p.actionTimer += dt;
       if (p.onGround) {
-        resolveAttackHit(
+        p.airAttack = false;
+        const hits = resolveAttackHit(
           DATA.player.dive.range * state.stats.diveRangeMul,
           DATA.player.dive.damage * state.stats.diveDamageMul * state.stats.attackDamageMul,
           DATA.player.dive.knockback
         );
+        if (hits && state.synergies.has('landing')) p.dashReadyAt = state.time;
         spawnEffect('', p.x, p.y, 'dirt-burst');
         p.action = null;
       }
     } else if (p.action === 'dash') {
       p.actionTimer += dt;
       p.x += p.facing * DATA.player.dashSpeed * dt;
+      useFeature('dash');
       clampPlayerX();
       p.ghostTimer = (p.ghostTimer || 0) - dt;
       if (p.ghostTimer <= 0 && !prefersReducedMotion()) {
@@ -1275,7 +1283,7 @@
   }
 
   function spawnBoss() {
-    const cfg = DATA.boss;
+    const cfg = state.levelFlow ? { ...DATA.boss, ...state.levelFlow.guardian } : DATA.boss;
     const bounds = bossBounds();
     const hp = state.levelFlow ? state.levelFlow.bossHp : cfg.hp;
     const boss = {
@@ -1298,7 +1306,11 @@
       stunUntil: 0,
       phase2: false,
       summonIndex: 0,
-      shootTimer: 1.2,
+      shootTimer: cfg.signature ? Infinity : 1.2,
+      plan: null,
+      castIndex: 0,
+      chill: 0,
+      signatureNext: Boolean(cfg.signature),
       shotsFired: 0,
       lastAction: null,
       repeatCount: 0,
@@ -1312,10 +1324,11 @@
     };
     state.boss = boss;
     state.enemies.push(boss);
-    announceWave('奶康登场 · 降维打击！');
+    if (cfg.signature) boss.cooldown = .75;
+    announceWave(cfg.art ? cfg.name + '登场' : '奶康登场 · 降维打击！');
     state.shake = Math.max(state.shake, 0.6);
     sound('boss');
-    playNaikangEntranceAudio();
+    if (!cfg.art) playNaikangEntranceAudio();
     return boss;
   }
 
@@ -1341,10 +1354,27 @@
     boss.actionResolved = false;
     boss.chargeDamageDone = false;
     boss.y = DATA.arena.groundY;
+    boss.state = 'idle';
     boss.cooldown = DATA.boss.attackInterval * (boss.phase2 ? DATA.boss.phase2IntervalMul : 1);
+    if (boss.cfg.signature) {
+      // In the finale the first four echoes link without generic attacks in between.
+      const chain = state.levelFlow.index === 12 && boss.phase2 && boss.castIndex < DATA.boss.echoes.length;
+      if (chain) boss.signatureNext = true;
+      boss.cooldown = chain ? .18 : boss.phase2 ? .48 : .75;
+      boss.plan = null;
+    }
   }
 
   function chooseBossAction(boss) {
+    if (boss.signatureNext) {
+      boss.signatureNext = false;
+      const plan = Logic.signaturePlan(state.levelFlow.index, boss.phase2, boss.castIndex++, state.player.x, bossBounds());
+      startBossAction(boss, 'signature', plan.windup);
+      boss.plan = plan;
+      boss.releases = 0;
+      return;
+    }
+    boss.signatureNext = Boolean(boss.cfg.signature);
     const hpRatio = boss.hp / boss.maxHp;
     const mods = state.levelFlow && state.levelFlow.bossMods;
     const thresholds = (mods && mods.summonThresholds) || DATA.boss.summon.thresholds;
@@ -1356,15 +1386,59 @@
       startBossAction(boss, 'summon', DATA.boss.summon.windup);
       return;
     }
-    const options = ['charge', 'slam'];
-    let pick = options[Math.floor(Math.random() * options.length)];
-    if (pick === boss.lastAction && boss.repeatCount >= 2) {
-      pick = options.find(option => option !== pick);
+    // Keep a short, predictable bridge between chapter moves.
+    if (boss.cfg.signature) {
+      const technique = { berry: 'charge', tide: 'slam', maple: 'charge', ice: 'shoot' }[boss.cfg.signature];
+      startBossAction(boss, technique, DATA.boss[technique].windup);
+      return;
     }
-    if (pick === boss.lastAction) boss.repeatCount += 1;
-    else { boss.lastAction = pick; boss.repeatCount = 1; }
+    const picked = BossLogic.pickNextAction(boss.lastAction, boss.repeatCount);
+    boss.lastAction = picked.action;
+    boss.repeatCount = picked.repeatCount;
     const reduce = boss.phase2 ? DATA.boss.phase2WindupReduce : 0;
-    startBossAction(boss, pick, DATA.boss[pick].windup - reduce);
+    startBossAction(boss, picked.action, DATA.boss[picked.action].windup - reduce);
+  }
+
+  function updateSignature(boss) {
+    const plan = boss.plan;
+    const interval = plan.interval || 0;
+    const next = plan.windup + boss.releases * interval;
+    if (boss.releases < plan.count && boss.actionTimer >= next) {
+      boss.releases++;
+      const damage = enemyDamage(boss, plan.damage);
+      if (plan.kind === 'tide') {
+        for (const dir of [-1, 1]) createShockwave(boss.x, dir, damage, plan.speed);
+      } else {
+        const p = state.player;
+        const avoided = !Logic.signatureHits(plan, p.x, p.y) || state.time < p.dashIframesUntil;
+        if (!avoided) {
+          const chill = DATA.boss.chill;
+          const step = chill[state.levelFlow.index] || 0;
+          const hit = hurtPlayer(BossLogic.chillDamage(damage, step, boss.chill),
+            boss.cfg.name + ' · ' + plan.title + '，' + plan.cue + (boss.chill ? '可解除积寒。' : '。'));
+          if (hit && step) {
+            boss.chill = Math.min(chill.cap, boss.chill + 1);
+            spawnEffect('积寒 ×' + boss.chill, p.x, p.y - 181, 'combat-text shield');
+          }
+        } else if (boss.chill) {
+          boss.chill = 0;
+          spawnEffect('驱寒', p.x, p.y - 182, 'combat-text shield');
+        }
+        if (avoided && boss.ward && boss.shield > 0) {
+          // Chip only the ward. Route absorption through the normal shield path.
+          const chip = Math.min(boss.shield, BossLogic.wardChip(boss.ward, DATA.boss.wardBreak));
+          damageEnemy(boss, chip, 0, 1, true, 'ward');
+          spawnEffect('闪避破冰', p.x, p.y - 145, 'combat-text shield');
+          sound('ice');
+        }
+      }
+      sound(plan.kind === 'tide' ? 'dash' : 'heavy');
+      boss.actionResolved = boss.releases === plan.count;
+    }
+    const last = plan.windup + (plan.count - 1) * interval;
+    const since = boss.actionTimer - plan.windup - (boss.releases - 1) * interval;
+    boss.state = boss.releases && since < .48 ? 'cast' : boss.actionResolved ? 'recover' : 'windup';
+    if (boss.actionTimer >= last + DATA.boss.counterDuration) finishBossAction(boss);
   }
 
   function updateBoss(boss, dt) {
@@ -1381,7 +1455,18 @@
     if (!boss.phase2 && boss.hp <= boss.maxHp * DATA.boss.phase2At) {
       boss.phase2 = true;
       stage.classList.add('boss-phase2');
-      announceWave('奶康暴怒');
+      if (boss.cfg.signature) {
+        boss.signatureNext = true;
+        boss.castIndex = 0;
+        const armor = DATA.boss.frostWard[state.levelFlow.index];
+        if (armor) {
+          boss.ward = Math.round(boss.maxHp * armor);
+          boss.shield = boss.maxShield = boss.ward;
+          spawnEffect('冰甲', boss.x, boss.y - 240, 'combat-text shield');
+        }
+        boss.cooldown = Math.min(boss.cooldown, .35);
+      }
+      announceWave(boss.cfg.name + (state.levelFlow?.index === 12 ? ' · 四季轮转' : '暴怒'));
       state.shake = Math.max(state.shake, 0.5);
     }
     // Hurt is a visual flash only: it must not pause windup or action timers.
@@ -1414,6 +1499,10 @@
       return;
     }
     boss.actionTimer += dt;
+    if (boss.plan) {
+      updateSignature(boss);
+      return;
+    }
     if (boss.action === 'shoot') {
       if (boss.actionTimer < boss.windup) {
         boss.state = 'windup';
@@ -1446,11 +1535,12 @@
           && Math.abs(boss.x - state.player.x) < 90
           && Logic.verticalOverlap(state.player.y, PLAYER_BODY_HEIGHT, boss.y, enemyBodyHeight(boss))) {
         boss.chargeDamageDone = true;
-        hurtPlayer(enemyDamage(boss, DATA.boss.charge.damage));
+        hurtPlayer(enemyDamage(boss, DATA.boss.charge.damage), boss.cfg.name + ' · 冲锋，跃过箭头，等它撞墙后反击。');
         state.shake = Math.max(state.shake, 0.3);
       }
       if ((boss.facing > 0 && boss.x >= bounds.max) || (boss.facing < 0 && boss.x <= bounds.min)) {
         boss.stunUntil = state.time + DATA.boss.charge.stunOnWall;
+        sound('landing');
         finishBossAction(boss);
         return;
       }
@@ -1465,6 +1555,7 @@
         boss.actionResolved = true;
         boss.y = DATA.arena.groundY;
         spawnEffect('', boss.x, boss.y, 'dirt-burst');
+        sound('landing');
         state.shake = Math.max(state.shake, 0.45);
         createShockwave(boss.x, -1, enemyDamage(boss, DATA.boss.slam.damage));
         createShockwave(boss.x, 1, enemyDamage(boss, DATA.boss.slam.damage));
@@ -1487,11 +1578,11 @@
     }
   }
 
-  function createShockwave(x, direction, damage = DATA.boss.slam.damage) {
+  function createShockwave(x, direction, damage = DATA.boss.slam.damage, speed = DATA.boss.slam.waveSpeed) {
     const el = document.createElement('div');
-    el.className = 'shockwave';
+    el.className = speed === DATA.signatures.tide.speed ? 'shockwave tide' : 'shockwave';
     enemyLayer.appendChild(el);
-    state.shockwaves.push({ x, direction, speed: DATA.boss.slam.waveSpeed, damage, hit: false, el });
+    state.shockwaves.push({ x, direction, speed, damage, hit: false, el });
   }
 
   function updateShockwaves(dt) {
@@ -1499,7 +1590,9 @@
       wave.x += wave.speed * wave.direction * dt;
       if (!wave.hit && state.player.onGround && Math.abs(wave.x - state.player.x) < 60) {
         wave.hit = true;
-        hurtPlayer(wave.damage);
+        const skill = DATA.signatures.tide;
+        const tip = wave.speed === skill.speed ? skill.title + '，' + skill.cue : '重砸，等冲击波靠近再跳';
+        hurtPlayer(wave.damage, state.boss.cfg.name + ' · ' + tip + '。');
       }
       wave.el.style.transform = `translate3d(${wave.x}px, ${DATA.arena.groundY}px, 0) translate(-50%, -100%)`;
       wave.el.classList.toggle('spent', wave.hit);
@@ -1516,7 +1609,7 @@
   function isEnemyBuffed(enemy) {
     const aura = DATA.enemies.cone.aura;
     return state.enemies.some(other => other !== enemy && other.type === 'cone'
-      && !other.dying && other.hp > 0
+      && !other.dying && other.hp > 0 && !(other.frozenUntil > state.time)
       && Math.hypot(other.x - enemy.x, other.y - enemy.y) <= aura.radius);
   }
 
@@ -1526,7 +1619,7 @@
   }
 
   function updateEnemySupport(dt) {
-    const living = state.enemies.filter(enemy => !enemy.dying && enemy.hp > 0);
+    const living = state.enemies.filter(enemy => !enemy.dying && enemy.hp > 0 && !(enemy.frozenUntil > state.time));
     for (const enemy of living) {
       if (enemy.type !== 'basic') continue;
       enemy.healTimer -= dt;
@@ -1591,7 +1684,7 @@
   }
 
   function drainPlayer(amount) {
-    if (state.status !== 'playing' || amount <= 0) return;
+    if (state.status !== 'playing' || amount <= 0 || guardianDefeated()) return;
     const p = state.player;
     let remaining = amount;
     if (p.shield > 0) {
@@ -1602,13 +1695,17 @@
     }
     if (remaining > 0) p.hp -= remaining;
     spawnEffect(`降智 -${Math.round(amount)}`, p.x, p.y - 172, 'combat-text aura');
-    if (p.hp <= 0) loseGame();
+    if (p.hp <= 0) loseGame('唐包 · 降智光环会持续扣血，拉远距离用音波打。');
   }
 
   function spawnEnemyShot(enemy, kind, damage, speed) {
     const dir = state.player.x >= enemy.x ? 1 : -1;
     const originX = enemy.x + dir * 46 * enemy.cfg.scale;
-    const originY = state.player.y - PLAYER_BODY_HEIGHT / 2;
+    // 普通与精英子弹从敌人胸口发出；奶康的降维子弹固定在贴地基准高度，
+    // 玩家起跳后双脚离开该高度即可躲开，不再跟随玩家当前高度刷在脸上。
+    const originY = kind === 'boss-shot'
+      ? DATA.arena.groundY - PLAYER_BODY_HEIGHT * 0.55
+      : enemy.y - enemyBodyHeight(enemy) * 0.55;
     const el = document.createElement('div');
     el.className = `enemy-shot ${kind}`;
     el.style.transform = `translate3d(${originX}px, ${originY}px, 0) translate(-50%, -50%)`;
@@ -1631,7 +1728,9 @@
       const shotBox = { x: shot.x - 16, y: shot.y - 12, w: 32, h: 24 };
       let remove = shot.life <= 0 || shot.x < -80 || shot.x > state.worldWidth + 80;
       if (!remove && state.status === 'playing' && Logic.rectsOverlap(playerBox, shotBox)) {
-        hurtPlayer(shot.damage);
+        const source = shot.kind === 'orange' ? '噜噜 · 橘子' :
+          shot.kind === 'elite-shot' ? '咕咕嘎嘎 · 远程射击' : '奶康 · 降维子弹';
+        hurtPlayer(shot.damage, source + '，看准弹道高度再起跳或冲刺。');
         remove = true;
       }
       if (remove && shot.el) shot.el.remove();
@@ -1648,7 +1747,12 @@
     const ranged = enemy.cfg.ranged;
     if (!ranged) return;
     const dist = Math.abs(dx);
-    if (dist > ranged.range) {
+    // Spawn and knockback can leave ranged enemies outside the locked screen.
+    // Require the body to enter before aiming, even when the player hugs an edge.
+    const left = state.screenIndex * DATA.level.screenWidth;
+    const halfWidth = 34 * enemy.cfg.scale;
+    const outside = enemy.x < left + halfWidth || enemy.x > left + DATA.arena.width - halfWidth;
+    if (outside || dist > ranged.range) {
       enemy.state = 'walk';
       enemy.x += Math.sign(dx) * enemy.cfg.speed * dt;
       return;
@@ -1679,6 +1783,7 @@
       damageEnemy(enemy, DATA.player.fire.resonanceDps * state.player.persistentDotDamageMul, 0, 1, true);
       if (enemy.hp <= 0) return;
     }
+    if (enemy.frozenUntil > state.time) return;
     if (enemy.hurt > 0) {
       enemy.hurt = Math.max(0, enemy.hurt - dt);
       // Regular enemies flinch; elites keep their windup running while flashing.
@@ -1705,7 +1810,7 @@
       if (enemy.windup <= 0) {
         const inReach = Math.abs(p.x - enemy.x) <= enemy.cfg.range + 12
           && Logic.verticalOverlap(p.y, PLAYER_BODY_HEIGHT, enemy.y, enemyBodyHeight(enemy));
-        if (inReach) hurtPlayer(enemyDamage(enemy, enemy.cfg.damage));
+        if (inReach) hurtPlayer(enemyDamage(enemy, enemy.cfg.damage), enemy.cfg.name + ' · 近身攻击，打完一套就冲刺拉开。');
         enemy.windup = enemy.cfg.windup;
         enemy.cooldown = enemy.cfg.interval * (enemy.type === 'elite' && enemy.phase2 ? (enemy.cfg.phase2IntervalMul || 1) : 1);
         enemy.state = 'idle';
@@ -1727,8 +1832,8 @@
     enemy.x += Math.sign(dx) * enemy.cfg.speed * speedMul * dt;
   }
 
-  function hurtPlayer(amount) {
-    if (state.status !== 'playing') return;
+  function hurtPlayer(amount, tip) {
+    if (state.status !== 'playing' || guardianDefeated()) return;
     const p = state.player;
     if (state.time < p.invulnUntil || state.time < p.dashIframesUntil) return;
     let remaining = amount;
@@ -1748,7 +1853,8 @@
     void playerEl.offsetWidth;
     playerEl.classList.add('hurt');
     state.shake = Math.max(state.shake, 0.2);
-    if (p.hp <= 0) loseGame();
+    if (p.hp <= 0) loseGame(tip);
+    return true;
   }
 
   function healPlayer(amount) {
@@ -1770,18 +1876,135 @@
     DialogA11y.close(overlay);
   }
 
+  function trialSplits() {
+    return `<div class="trial-splits">${state.splits.map((ms, i) => {
+      const level = mode === 'duel' ? levelParam : DATA.trial.levels[i];
+      const guardian = Logic.levelConfig(level).guardian;
+      return `<div><img src="${guardian.image}" alt="${guardian.name}"><strong>${Logic.trialTime(ms)}</strong></div>`;
+    }).join('')}</div>`;
+  }
+
+  function trialResult(won, tip) {
+    const total = Math.round(state.time * 1000);
+    const rush = mode === 'rush';
+    let title = won ? (rush ? '四季制霸' : '练习完成') : '再接再厉';
+    let note = won ? '单场练习不计入关卡进度' : tip || state.levelFlow.guardian.name + ' · ' + state.levelFlow.guardian.tip;
+    if (won && rush) {
+      let record = false;
+      const saved = ProgressStore.update(p => {
+        record = !p.rushBestMs || total < p.rushBestMs;
+        if (record) p.rushBestMs = total;
+      });
+      if (!saved) return showSaveFailure('连战纪录尚未保存。', () => trialResult(true));
+      if (record) title = '连战新纪录！';
+      note = '个人最佳 ' + Logic.trialTime(saved.rushBestMs);
+    }
+    openOverlay(`
+      <div class="result-card trial-card">
+        <img class="trial-emblem" src="assets/guardians/drum.webp" alt="">
+        <span class="eyebrow">${rush ? '一命四战' : '首领练习'} · ${Logic.trialTime(total)}</span>
+        <h2>${title}</h2>
+        ${trialSplits()}
+        <p>${note}</p>
+        <div class="result-actions">
+          <button class="primary-button" id="retryButton">再战一次</button>
+          <a class="primary-button ghost" href="action-levels.html#trialPanel">返回擂台</a>
+        </div>
+      </div>`);
+    document.getElementById('retryButton').addEventListener('click', resetActionGame);
+    if (won) sound('win');
+  }
+
+  function nextDuel(rest) {
+    if (state.status !== 'break') return;
+    const { hp, shield } = state.player;
+    clearArena();
+    state.player = createPlayer(mode);
+    state.player.hp = Math.min(state.stats.maxHp, hp + (rest ? DATA.trial.rest : 0));
+    state.player.shield = shield;
+    if (!rest) state.stats.attackDamageMul *= DATA.trial.power;
+    state.combo.count = state.combo.timer = 0;
+    state.shake = state.hitstop = 0;
+    state.levelParam = DATA.trial.levels[state.splits.length];
+    state.levelFlow = Logic.trialFight(state.levelParam);
+    setSeason(state.splits.length);
+    closeOverlay();
+    state.status = 'playing';
+    startScreen(0);
+    renderHud();
+  }
+
+  function finishDuel() {
+    const elapsed = Math.round(state.time * 1000);
+    state.splits.push(elapsed - state.splits.reduce((a, b) => a + b, 0));
+    if (mode === 'duel' || state.splits.length === DATA.trial.levels.length) {
+      state.status = 'won';
+      trialResult(true);
+      return;
+    }
+    state.status = 'break';
+    const next = Logic.levelConfig(DATA.trial.levels[state.splits.length]).guardian;
+    const recovery = Math.min(DATA.trial.rest, Math.ceil(state.stats.maxHp - state.player.hp));
+    openOverlay(`
+      <div class="result-card trial-card">
+        <span class="eyebrow">一命四战 · 已过 ${state.splits.length} 场 · 计时暂停</span>
+        <h2>下一战 · ${next.name}</h2>
+        ${trialSplits()}
+        <p>${next.tip}</p>
+        <p>生命 ${Math.ceil(state.player.hp)} / ${state.stats.maxHp}　护盾 ${Math.ceil(state.player.shield)}</p>
+        <div class="result-actions">
+          <button class="primary-button" id="trialPower">追击 · 余下各战增伤 20%</button>
+          <button class="primary-button ghost" id="trialRest" ${recovery ? '' : 'disabled'}>${recovery ? '休整 · 回复 ' + recovery + ' 生命' : '生命已满'}</button>
+        </div>
+      </div>`);
+    document.getElementById('trialPower').addEventListener('click', () => nextDuel(false));
+    document.getElementById('trialRest').addEventListener('click', () => nextDuel(true));
+  }
+
   function winLevel() {
     if (state.status !== 'playing') return;
+    if (isTrial) {
+      keys.clear();
+      finishDuel();
+      return;
+    }
     state.status = 'won';
     keys.clear();
-    // 闯关通关结算奶币：只在模式B 关卡模式结算，无尽不经过这里。
+    settleWin();
+  }
+
+  function showSaveFailure(message, retrySave) {
+    openOverlay(`
+      <div class="result-card">
+        <h2>保存失败</h2>
+        <p>${message}请检查浏览器存储空间后重试。</p>
+        <div class="result-actions">
+          <button class="primary-button" id="retrySave">重新保存</button>
+          <a class="primary-button ghost" href="${state.mode !== 'endless' ? 'action-levels.html' : 'index.html'}">放弃保存并返回</a>
+        </div>
+      </div>`);
+    const retry = document.getElementById('retrySave');
+    retry.addEventListener('click', () => {
+      retry.disabled = true;
+      retrySave();
+    });
+  }
+
+  function settleWin() {
+    const { chain, healthy, stars } = Logic.victoryStars(state);
+    let progress;
     let settlement = { firstClear: false, reward: 0 };
     if (state.mode === 'level') {
-      ProgressStore.update(saved => {
+      progress = ProgressStore.update(saved => {
         settlement = GameEconomy.settleActionLevel(saved, state.levelParam);
+        saved.stars.action[state.levelParam] = Math.max(stars, saved.stars.action[state.levelParam] || 0);
       });
+      if (!progress) return showSaveFailure('已通关，进度和奶币尚未保存。', settleWin);
     }
-    const milkCoin = ProgressStore.load().milkCoin;
+    const milkCoin = progress?.milkCoin;
+    const next = state.levelParam + 1;
+    const canAdvance = progress && next <= ProgressStore.actionLevelsUnlocked(
+      progress.endlessBest.wave, progress.actionCleared);
     const total = Math.floor(state.time);
     const minutes = Math.floor(total / 60);
     const seconds = total % 60;
@@ -1790,20 +2013,28 @@
       : '';
     openOverlay(`
       <div class="result-card">
-        <span class="eyebrow">闯关成功</span>
+        <i class="reaction victory" aria-hidden="true"></i>
+        <span class="eyebrow">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} 闯关成功 · ${levelFlow.encounter.title}</span>
         <h2>第 ${state.levelParam} 关通过！</h2>
         <p>用时 ${minutes} 分 ${seconds} 秒，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
+        <div class="star-goals">${chain ? '★' : '○'} 8 连击　${healthy ? '★' : '○'} 剩余生命 ≥ 60%</div>
         ${rewardLine}
         <div class="result-actions">
-          <button id="retryButton" class="primary-button">再玩一次</button>
+          ${canAdvance ? `<a id="nextActionLevel" class="primary-button" href="action.html?mode=level&level=${next}">下一关 · 第 ${next} 关</a>` : ''}
+          <button id="retryButton" class="primary-button${canAdvance ? ' ghost' : ''}">再玩一次</button>
           <a class="primary-button ghost" href="action-levels.html">返回关卡选择</a>
         </div>
       </div>`);
     document.getElementById('retryButton').addEventListener('click', resetActionGame);
+    if (canAdvance) {
+      document.getElementById('nextActionLevel').addEventListener('click', () => {
+        ProgressStore.update(saved => { saved.actionSelectedLevel = next; });
+      });
+    }
     sound('win');
   }
 
-  function resetActionGame() {
+  function clearArena() {
     for (const enemy of state.enemies) enemy.el?.remove();
     for (const wave of state.shockwaves) wave.el.remove();
     enemyLayer.innerHTML = '';
@@ -1815,10 +2046,21 @@
     state.shockwaves = [];
     state.boss = null;
     state.spawnQueue = [];
+    clearEnemyShots();
+    playerEl.classList.remove('hurt', 'invulnerable', 'flip', 'chilled');
+  }
+
+  function resetActionGame() {
+    clearArena();
+    state.splits = [];
+    state.levelParam = levelParam;
+    state.levelFlow = levelFlow;
+    if (isTrial) setSeason(Math.floor((levelParam - 1) / 3));
     state.screenIndex = 0;
     state.screenCleared = false;
     state.levelPhase = 'combat';
     state.wave = 0;
+    if (!levelFlow) setSeason(0);
     state.bossCount = 0;
     state.intermission = 0;
     state.kills = 0;
@@ -1826,14 +2068,16 @@
     state.level = 1;
     state.xp = 0;
     state.pendingLevelUps = 0;
+    state.upgradeDeadline = 0;
     state.ownedUpgrades = [];
+    state.synergies.clear();
+    state.rerolls = 1;
     state.upgradeChoices = [];
     state.time = 0;
     state.cameraX = 0;
     state.shake = 0;
     state.hitstop = 0;
     state.status = 'playing';
-    clearEnemyShots();
     state.stats = { ...DATA.player.baseStats };
 
     state.player = createPlayer(state.mode);
@@ -1847,11 +2091,10 @@
     state.stats.fireCooldownMul *= rp.persistentSkillCooldownMul;
     state.stats.dashCooldownMul *= rp.persistentSkillCooldownMul;
 
-    playerEl.classList.remove('hurt', 'invulnerable', 'flip');
     keys.clear();
     closeOverlay();
     updateSoundButton();
-    if (state.mode === 'level') {
+    if (state.levelFlow) {
       startScreen(0);
     } else {
       state.intermission = 1.5;
@@ -1861,23 +2104,30 @@
     renderHud();
   }
 
-  function loseGame() {
+  function loseGame(tip) {
     if (state.status !== 'playing') return;
     state.status = 'lost';
     sound('lose');
     keys.clear();
+    if (isTrial) {
+      trialResult(false, tip);
+      return;
+    }
     if (state.mode === 'endless') {
-      finishEndless();
+      finishEndless(tip);
       return;
     }
     openOverlay(`
     <div class="result-card">
-      <span class="eyebrow">本局结束</span>
+      <i class="reaction defeat" aria-hidden="true"></i>
       <h2>奶娃倒下了</h2>
+      ${tip ? `<p class="defeat-tip">${tip}</p>` : ''}
       <p>到达第 ${Math.min(state.screenIndex + 1, state.levelFlow.screens.length)} 屏，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
       <p class="result-reward muted">本局未获得奶币；通关关卡才能获得奶币奖励。</p>
       <div class="result-actions">
         <button id="retryButton" class="primary-button">重新挑战</button>
+        ${state.levelPhase === 'boss' && DATA.trial.levels.includes(state.levelParam)
+          ? `<a class="primary-button ghost" href="action.html?mode=duel&level=${state.levelParam}">首领练习</a>` : ''}
         <a class="primary-button ghost" href="action-levels.html">返回关卡选择</a>
       </div>
     </div>`);
@@ -1937,8 +2187,14 @@
       const windupRemaining = enemy.type === 'boss'
         ? Math.max(0, enemy.windup - enemy.actionTimer)
         : enemy.windup;
-      enemy.el.classList.toggle('windup', enemy.state === 'windup' && windupRemaining < 0.3);
+      // 首领保留最后 0.3 秒高亮；普通敌人全程显示渐强蓄力环，唐包/牛来等长前摇更易读。
+      const windupTotal = enemy.type === 'boss' ? enemy.windup : (enemy.cfg.windup || 0.5);
+      const windupRatio = windupTotal > 0 ? Math.max(0, Math.min(1, 1 - windupRemaining / windupTotal)) : 1;
+      enemy.el.style.setProperty('--windup', windupRatio.toFixed(2));
+      enemy.el.classList.toggle('windup', enemy.state === 'windup'
+        && (enemy.type === 'boss' ? windupRemaining < 0.3 : true));
       enemy.el.classList.toggle('hurt', enemy.hurt > 0);
+      enemy.el.classList.toggle('frozen', enemy.frozenUntil > state.time);
       enemy.el.classList.toggle('resonating', enemy.resonanceUntil > state.time);
       enemy.el.classList.toggle('healed', enemy.healedUntil > state.time);
       enemy.el.classList.toggle('buffed', !enemy.dying && enemy.hp > 0 && isEnemyBuffed(enemy));
@@ -1959,7 +2215,17 @@
         enemy.el.classList.toggle('phase2', enemy.phase2);
         enemy.el.classList.toggle('charging', enemy.state === 'charge');
       }
-      enemy.el.classList.toggle('flip', enemy.type === 'boss' && enemy.facing < 0);
+      if (enemy.cfg.art) {
+        const throwing = enemy.plan?.kind === 'berry' && enemy.actionTimer >= enemy.windup * .36;
+        const frame = throwing || enemy.state === 'cast' || enemy.state === 'charge' ? '-cast'
+          : enemy.state === 'windup' ? '-ready' : '';
+        if (enemy.el.dataset.frame !== frame) {
+          enemy.el.dataset.frame = frame;
+          enemy.el.classList.add('guardian');
+          enemy.el.querySelector('img').src = 'assets/guardians/' + enemy.cfg.art + frame + '.webp';
+        }
+      }
+      enemy.el.classList.toggle('flip', enemy.type === 'boss' && (enemy.cfg.art ? enemy.facing > 0 : enemy.facing < 0));
       const recoil = Pose
         ? Pose.hitRecoil(
             enemy.hitAt === undefined ? -1 : state.time - enemy.hitAt,
@@ -1994,7 +2260,56 @@
     setTimeout(() => el.remove(), 1600);
   }
 
+  function showFeature(index) {
+    const f = state.feature = Logic.chapterFeature(state.levelFlow, index);
+    featureEl.hidden = !f;
+    if (!f) return;
+    featureEl.dataset.season = f.season;
+    featureEl.style.left = f.x + 'px';
+    featureEl.style.top = f.y + 'px';
+    featureEl.querySelector('img').src = 'assets/guardians/' + f.season + '.webp';
+    featureEl.querySelector('span').textContent = f.label;
+    featureEl.title = f.hint;
+  }
+
+  function useFeature(trigger, boxes) {
+    const f = state.feature;
+    const p = state.player;
+    if (!Logic.featureContact(f, p, trigger, boxes)) return;
+    if (trigger === 'walk' && p.hp >= state.stats.maxHp) return;
+    f.used = true;
+    featureEl.hidden = true;
+    if (trigger === 'walk') {
+      const amount = Math.min(state.stats.maxHp - p.hp, f.heal);
+      healPlayer(amount);
+      spawnEffect('+' + Math.ceil(amount), p.x, p.y - 145, 'combat-text heal');
+    } else if (trigger === 'fire') {
+      clearEnemyShots();
+      for (const enemy of state.enemies) {
+        if (enemy.hp > 0) enemy.frozenUntil = state.time + f.seconds;
+      }
+      spawnEffect('冰封', f.x, f.y - 126, 'combat-text shield');
+    } else {
+      const dash = trigger === 'dash';
+      if (dash) p.dashReadyAt = state.time;
+      else clearEnemyShots();
+      const x = dash ? p.x + p.facing * f.range / 2 : f.x;
+      const range = dash ? f.range : f.range * 2;
+      const burst = { x: x - range / 2, y: f.y - 138, w: range, h: 138 };
+      for (const enemy of state.enemies) {
+        const width = 68 * enemy.cfg.scale;
+        const height = enemyBodyHeight(enemy);
+        if (enemy.hp <= 0 || !Logic.rectsOverlap(burst, { x: enemy.x - width / 2, y: enemy.y - height, w: width, h: height })) continue;
+        damageEnemy(enemy, f.damage, 40, Math.sign(enemy.x - p.x) || p.facing, false, 'ranged');
+      }
+      spawnEffect('', x, f.y - 42, 'garden-burst ' + f.season, range);
+      spawnEffect(dash ? '枫刃 · 冲刺恢复' : '莲浪', p.x, p.y - 155, 'combat-text sonic');
+    }
+    sound('jump');
+  }
+
   function startScreen(index) {
+    showFeature(index);
     state.screenIndex = index;
     state.screenCleared = false;
     state.levelPhase = 'combat';
@@ -2006,7 +2321,8 @@
     const pacing = state.levelFlow.pacing || DATA.level;
     if (screen.boss) {
       state.levelPhase = 'boss';
-      stageLabel.textContent = '奶康';
+      stageLabel.textContent = mode === 'rush' ? `连战 ${state.splits.length + 1} / 4`
+        : mode === 'duel' ? '首领练习' : state.levelFlow.encounter.title;
       state.spawnQueue = [{ boss: true, at: state.time + pacing.batchDelay }];
       return;
     }
@@ -2039,6 +2355,8 @@
 
   function startWave(wave) {
     state.wave = wave;
+    const index = Math.floor((wave - 1) / DATA.endless.eliteEvery) % DATA.level.chapters.length;
+    if (seasonIndex !== index) setSeason(index);
     state.intermission = 0;
     const cfg = Logic.waveConfig(wave, state.bossCount);
     const types = ['basic', 'cone', 'bucket', 'runner'];
@@ -2066,7 +2384,8 @@
       state.bossCount += 1;
     }
     stageLabel.textContent = `第 ${wave} 波`;
-    announceWave(`第 ${wave} 波`);
+    announceWave((wave - 1) % DATA.endless.eliteEvery === 0
+      ? `${DATA.level.chapters[index].name} · 第 ${wave} 波` : `第 ${wave} 波`);
   }
 
   function updateEndless(dt) {
@@ -2081,23 +2400,28 @@
     }
   }
 
-  function finishEndless() {
+  function finishEndless(tip) {
     const previousBest = ProgressStore.load().endlessBest.wave;
     const newRecord = state.wave > previousBest;
     if (newRecord) {
-      ProgressStore.update(saved => {
+      const updated = ProgressStore.update(saved => {
         saved.endlessBest = {
           wave: state.wave,
           kills: state.kills,
           date: new Date().toISOString().slice(0, 10)
         };
       });
+      if (!updated) return showSaveFailure('无尽新纪录尚未保存。', () => finishEndless(tip));
     }
+    const milestone = Logic.endlessMilestone(state.wave);
     openOverlay(`
       <div class="result-card">
+        <i class="reaction ${newRecord ? 'victory' : 'defeat'}" aria-hidden="true"></i>
         <span class="eyebrow">无尽模式</span>
         <h2>${newRecord ? '新纪录！' : '挑战结束'}</h2>
+        ${tip ? `<p class="defeat-tip">${tip}</p>` : ''}
         <p>坚持到第 ${state.wave} 波，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
+        ${milestone ? `<p class="result-reward">无尽里程碑：<strong>${milestone.name}</strong>（第 ${milestone.wave} 波）</p>` : ''}
         <p class="result-reward muted">无尽模式不产出奶币；通关闯关关卡才能获得奶币。</p>
         <div class="result-actions">
           <button id="retryButton" class="primary-button">再来一局</button>
@@ -2142,8 +2466,8 @@
       const clearHeal = DATA.level.clearHealRatio;
       if (clearHeal > 0) healPlayer(state.stats.maxHp * clearHeal);
       if (state.screenIndex === screens.length - 2) {
-        stageLabel.textContent = '前往奶康';
-        announceWave('前方就是奶康');
+        stageLabel.textContent = '前往' + state.levelFlow.guardian.name;
+        announceWave('前方就是' + state.levelFlow.guardian.name);
       } else {
         stageLabel.textContent = '本段清空，继续前进';
         announceWave('本段清空，继续前进');
@@ -2176,13 +2500,18 @@
     }
     if (state.status === 'playing' && touchHeld.get('KeyJ')) tryAttack();
     updatePlayer(dt);
+    useFeature('walk');
     // Auto heal from egg upgrade
     if (state.player.autoHealPerSec > 0 && state.status === 'playing') {
       state.player.hp = Math.min(state.stats.maxHp,
         state.player.hp + state.player.autoHealPerSec * dt);
     }
     updatePlayerAction(dt);
-    if (state.mode === 'level') updateLevelFlow();
+    if (state.status === 'playing' && state.pendingLevelUps > 0 && state.upgradeDeadline
+        && (!state.player.action || state.time >= state.upgradeDeadline)) {
+      openUpgrade();
+    }
+    if (state.levelFlow) updateLevelFlow();
     else updateEndless(dt);
     updateEnemySupport(dt);
     updateEnemyShots(dt);
@@ -2192,7 +2521,7 @@
     }
     updateShockwaves(dt);
     syncEnemyElements();
-    if (state.mode === 'level' && state.levelPhase === 'boss' && state.status === 'playing') {
+    if (state.levelFlow && state.levelPhase === 'boss' && state.status === 'playing') {
       const bossDead = state.boss?.dead || (state.boss && state.boss.hp <= 0 && state.boss.dying <= 0);
       if (bossDead) {
         state.levelPhase = 'cleared';
@@ -2203,24 +2532,102 @@
     renderHud();
   }
 
+  function setHudText(element, text) {
+    if (element.textContent !== text) element.textContent = text;
+  }
+
+  let drawnPlan = null;
+  function renderSignature(boss) {
+    const plan = boss.plan;
+    const interval = plan.interval || 0;
+    const first = boss.releases === 0;
+    const duration = first ? plan.windup : interval;
+    const left = plan.windup + boss.releases * interval - boss.actionTimer;
+    const recovery = boss.actionTimer - plan.windup - (plan.count - 1) * interval;
+    const ratio = boss.actionResolved
+      ? Math.max(0, 1 - recovery / DATA.boss.counterDuration)
+      : 1 - left / duration;
+    bossCue.hidden = false;
+    bossCue.dataset.counter = String(boss.actionResolved);
+    bossCue.style.setProperty('--cast', ratio);
+    const number = plan.count > 1 ? ' ' + (boss.releases + 1) + '/' + plan.count : '';
+    const counter = plan.kind === 'tide' ? '跳过末浪 · 反击 +35%' : '反击！伤害 +35%';
+    setHudText(bossCue, boss.actionResolved ? counter : plan.title + number + ' · ' + plan.cue);
+    bossZones.hidden = recovery > .32 || !plan.zones.length;
+    if (bossZones.hidden) return;
+    if (plan !== drawnPlan) {
+      drawnPlan = plan;
+      bossZones.dataset.kind = plan.kind;
+      bossZones.style.top = DATA.arena.groundY + 'px';
+      bossZones.innerHTML = plan.zones.map(z =>
+        `<div class="cast-zone${z.safe ? ' safe' : ''}" style="left:${z.left}px;width:${z.right - z.left}px;--dx:${boss.actionStartX - (z.x || 0)}px"><i></i></div>`
+      ).join('');
+    }
+    const t = Math.min(1, boss.actionTimer / plan.windup);
+    bossZones.style.setProperty('--cast', t);
+    if (plan.kind === 'berry') {
+      const flight = Math.max(0, (t - .36) / .64);
+      bossZones.style.setProperty('--flight', flight);
+      bossZones.style.setProperty('--lift', (-130 * (1 - flight) - 210 * Math.sin(flight * Math.PI)) + 'px');
+    }
+    bossZones.classList.toggle('impact', boss.actionResolved);
+  }
+
+  function renderBossWarning(boss) {
+    if (boss?.hp > 0 && boss.plan) {
+      bossPath.hidden = true;
+      renderSignature(boss);
+      return;
+    }
+    bossZones.hidden = true;
+    bossCue.dataset.counter = 'false';
+    const cue = boss && Logic.bossWarning(boss, bossBounds());
+    if (!cue) {
+      if (!bossCue.hidden) bossCue.hidden = true;
+      if (!bossPath.hidden) bossPath.hidden = true;
+      return;
+    }
+    bossCue.hidden = false;
+    setHudText(bossCue, bossCues[cue.action]);
+    bossCue.style.setProperty('--cast', cue.ratio);
+    bossPath.hidden = !cue.width;
+    if (cue.width) {
+      bossPath.dataset.action = cue.action;
+      bossPath.style.left = `${cue.left}px`;
+      bossPath.style.top = `${DATA.arena.groundY}px`;
+      bossPath.style.width = `${cue.width}px`;
+      bossPath.style.setProperty('--direction', boss.facing);
+      bossPath.style.setProperty('--cast', cue.ratio);
+    }
+  }
+
   function renderHud() {
     const p = state.player;
     hpFill.style.width = `${Math.max(0, p.hp / state.stats.maxHp) * 100}%`;
-    hpText.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${state.stats.maxHp}`;
+    setHudText(hpText, `${Math.max(0, Math.ceil(p.hp))} / ${state.stats.maxHp}`);
     if (p.maxShield > 0) {
       shieldTrack.hidden = false;
       shieldFill.style.width = `${Math.max(0, p.shield / p.maxShield) * 100}%`;
-      shieldText.textContent = `护盾 ${Math.max(0, Math.ceil(p.shield))} / ${p.maxShield}`;
+      setHudText(shieldText, `护盾 ${Math.max(0, Math.ceil(p.shield))} / ${p.maxShield}`);
     } else {
       shieldTrack.hidden = true;
     }
-    levelText.textContent = `Lv.${state.level}`;
-    xpFill.style.width = `${Math.min(1, state.xp / Logic.xpToNext(state.level)) * 100}%`;
-    comboText.textContent = state.combo.count > 1 ? `${state.combo.count} 连击` : '';
+    setHudText(levelText, isTrial ? Logic.trialTime(Math.floor(state.time * 1000)) : `Lv.${state.level}`);
+    const progress = isTrial ? state.splits.length / DATA.trial.levels.length : state.xp / Logic.xpToNext(state.level);
+    xpFill.style.width = `${Math.min(1, progress) * 100}%`;
+    setHudText(comboText, state.combo.count > 1 ? `${state.combo.count} 连击` : '');
     comboText.classList.toggle('show', state.combo.count > 1);
     playerEl.classList.toggle('slowed', state.time < p.slowUntil);
+    playerEl.classList.toggle('chilled', Boolean(state.boss && state.boss.chill > 0));
+    renderBossWarning(state.boss);
     if (state.boss && state.boss.hp > 0) {
       bossBar.classList.add('visible');
+      const frost = state.boss.ward && state.boss.shield > 0;
+      const chill = state.boss.chill;
+      const armor = frost ? ' · 冰甲 ' + Math.ceil(state.boss.shield) : state.boss.phase2 ? ' · 狂暴' : '';
+      const warning = chill ? '　积寒×' + chill + ' 躲红区驱寒' : frost ? '　躲开红区可破冰' : '';
+      setHudText(bossName, state.boss.cfg.name + armor + warning);
+      wardFill.style.width = frost ? Math.min(1, state.boss.shield / state.boss.ward) * 100 + '%' : '0%';
       bossFill.style.width = `${Math.max(0, state.boss.hp / state.boss.maxHp) * 100}%`;
     } else {
       bossBar.classList.remove('visible');
@@ -2231,10 +2638,18 @@
   function render() {
     const shakeX = !prefersReducedMotion() && state.shake > 0 ? (Math.random() - 0.5) * state.shake * 26 : 0;
     world.style.transform = `translate3d(${-state.cameraX + shakeX}px, 0, 0)`;
-    parallax.forEach(el => {
-      el.style.transform = `translate3d(${-state.cameraX * Number(el.dataset.factor) + shakeX * 0.4}px, 0, 0)`;
-    });
+    // 14% overscan reserves 2% at either edge for camera shake.
+    const travel = state.worldWidth - DATA.arena.width;
+    const pan = travel ? state.cameraX / travel : 0.5;
+    const offset = DATA.arena.width * (0.02 + 0.10 * pan);
+    landscape.style.transform = `translate3d(${-offset + shakeX * 0.4}px, 0, 0)`;
     const p = state.player;
+    if (controlRects.length && !isTouchEditing()) {
+      const body = { x: p.x - state.cameraX - 52, y: p.y - 132, w: 104, h: 132 };
+      for (const rect of controlRects) {
+        rect.el.classList.toggle('over-player', Logic.rectsOverlap(rect, body));
+      }
+    }
     playerEl.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) translate(-50%, -100%)`;
     playerEl.classList.toggle('flip', p.facing < 0);
     playerEl.classList.toggle('invulnerable', state.time < p.invulnUntil || state.time < p.dashIframesUntil);
@@ -2287,27 +2702,52 @@
     last = now;
     if (state.status === 'playing') update(dt);
     render();
+    SeasonMusic.sync(audioContext, state.sound && state.status === 'playing',
+      seasonIndex, Boolean(state.boss && state.boss.hp > 0));
     requestAnimationFrame(frame);
   }
 
   function updateSoundButton() {
     if (naikangEntranceAudio) naikangEntranceAudio.muted = !state.sound;
-    document.getElementById('soundButton').textContent = state.sound ? '音效开' : '音效关';
+    document.getElementById('soundButton').textContent = state.sound ? '声音开' : '声音关';
+  }
+
+  function buildJournal() {
+    const owned = new Set(state.ownedUpgrades);
+    const list = DATA.synergies.map(link => {
+      const active = state.synergies.has(link.id);
+      const pair = link.pair.map(id => {
+        const name = DATA.upgrades.find(up => up.id === id).name;
+        return `<span class="${owned.has(id) ? 'owned' : ''}"><i class="perk ${id}" aria-hidden="true"></i>${name}</span>`;
+      });
+      return `<li class="${active ? 'active' : ''}">
+        <div>${pair.join(' + ')}</div>
+        <strong>${active ? '已激活 · ' : ''}${link.name}</strong>${link.desc}
+      </li>`;
+    });
+    return `<details class="journal">
+      <summary tabindex="0">本局搭配 · 已激活 ${state.synergies.size} / ${DATA.synergies.length}</summary>
+      <ul>${list.join('')}</ul>
+    </details>`;
   }
 
   function openPauseOverlay() {
     openOverlay(`
       <div class="result-card">
-        <span class="eyebrow">休息一下</span>
+        <i class="reaction rest" aria-hidden="true"></i>
         <h2>游戏已暂停</h2>
+        ${isTrial ? `<p>擂台使用统一能力，暂停和休整期间停止计时。<br>${state.levelFlow.guardian.name} · ${state.levelFlow.guardian.tip}</p>` : state.levelFlow ? `<p>${state.levelFlow.chapter.feature.label} · ${state.levelFlow.chapter.feature.hint}</p><p>${state.levelFlow.guardian.name} · ${state.levelFlow.guardian.tip}</p>` : ''}
         <div class="result-actions">
           <button id="resumeButton" class="primary-button">继续游戏</button>
           <button id="pauseHelp" class="primary-button ghost">玩法说明</button>
           <button id="pauseRestart" class="primary-button ghost">重新开始</button>
           <a class="primary-button ghost" href="index.html">返回主菜单</a>
         </div>
+        ${isTrial ? trialSplits() : buildJournal()}
+        <button class="music-toggle" id="musicToggle" type="button"></button>
         <small>Esc 或 P 继续</small>
       </div>`);
+    SeasonMusic.bind(document.getElementById('musicToggle'));
     document.getElementById('resumeButton').addEventListener('click', resumeGame);
     document.getElementById('pauseHelp').addEventListener('click', showHelp);
     document.getElementById('pauseRestart').addEventListener('click', resetActionGame);
@@ -2334,14 +2774,22 @@
     keys.clear();
     openOverlay(`
       <div class="result-card help-card">
-        <span class="eyebrow">玩法说明</span>
-        <h2>奶家人的奇妙冒险</h2>
-        <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 挥拳三连（普攻），空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
-        <p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。点右上角「设置」可在方向键与虚拟摇杆之间切换；设置中直接拖动按钮即可自由摆放位置，点选某个按钮后可单独调节它的大小与透明度。</p>
-        <p>击杀敌人获得经验，升级时三选一强化。闯关模式逐段清怪后挑战奶康；无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
-        <p>敌方机制：豆脚被近战击倒会减速奶娃（远程击杀不触发）；奶豆治疗、肥嘟嘟加攻、牛来套盾附近敌人；噜噜投掷橘子；唐包降智光环持续扣血且无视受击无敌帧；咕咕嘎嘎半血后转近战狂暴；奶康发射降维子弹（可起跳躲避）并召唤援军。</p>
-        <p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p>
-        <div class="result-actions"><button id="helpClose" class="primary-button">知道了</button></div>
+        <button type="button" class="help-close" id="helpCloseTop" aria-label="关闭玩法说明">×</button>
+        <div class="help-head">
+          <span class="eyebrow">玩法说明</span>
+          <h2>奶家人的奇妙冒险</h2>
+        </div>
+        <div class="help-scroll">
+          <div class="help-sections">
+            <section><h3>键位与连招</h3><p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 挥拳三连（普攻）；空中 ↓+J 或下落阶段按 J 才是跳劈，上升段按 J 为短前冲轻拳。K 重击，L 音波，Shift 冲刺，Esc / P 暂停。普攻/重击/音波命中后可立刻按 Shift 取消后摇；连击达到 10 / 25 层时直接伤害额外 +10% / +20%。</p></section>
+            <section><h3>手机横屏与触控</h3><p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。点右上角「设置」可在方向键与虚拟摇杆之间切换；设置中直接拖动按钮即可自由摆放位置，点选某个按钮后可单独调节它的大小与透明度。</p></section>
+            <section><h3>构筑与首领</h3><p>击杀敌人获得经验，升级时三选一强化（正在出招时会在收招后弹出，最长等待 0.6 秒）。每局可换一批（R），凑齐搭配后自动生效，在暂停菜单查看。强化池含护盾、暴击、破盾、首领克星与共振易伤，共 8 组搭配。闯关模式逐段清怪后挑战本章首领。首领蓄力时减伤，收招后攻击可多打 35% 伤害。无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p></section>
+            <section><h3>四季擂台与积寒</h3><p>四季擂台使用固定能力，不给奶币或星星。一命四战保留生命与护盾，场间可以回血或加攻。冬章奶康半血时披上冰甲。连续被红区招式击中会积寒，最多两层，每层让下一次红区伤害提高 15% / 35% / 25%（第 10～12 关）。躲开一次即可清除，还会削弱冰甲。</p></section>
+            <section><h3>敌方机制</h3><p>豆脚被近战击倒会减速奶娃（远程击杀不触发）；奶豆治疗、肥嘟嘟加攻、牛来套盾附近敌人；噜噜投掷橘子；唐包降智光环持续扣血且无视受击无敌帧；咕咕嘎嘎半血后转近战狂暴；奶康发射降维子弹（可起跳躲避）并召唤援军。</p></section>
+            <section><h3>奶币与强化</h3><p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p></section>
+          </div>
+        </div>
+        <div class="result-actions help-footer"><button id="helpClose" class="primary-button">知道了</button></div>
       </div>`);
     const dismiss = () => {
       if (dismissHelp !== dismiss) return;
@@ -2350,9 +2798,10 @@
     };
     dismissHelp = dismiss;
     document.getElementById('helpClose').addEventListener('click', dismiss);
+    document.getElementById('helpCloseTop').addEventListener('click', dismiss);
   }
 
-  const GAME_KEYS = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'ShiftLeft', 'ShiftRight', 'KeyP', 'Escape']);
+  const GAME_KEYS = new Set(['KeyA', 'KeyD', 'KeyS', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'ShiftLeft', 'ShiftRight', 'KeyP', 'Escape']);
   window.addEventListener('keydown', event => {
     if (touchSettingsPanel && touchSettingsPanel.classList.contains('visible')) {
       if (event.code === 'Escape') {
@@ -2379,6 +2828,7 @@
       return;
     }
     if (state.status === 'upgrading') {
+      if (event.code === 'KeyR') rerollUpgrades();
       if (['Digit1', 'Digit2', 'Digit3'].includes(event.code)) {
         const index = Number(event.code.slice(-1)) - 1;
         const id = state.upgradeChoices[index];
@@ -2512,22 +2962,51 @@
     setTimeout(resize, 160);
     setTimeout(resize, 360);
   });
-  window.addEventListener('blur', () => {
+  function pauseOnBlur() {
     keys.clear();
     if (state.status === 'playing') togglePause();
+  }
+  window.addEventListener('blur', pauseOnBlur);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseOnBlur();
   });
   window.addEventListener('pointerdown', initAudio);
 
+  // 帮助弹窗允许点击遮罩退回暂停菜单（不会误触恢复对局；升级/结算弹窗不支持点外关闭）。
+  overlay.addEventListener('click', event => {
+    if (event.target === overlay && dismissHelp) dismissHelp();
+  });
+
   document.getElementById('soundButton').addEventListener('click', () => {
     state.sound = !state.sound;
+    SeasonMusic.saveSound(state.sound);
     updateSoundButton();
   });
   document.getElementById('pauseButton').addEventListener('click', togglePause);
   updateSoundButton();
 
+  let seasonIndex;
+  function setSeason(index) {
+    const chapter = DATA.level.chapters[index];
+    seasonIndex = index;
+    document.body.style.setProperty('--chapter-art', `url("../${chapter.image}")`);
+    weather.dataset.season = chapter.season;
+  }
+  setSeason(levelFlow ? Math.floor((levelParam - 1) / 3) : 0);
+  for (let i = 0; i < 12; i++) {
+    const mote = document.createElement('i');
+    mote.style.left = `${(i * 37) % 104}%`;
+    mote.style.animationDelay = `-${i * 1.7}s`;
+    mote.style.animationDuration = `${8 + (i * 3) % 7}s`;
+    weather.appendChild(mote);
+  }
+  // Alternate mirrored strips to join the road at matching pixels.
+  for (let i = 0; i < (levelFlow ? levelFlow.screens.length : 1); i++) {
+    road.appendChild(document.createElement('div'));
+  }
   world.style.width = `${state.worldWidth}px`;
   resize();
-  if (state.mode === 'level') {
+  if (state.levelFlow) {
     startScreen(0);
   } else {
     state.intermission = 1.5;

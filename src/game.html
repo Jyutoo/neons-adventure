@@ -13,6 +13,7 @@
   <title>奶家人的奇妙冒险</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23568747'/%3E%3Cpath d='M32 12c5 9 15 13 15 25a15 15 0 0 1-30 0c0-12 10-16 15-25Z' fill='%23ffe16b'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/orientation.css">
 </head>
 <body class="home-open">
@@ -46,7 +47,6 @@
         <div class="home-brand">
           <div class="brand-badge"><img src="assets/dragon.png" alt="奶龙"></div>
           <div>
-            <span class="eyebrow">NEONS ADVENTURE</span>
             <h1>奶家人的奇妙冒险</h1>
             <p>庭院守护 <span></span> 奶家小院</p>
           </div>
@@ -69,9 +69,8 @@
         <section class="home-level-panel glass-panel">
           <div class="home-section-head">
             <div>
-              <span class="eyebrow">COURTYARD DEFENSE</span>
               <h2>庭院守护</h2>
-              <p>每关 5–10 波，难度逐关上升，第 12 关迎战奶康。</p>
+              <p>每季三关，每关 5–8 波。冬日梅园迎战奶康。</p>
             </div>
             <span class="progress-chip" id="homeNextChip">下一关 <b id="homeNextLevel">1</b></span>
           </div>
@@ -85,16 +84,13 @@
           </div>
           <div id="levelPreview" class="level-preview"></div>
           <div class="home-tips">
-            <span>每局奶黄从 0 开始</span>
-            <span>通关获得奶币奖励</span>
-            <span>局内奶黄仅本局有效</span>
+            <span>开局从零收集奶黄，先种奶蛋，再布置防线。</span>
           </div>
         </section>
 
         <aside class="home-roster-panel glass-panel">
           <div class="home-section-head">
             <div>
-              <span class="eyebrow">NAI FAMILY</span>
               <h2>奶家人图鉴</h2>
             </div>
             <span class="progress-chip">已解锁 <b id="homeRosterCount">4</b> / 13</span>
@@ -126,7 +122,7 @@
           <strong id="custardCount">0</strong>
           <span>奶黄</span>
         </div>
-        <button class="icon-button" id="homeButton" title="返回主页" aria-label="返回主页"><svg><use href="#i-home"></use></svg></button>
+        <button class="icon-button" id="homeButton" title="返回主菜单" aria-label="返回主菜单"><svg><use href="#i-home"></use></svg></button>
         <button class="icon-button" id="helpButton" title="玩法说明" aria-label="玩法说明"><svg><use href="#i-help"></use></svg></button>
         <button class="icon-button" id="soundButton" title="关闭声音" aria-label="关闭声音"><svg><use href="#i-sound"></use></svg></button>
         <button class="control-button" id="speedButton" title="切换游戏速度">1×</button>
@@ -138,21 +134,31 @@
     <main class="game-layout">
       <aside class="deck-panel glass-panel">
         <div class="panel-heading">
-          <div><span class="eyebrow">NAI FAMILY</span><h2>选择奶家人</h2></div>
+          <div><h2>选择奶家人</h2></div>
           <span id="unitCount" class="unit-count">可用 4 / 13</span>
         </div>
         <div id="cardGrid" class="card-grid" aria-label="奶家人卡牌"></div>
+        <div id="gardenGuide" hidden></div>
+        <div class="arrival">
+          <img id="arrivalPortrait" alt="">
+          <div><strong id="arrivalName"></strong><span id="arrivalText"></span></div>
+        </div>
         <div id="unitDetail" class="unit-detail">
           <div class="detail-placeholder">拖动卡牌到草地种植<br>也可以点击卡牌再选格子</div>
         </div>
-        <button id="shovelButton" class="shovel-button"><svg><use href="#i-shovel"></use></svg><span>小铲子</span><small>移除已放置角色</small></button>
+        <button id="shovelButton" class="shovel-button"><svg><use href="#i-shovel"></use></svg><span>小铲子</span><small>移除并返还 50% 奶黄</small></button>
       </aside>
 
       <section class="play-column">
         <div class="level-strip glass-panel">
           <div class="wave-copy"><span class="eyebrow">守护进度</span><strong id="waveLabel">第 1 / 5 波</strong></div>
-          <div class="progress-track"><div id="levelProgress" class="progress-fill"></div><span id="progressText">0 / 35</span></div>
-          <div class="zombie-legend"><span class="legend-dot basic" title="奶豆：每秒治疗附近友军 10 点"></span>奶豆<span class="legend-dot cone" title="肥嘟嘟：附近敌人攻击 +25%"></span>肥嘟嘟<span class="legend-dot bucket" title="牛来：每 4 秒为附近友军补满 60 护盾"></span>牛来<span class="legend-dot runner" title="豆脚：被击倒时让同行敌人加速 4 秒"></span>豆脚<span class="legend-dot brute" title="唐包：降智光环每 0.5 秒扣除附近植物生命"></span>唐包<span class="legend-dot spitter" title="噜噜：投掷橘子远程攻击"></span>噜噜<span class="legend-dot jumper" title="咕咕嘎嘎：一阶段远程射击，半血后狂暴近战"></span>咕咕嘎嘎<span class="legend-dot boss" title="奶康：降维打击双发子弹并召唤援军"></span>奶康</div>
+          <div class="progress-track"><div id="levelProgress" class="progress-fill"></div><span id="progressText">0 / 0</span></div>
+          <div class="garden-state"><img id="gardenIcon" alt=""><span id="gardenStatus"></span></div>
+          <div id="bossHud" class="boss-hud">
+            <div><strong id="towerBossName">奶康</strong><span id="bossPhase">召唤援军 · 远程压制</span></div>
+            <div class="boss-health-track"><div id="bossHealthFill"></div></div>
+          </div>
+          <div class="zombie-legend"><span class="legend-item" title="奶豆：每秒治疗附近友军 10 点"><img src="assets/enemies/naidou.png" alt="">奶豆</span><span class="legend-item" title="肥嘟嘟：附近敌人攻击 +25%"><img src="assets/enemies/feidudu.png" alt="">肥嘟嘟</span><span class="legend-item" title="牛来：每 4 秒为附近友军补满 60 护盾"><img src="assets/enemies/niulai.png" alt="">牛来</span><span class="legend-item" title="豆脚：被击倒时让同行敌人加速 4 秒"><img src="assets/enemies/doujiao.png" alt="">豆脚</span><span class="legend-item" title="唐包：降智光环每 0.5 秒扣除附近植物生命"><img src="assets/enemies/tangbao.png" alt="">唐包</span><span class="legend-item" title="噜噜：投掷橘子远程攻击"><img src="assets/enemies/lulu.png" alt="">噜噜</span><span class="legend-item" title="咕咕嘎嘎：一阶段远程射击，半血后狂暴近战"><img src="assets/enemies/gugugaga.png" alt="">咕咕嘎嘎</span><span class="legend-item" title="奶康：降维打击双发子弹并召唤援军"><img src="assets/enemies/naikang.png" alt="">奶康</span></div>
         </div>
 
         <div class="board-frame">
@@ -161,6 +167,7 @@
             <div class="fence"></div>
             <div class="porch"><span>奶家</span></div>
             <div id="grid" class="grid"></div>
+            <div id="arrivalFlag" aria-hidden="true" hidden></div>
             <div id="babyLayer" class="entity-layer"></div>
             <div id="plantLayer" class="entity-layer"></div>
             <div id="projectileLayer" class="entity-layer"></div>
@@ -169,10 +176,7 @@
             <div id="babyPerformanceLayer" class="entity-layer"></div>
             <div id="custardLayer" class="entity-layer"></div>
             <div id="effectLayer" class="entity-layer"></div>
-            <div id="bossHud" class="boss-hud">
-              <div><strong>奶康</strong><span id="bossPhase">召唤援军 · 远程压制</span></div>
-              <div class="boss-health-track"><div id="bossHealthFill"></div></div>
-            </div>
+            <div id="guardMark" hidden aria-hidden="true"></div>
             <div id="waveBanner" class="wave-banner"></div>
           </div>
         </div>
@@ -193,6 +197,10 @@
   <script src="js/tower-logic.js"></script>
   <script src="js/dialog.js"></script>
   <script src="js/orientation.js"></script>
+  <script src="js/music.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/tower-data.js"></script>
+  <script src="js/baby-video.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

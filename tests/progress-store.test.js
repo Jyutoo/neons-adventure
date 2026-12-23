@@ -17,7 +17,7 @@ const V2 = ProgressStore.V2_SAVE_KEY;
 const V3 = ProgressStore.SAVE_KEY;
 
 const FIELDS = ['milkCoin', 'highestCleared', 'actionHighestCleared',
-  'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades'];
+  'actionCleared', 'endlessBest', 'selectedLevel', 'actionSelectedLevel', 'unlocked', 'upgrades', 'stars', 'rushBestMs'];
 
 test('a brand new player starts with 0 milkCoin and no legacy currency field', () => {
   const save = createStorage();
@@ -165,4 +165,67 @@ test('stale unlocked list is completed from highestCleared when loading', () => 
   assert.equal(progress.unlocked.length, ProgressStore.ALL_UNITS.length);
   assert.equal(progress.unlocked.includes('dragon'), true);
   assert.equal(JSON.parse(save.getItem(V3)).unlocked.length, ProgressStore.ALL_UNITS.length);
+});
+
+test('旧档每个实通关卡保底一星，越界星数截断，未过关无星', () => {
+  assert.deepEqual(ProgressStore.migrateV1({ highestCleared: 2 }).stars, { tower: { 1: 1, 2: 1 }, action: {} });
+  const p = ProgressStore.normalize({ highestCleared: 2, actionHighestCleared: 7, actionCleared: [1,7],
+    stars: { tower: { 1: 7, 3: 3 }, action: { 1: -3, 2: 3, 7: 2 } } });
+  assert.deepEqual(p.stars, { tower: { 1: 3, 2: 1 }, action: { 1: 1, 7: 2 } });
+});
+
+test('备份保留跳关、星级和强化，导入预览不写入，确认时检查当前进度', () => {
+  const from = createStorage();
+  const source = ProgressStore.update(p => {
+    p.milkCoin = 147;
+    p.highestCleared = 3;
+    p.upgrades.egg = 2;
+    p.actionCleared = [3];
+    p.actionHighestCleared = 3;
+    p.stars.action[3] = 3;
+    p.endlessBest = { wave: 12, kills: 204, date: '2026-12-19' };
+  }, from);
+  const text = ProgressStore.exportBackup(from);
+  const target = createStorage();
+  const before = ProgressStore.load(target);
+  assert.deepEqual(ProgressStore.parseBackup(text), source);
+  assert.deepEqual(ProgressStore.load(target), before);
+  const newer = ProgressStore.update(p => { p.milkCoin = 50; }, target);
+  assert.equal(ProgressStore.restoreBackup(text, before, target), 'changed');
+  assert.deepEqual(ProgressStore.load(target), newer);
+  assert.equal(ProgressStore.restoreBackup(text, newer, target), 'ok');
+  assert.deepEqual(ProgressStore.load(target), source);
+});
+
+test('损坏、未知版本、越界与无法落盘的备份都不覆盖原进度', () => {
+  const target = createStorage();
+  const before = ProgressStore.update(p => { p.milkCoin = 80; }, target);
+  const file = ProgressStore.exportBackup(target);
+  for (const bad of ['{','{}','null',file.replace('"version":1','"version":10'),
+      file.replace('"milkCoin":80','"milkCoin":-8'),file.replace('"date":null','"date":{}')]) {
+    assert.equal(ProgressStore.parseBackup(bad), null);
+    assert.equal(ProgressStore.restoreBackup(bad, before, target), 'invalid');
+    assert.deepEqual(ProgressStore.load(target), before);
+  }
+  target.setItem = () => { throw Error('quota'); };
+  assert.equal(ProgressStore.restoreBackup(ProgressStore.exportBackup(createStorage()), before, target), 'storage');
+  assert.deepEqual(ProgressStore.load(target), before);
+});
+
+test('擂台纪录沿用 v3 存档，上一版无纪录的完整备份仍可导入', () => {
+  const old = ProgressStore.defaultProgress();
+  delete old.rushBestMs;
+  old.milkCoin = 240;
+  const save = createStorage({ [V3]: JSON.stringify(old) });
+  const before = ProgressStore.load(save);
+  assert.equal(before.rushBestMs, 0);
+  assert.equal(JSON.parse(save.getItem(V3)).rushBestMs, 0);
+  const file = { game: V3, version: 1, progress: old };
+  assert.deepEqual(ProgressStore.parseBackup(JSON.stringify(file)), before);
+  delete old.stars;
+  assert.equal(ProgressStore.parseBackup(JSON.stringify(file)), null);
+  const next = ProgressStore.update(p => { p.rushBestMs = 72501; }, save);
+  assert.equal(ProgressStore.parseBackup(ProgressStore.exportBackup(save)).rushBestMs, 72501);
+  assert.equal(next.milkCoin, 240);
+  for (const bad of [-1, 1e90, null, 'bad']) assert.equal(ProgressStore.normalize({ rushBestMs: bad }).rushBestMs, 0);
 });

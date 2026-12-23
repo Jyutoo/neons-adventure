@@ -416,7 +416,7 @@ test('Mode B: persistent upgrades stack multiplicatively with the roguelike', ()
   assertClose(roguelike.attackDamageMul,
     persistent.attackDamageMul * power.apply.attackDamageMul, 1e-9,
     '持久倍率与肉鸽倍率要相乘');
-  assertClose(roguelike.attackDamageMul, 1.56, 1e-9, '1.3 持久 × 1.2 肉鸽 = 1.56');
+  assertClose(roguelike.attackDamageMul, 1.495, 1e-9, '1.3 持久 × 1.15 肉鸽 = 1.495');
   assert.ok(roguelike.attackDamageMul > api.state.stats.attackDamageMul,
     '肉鸽升级必须再抬一层');
 });

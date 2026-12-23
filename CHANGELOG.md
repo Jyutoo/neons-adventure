@@ -1,5 +1,170 @@
 # 优化记录
 
+## 2026-12-23 修复玩法选择弹窗「闯关模式」悬停变空白
+
+**更新类型：** 缺陷修复 / 悬停反馈优化 / 回归测试
+
+**改动内容：**
+- 根因：`menu.css` 中 `.mode-option:hover { background:#e8f1d9 }` 的 `background` 简写把 `background-image` 重置为 `none`、`background-size` 重置为 `auto`；后面的 `:hover` 只写回了 `background-color`，只有 `:last-child` 靠同权重后定义救回了「无尽模式」图，导致第一张「闯关模式」悬停变空白、第二张悬停丢失 `cover` 尺寸。
+- 修复：去掉 `.mode-option` 过渡与悬停规则里的 `background` 简写（改为 `background-color`）；两张风景卡的背景图与底部奶油渐变分别移入 `::before` / `::after` 伪元素层（`.mode-option` 设置 `isolation: isolate` 与 `overflow: hidden`），悬停时背景图独立平滑放大 `scale(1.08)`、卡片轻微上浮加深阴影，文字保持清晰不动；`prefers-reduced-motion` 下关闭放大位移。
+- 影响范围：仅首页「选择玩法」弹窗（`src/css/menu.css`）与 `tests/ui-polish.test.js` 新增一条防回归断言，不涉及任何玩法逻辑。
+
+**实际验证方式：** 无头 Chrome 真实派发 `mouseMoved` 到两张玩法卡中心，读取 `::before` 计算样式确认 `meadow.webp` / `moon.webp` 均保留 `cover` 且 `transform: matrix(1.08, 0, 0, 1.08, 0, 0)`，截图确认第一张卡画面与文字清晰；`node --check`、`node --test tests/*.test.js`、`node tools/browser-smoke.js` 全量通过。
+
+## 2026-12-23 四季贴纸视觉统一美化与弹窗/横屏可读性修复
+
+**更新类型：** 界面美化 / 交互与可读性修复 / 素材补充 / 测试
+
+**改动内容：**
+- **统一贴纸设计层（`theme.css`）**：收敛为奶油纸面、焦糖棕描边与蜂蜜金主按钮体系；移除标题 `text-stroke` 假描边；主/次/危险三档按钮统一为实体贴纸按钮，暂停/结算弹窗里原来的下划线文字按钮改为浅绿描边次按钮；`.primary-button` 基础规则改用 `:where(:not(.ghost))` 避免 `:not()` 抬高权重压过页面紧凑媒体查询。奶币余额数字（首页/强化/选关/塔防钱包）单独使用无衬线粗体与等宽数字，避开快乐体斜杠 `0` 显示成 `Ø` 的问题。
+- **横版玩法说明弹窗修复与纯触屏闭环**：`action.js` 将原纯文字墙重排为“表头 + 双列要点滚动区 + 常驻底部按钮”，顶部与底部各设独立关闭按钮（`helpCloseTop` / `helpClose`），并支持在帮助态点击遮罩空白处退回暂停菜单；`action.css` 补齐 `.result-card.help-card` 弹性最大高度、`overflow: hidden` 与 `.help-scroll` 纵向滚动，不再依赖 `menu.css`，修复桌面标题被裁、底部按钮出屏及触屏无 Esc 卡死的问题。
+- **新增 5 张构筑专属图标**：新素材 `src/assets/ui/skills-extra.webp`（3×2 贴纸图集：护体奶泡、星芒暴击、裂盾破甲、皇冠靶心、声波共振），替换原先复用奶瓶/拳套/木槌的临时坐标；同时修正原 `dashmaster` 的 `32% 100%` 串格坐标为精确的 `33.33% 100%`，同步更新 `tests/season-mechanics.test.js` 图标断言。
+- **横屏可读性与遮挡修复**：塔防横屏选关修复奖励数字与“开始守护”重叠；toast 位置避开第 5 行棋盘；冷却倒计时改为左上角头像区圆润胶囊角标（数字不用斜杠零字体），不再压住卡名；横屏字号与次级文字颜色对比度在 `theme.css` 统一托底（消灭 8–9px 关键标签，对比度向 4.5:1 收敛）；关卡进度条数字与首领护盾条分层显示。
+- **选关、导航与图标细节统一**：两模式选关统一“暖金底 + 琥珀描边”选中态与圆形居中翻页箭头；横版选关修复 `trackNext` 翻页重叠（页序由 1–5 → 6–10 → 8–12 改为 1–5 → 6–10 → 11–12），选关卡保留章节名、独立显示金色星级与内联 SVG 锁（去掉 emoji `🔒` 与 `✓` 伪元素）；塔防敌人图例由彩色圆点换为真实小立绘；塔防 `leaveToHome()` 去掉先 `showHome()` 再跳转的 300ms 大厅闪烁，暂停/结算/离开确认导航文案统一为“返回主菜单”；塔防 rAF `dt` 增加非负钳制，避免 `startLevel` 在两帧之间重置 `lastFrame` 导致 `game.time` 变负、首领技能计时延迟触发。
+- **结算、场景与购买反馈**：结算星级改为金色立体大星（未点亮为暖灰），波次横幅改为奶油金贴纸横幅；季节地块弱化方框感更贴近草地地表；强化页展示横幅去掉草地模糊底图，购买按钮统一启用/禁用几何避免跳动，购买成功增加当前卡片金色高亮动效与暖色贴纸提示条；横版弹窗增加轻量入场过渡并保留 `prefers-reduced-motion` 兜底。
+
+**影响范围：** `src/css/theme.css`、`styles.css`、`action.css`、`action-levels.css`、`upgrade.css`、`src/game.html`、`src/action-levels.html`、`src/upgrade.html`、`src/js/action.js`、`game.js`、`action-levels.js`、`upgrade.js`、新增素材 `src/assets/ui/skills-extra.webp` 与测试 `tests/season-mechanics.test.js`、`tests/ui-polish.test.js`；不涉及存档结构、货币规则、解锁数值与关卡战斗逻辑。
+
+**验证：** `node --check src/js/*.js` 全部通过；`node --test tests/*.test.js` 全部通过；`node tools/browser-smoke.js` 全部场景通过。另用无头 Chrome 在 1440×900 桌面与 844×390 触屏横屏实际截图检查了首页/选关/塔防大厅/战斗/暂停/胜利/强化页/横版三选一与帮助弹窗，实测纯触屏点击底部关闭、遮罩点击关闭路径均退回暂停菜单，弹窗完全落在舞台内；复核塔防横屏奖励与按钮无重叠、toast 不压第 5 行、冷却角标与卡名不相交、选关翻页无重叠。
+
+## 2026-12-23 四季分支小补丁：强化图标网格、持续伤害刷新余数与积寒文案
+
+**更新类型：** 界面修复 / 战斗数值修正 / 帮助文案同步 / 测试
+
+**改动内容：**
+- **强化卡图标对齐 4×3 图集**：`src/css/action.css` 将新增 5 张卡的 `background-position` 全部改为 `skills.webp` 合法网格坐标并复用视觉匹配格子：`bubble`（奶瓶 `33.33% 50%`）、`crit`（带星红拳套 `0 0`）、`pierce`（木槌 `33.33% 0`）、`bossbane`（流星 `0 100%`）、`resonance`（扩音喇叭 `66.67% 0`）；修正原 `crit` 的 `75% 0`、`pierce` 的 `50% 0` 偏格及 `bossbane`/`resonance` 图标语义不匹配。
+- **持续伤害刷新不再丢失余数**：`src/js/game.js` `updateProjectiles` 移除刷新时的 `poisonRem = 0` / `burnRem = 0`；仅当 `poisonUntil <= game.time` / `burnUntil <= game.time`（已断档）才重设 `poisonTick = game.time + 0.5` / `burnTick = game.time + DRAGON_BURN.interval`，持续期内刷新只延长 `poisonUntil` / `burnUntil`，保留原跳伤节奏与小数余数，双蛇/双龙/奶鸡加速下不再吞掉 Lv.1 强化增伤。
+- **积寒倍率文案与过期说明**：`src/js/action.js` `showHelp()` 将第 10～12 关积寒增伤改为 `15% / 35% / 25%`；`README.md` 同步为 `15%、35%、25%`；顺手把 `src/js/menu.js` 敌人手册和 `README.md` 敌人表中仍写着“清完三批援军后灯格射手才能跨行合围”的旧说明改为“本行无敌人时即可跨行支援”。
+- **测试**：`tests/season-mechanics.test.js` 新增 3 条回归：5 张新卡坐标必须落在合法 4×3 网格并匹配预期格子；`dotMul=1.2` 时毒/灼烧在中途 0.7s、1.1s 被重新命中后保留余数与原 tick，4 跳累计分别等于 `floor(4.8×4)=19`、`floor(2.4×4)=9`；帮助弹窗、README 与敌人手册的积寒倍率/合围说明同步且无旧值。
+
+**影响范围：** 仅修改 `src/css/action.css`、`src/js/game.js`、`src/js/action.js`、`src/js/menu.js`、`README.md`、`tests/season-mechanics.test.js`、`CHANGELOG.md`；不涉及存档结构、经济、关卡配置与其他玩法数值。
+
+**验证：** `node --check src/js/*.js` 全部通过；`node --test tests/*.test.js` 全部通过；`node tools/browser-smoke.js` 完整场景通过。另用无头 Chrome 在 1280×900 与 844×390（触屏模拟）下实际打开强化三选一弹窗检查 5 张新卡图标完整对齐，并核对 `upgradeChips` 5 个短标签（护盾/克星/暴击/破盾/共振）与暂停菜单「本局搭配」8 组搭配：桌面与手机横屏均无横向溢出，搭配卡片可滚动到底（手机横屏 `scrollHeight 1101 / clientHeight 641`，滚动范围 460px，最后一项可见）。
+
+## 2026-12-23 四季分支体验修复、动作手感、构筑扩展与模块拆分（R 批次）
+
+**更新类型：** 缺陷修复 / 平衡调整 / 操作手感 / 构筑扩展 / 可维护性 / 测试与文档
+
+**改动内容：**
+- **P0 缺陷修复**：`src/js/action.js` 的 `spawnEnemyShot` 改为普通/精英从敌人胸口 `enemy.y - enemyBodyHeight(enemy) * 0.55` 发弹，奶康降维子弹固定在 `DATA.arena.groundY - PLAYER_BODY_HEIGHT * 0.55`，不再跟随玩家当前高度（玩家起跳瞬间不再贴脸命中）。`src/js/game.js` 僵尸倒地计时 `deathAt` 改用 `game.time + DEATH_DURATION / 1000` 秒并随模拟时间移除，暂停时不流逝、2× 与结算节奏一致；咕咕嘎嘎一阶段补上 `!blocker`，贴到前排改为啃咬。`src/game.html` 静态进度改为 `0 / 0`，`src/action.html` 静态生命改为 `120 / 120`。
+- **P0 持续伤害取整**：`src/js/tower-logic.js` 的 `tickDamage(mul)` 改为返回未取整的 `poison = 4*mul` / `burn = 2*mul`，新增 `applyTick(remainder, amount)`；`game.js` 每只僵尸以 `poisonRem` / `burnRem` 累计小数余数并在重新挂毒/灼烧时清零，1 级蛇/龙强化下一跳即可体现。`src/js/upgrade.js` 预览显示一位小数，`src/upgrade.html` 移除“有时需升多级才会变化”的说明。
+- **P0 敌人蓄力预警**：`syncEnemyElements` 给普通敌人从起手到出手全程加 `.windup` 并写入 `--windup` 0→1，`.enemy.windup .enemy-figure::after` 绘制渐强蓄力环；首领仍只在剩余不足 0.3s 时亮起。
+- **P1 共享音效模块**：新增 `src/js/audio.js`（`window.GameAudio`，`tone/noiseBurst/pop/play/has/names`），整合两模式原有音效名并重做 `swing/hit/hit-heavy/heavy/fire/dash/shield/ice/landing` 等分层打击音（噪声 + 音高层 + 轻微音高抖动）。`game.js` 与 `action.js` 删除各自合成器，统一经 `GameAudio.play`；`game.html` / `action.html` 在业务脚本前加载 `audio.js`。破盾、闪避破冰、首领落地/撞墙与重击命中接入对应新音效。
+- **P1 横版动作手感**：`tryDash()` 允许在 `attack/heavy/fire` 的 `hitResolved` 后取消后摇进入冲刺；`tryAttack()` 在空中下落（`vy > 0`）或按住 `ArrowDown/KeyS` 时才进入跳劈，上升段改为短前冲轻拳（`airAttack`，伤害 ×0.75、范围 ×0.85、windup 前以 150px/s 前冲并钳制边界，结束清零连招，不强制下坠）。直接伤害加入连击阶梯：`combo.count >= 10` 时 ×1.1、`>= 25` 时 ×1.2，持续伤害不吃该倍率；`GAME_KEYS` 增加下方向键。
+- **P2 构筑扩展**：`DATA.upgrades` 由 11 张扩到 16 张，新增 `bubble`（护体奶泡，+35 当前与上限护盾，可叠加）、`crit`（会心一击，20% 概率 160% 暴击）、`pierce`（破盾专精，对有盾目标 +60%）、`bossbane`（首领克星，对精英/首领 +25%）、`resonance`（共振易伤，共振期间承受伤害 +15%）；「奶香重拳」回调为所有直接攻击 +15%。`DATA.player.baseStats` 增加 `shieldBonus/critChance/critMul/shieldBreakMul/bossDamageMul/resonanceVuln`，`ActionLogic.MULTIPLIER_KEYS` 与 `applyUpgrade` 同步；`damageEnemy` 消费新倍率，`rollDirectDamage` 处理暴击，`resolveAttackHit/resolveSoundWave` 接入连击与暴击反馈。`DATA.synergies` 新增 3 组共 8 组：`bulwark`（奶泡壁垒：护盾上限 +40）、`executioner`（破阵合击：破盾/首领增伤倍率额外 ×1.2）、`echoing`（余音绕梁：共振持续时间 +1.5 秒）。顶部 `upgradeChips` 增加短名 `up.short` 与层数显示；升级弹窗改为 `scheduleUpgrade()` 延迟：空闲立即弹出，出招中等待收招或最多 0.6 秒，不再硬断挥拳/跳劈。`action.css` 为新卡补齐复用图集图标与短标签样式。
+- **P1 四季终关与庭院平衡微调**：`DATA.boss.finalHpMul = 1.2`，`ActionLogic.levelConfig` 仅对第 12 关乘到 `bossHp`（3,024）；`DATA.boss.chill` 改为 `{10:.15, 11:.35, 12:.25, cap:2}`，玩家积寒时 `.player` 加 `chilled` 冰蓝光环；新增 `src/js/action-boss.js` 承载 `pickNextAction/chillDamage/wardChip` 纯规则并被 `action.js` 使用。庭院终关灯格远程改为“本行无存活敌人 + 射程内”即可 `guided` 支援奶康（不再等清完援军，仍受距离/冰冻/弹道限制），同步状态与帮助。庭院单位：奶鸡成本 120→90；奶狗撕咬附加 3 秒减速；奶羊/奶马可击退啃咬中的非 Boss 并打断 `eating`（仍共享 4 秒抗性）；奶豆治疗同目标 1 秒内前两只全额、第 3 只起按 50% 结算（`round`）；小铲子移除返还 50% 奶黄（仅手动铲除，`removePlant` 本身不返还）。
+- **P2 无尽展示与文档**：新增 `ActionLogic.endlessMilestone(wave)`，无尽结算显示第 10/20/30/40/50 波称号（庭院常客/四季行者/无尽好手/雪夜传说/百战奶娃），仅展示、不产出奶币、不改结算规则。
+- **P3 零构建模块拆分**：新增 `src/js/tower-data.js`（`TYPES/ZOMBIES/LAUGH_DAMAGE/DEATH_DURATION/UNIT_ORDER`）、`src/js/baby-video.js`（`BABY_VIDEO_CROP`、画布尺寸、背景键控与 `drawFrame`）、`src/js/action-touch.js`（触控设置默认值、v1→v2 迁移、边界求解、显隐与合并）、`src/js/action-boss.js`。`game.js` 改用 `TowerData` / `BabyVideo`，`action.js` 改用 `ActionTouch` / `ActionBoss`；`action.html` 与 `game.html` 按依赖顺序加载，`tests/helpers/browser-env.js` 自动补齐模块依赖。`AGENTS.md` 文件职责与 R 批次契约、`README.md` 操作/搭配/平衡说明、`docs/season-balance.md` R 批次复测记录同步更新。
+
+**影响范围：** 修改 `src/js/action.js`、`src/js/game.js`、`src/js/action-data.js`、`src/js/action-logic.js`、`src/js/tower-logic.js`、`src/js/upgrade.js`、`src/js/progress.js`（无新存档字段）、新增 `src/js/audio.js`、`src/js/tower-data.js`、`src/js/baby-video.js`、`src/js/action-touch.js`、`src/js/action-boss.js`、`src/action.html`、`src/game.html`、`src/upgrade.html`、`src/css/action.css`、`tests/helpers/browser-env.js`、新增 `tests/season-polish.test.js` / `tests/season-mechanics.test.js` / `tests/module-split.test.js`、既有相关测试与 `tools/browser-smoke.js`、`README.md`、`AGENTS.md`、`docs/season-balance.md`。不改存档结构与既有经济/解锁规则；真机 iOS/Android 触控、帧率与听感仍未验收，本次只完成无头 Chrome 与固定输入样本验证。
+
+**验证：** `node --check src/js/*.js` 全部通过；`node --test tests/*.test.js` 全部通过；`node tools/browser-smoke.js` 完整场景通过；`node tools/balance-sample.js --tactics 3 6 7 9 10 11 12`、`--solo --tactics 10 11 12`、`--rush --tactics` 均可完成并记录于 `docs/season-balance.md`。
+
+## 2026-12-20 记录四季玩法、实战截图与后期平衡复测方法
+
+- README 增加双模式章节对照、章末反制、擂台解锁与结算规则。附 Chrome 受控场景截图及单线、双线、反应延迟对照记录，说明样本与局限。
+- 验证：检查两张实战截图、图片路径、素材预算与冒烟脚本护栏。当前游戏版本通过 Node 全套及 Chrome 完整冒烟，离线包在 Chrome 临时配置验证首页、选关、庭院与擂台共用进度。
+
+## 2026-12-20 让冬章灯格射手在清完援军后跨行合围
+
+- 末关第三批援军被击退且场上只剩奶康时，灯格射手可以转向支援。保留射程限制、冻结、弹道飞行与命中效果。合围弹带金色轮廓，状态栏和手册注明触发条件。
+- 验证：新增灯格、非灯格、射程、冻结、清场及伤害用例，Node 全套与 JS 语法检查通过。Chrome 桌面和横屏查看合围弹道与状态栏。相同八组双线基础输入中，七组胜局的平均时长由约 460 秒降至 415 秒。
+
+## 2026-12-20 冬章连续受击积寒，败北后给出具体对策
+
+- 冬章落冰及终章红区连续命中加伤，最多两层，躲开一次清除并削甲。补充冰甲条、积寒提示和末浪预告。保留护盾、持续回复与单线永久强化。
+- 败北显示致命攻击与建议，章末可直接练习对应首领。庭院标出失守行和突破的敌人。闯关首领倒地后不再弹出无效升级，收尾期间不会被余弹和光环翻盘。
+- 验证：Node 全套与新增延迟反应用例通过，Chrome 横屏检查冰甲条、红区提示、两种败北页。固定输入复测单线、双线和延迟读招；仅代表相应脚本的结果。
+
+## 2026-12-20 补齐首领手册与擂台入口，支持持牌反击和连战复测
+
+- 首页可直接进四季擂台，敌人手册逐个列出庭院与横版的应对方法。备份预览显示连战纪录，更新显示字体子集。退出中的弹窗不再挡住下一个入口。
+- 点击首领红圈可优先反击，保留选中的卡牌或铲子。模拟器增加 `--rush`，按同一套操作与休整规则完整打完连战。
+- 验证：新增失败用例后通过 Node 全套与脚本语法检查。Chrome 检查桌面与小屏手册切换、肖像加载、擂台入口、焦点和旋转布局。固定输入连战在第三场落败，主动躲避后通过并只写入计时纪录。
+
+## 2026-12-20 新增固定能力的首领练习和一命四战计时擂台
+
+- 选关页可单练已开放的章末首领。四座章末关全部通过后开启一命四战，四场共享剩余生命与护盾，中途选择追击或休整。统一能力，不继承局外强化，不结算关卡奖励。
+- v3 新增最佳连战用时，保留旧备份导入和落盘重试。界面显示分段用时与个人最佳。
+- 验证访问限制、冷却与弹体清理、重开、失利、跨场切换、保存、旧备份兼容。用固定输入逐帧跑过连战，Chrome 验证入口、选择与受控结算。
+
+## 2026-12-20 四季地块、庭院首领与冬日寒潮反制
+
+- 春季莓垄加速生产，荷塘可选行退敌，秋季引风加速一列，冬季守灯补盾。章末三名新首领各替换末波一只普通敌人，红圈可反制。首领血条移到棋盘外。
+- 奶康援军最多三队，部分双发回合和后续召唤改为可驱散的寒潮。新增单模式首通预算和主动应对样本用于判断后期压力。
+- 通过 Node 测试、脚本语法和 Chrome 桌面及窄屏检查。使用固定种子比较常规、主动与单模式路线，实测竖屏旋转后的红圈落点可点击。
+
+## 2026-12-20 让横版四季各有场景互动与首领招式
+
+- 新增莓罐熊、荷笠蛙、枫扇狐的三组动作和四枚场景道具。选关、实战、暂停共用章节资料，首关教程与无尽保留奶康。
+- 分别用走位、跳跃、冲刺、音波触发春莓、夏荷、秋枫、冬灯。首领技能统一预警与判定，防守后有反击期。冬章半血触发冰甲，终章串联四季招式。
+- 用生产循环验证技能、闪避、重开与边界，用 Chrome 检查桌面和移动视口的图片、预警与选关入口，运行 Node 测试及浏览器冒烟。
+
+## 2026-12-20 增加按真实首通预算逐帧运行的双模式对照样本
+
+- `tools/balance-sample.js` 走实际强化购买、对局输入与结算，每关使用相同的八组种子。输出仅供版本间比较，不推断玩家胜率。
+- 用 `node --test tests/balance-sample.test.js` 检查预算和可复现性，完成双模式十二关改动前抽样。
+
+## 2026-12-20 收紧小屏入口和选关页布局并明确重置影响
+
+- 首页按钮保留原有触控高度，在更小的横屏中可按可用宽度收缩。选关和强化页修正顶栏挤压，补齐展示字体新字形。重置提示列出双模式影响及备份入口。
+- 验证：JS 语法、Node 全套、Chrome 冒烟通过；加测 568×320 和 320×568 两种入口可点击和选关标题不折行。
+
+## 2026-12-20 提供本地存档导出、预览和确认恢复
+
+- 在首页帮助中导出当前浏览器进度，导入先检查来源、版本和结构，核对本机与备份后才能覆盖。恢复时检测预览后的进度变化，不合并钱包。
+- 验证：JS 语法、Node 全套与 Chrome 冒烟通过。临时浏览器配置实际下载并回读备份，检查取消、进度冲突、恢复和余额刷新。
+
+## 2026-12-20 把首页帮助改为双模式敌人手册
+
+- 选中敌人可翻看立绘、核心技能和两种玩法的应对方法。首次打开手册时才加载敌人图。
+- 验证：JS 语法、Node 全套与 Chrome 冒烟通过，新增八个角色逐一选择与立绘解码检查，模拟横屏检查首领说明。
+
+## 2026-12-20 按实战数值预览强化效果并让远程敌人入场后再蓄力
+
+- 强化页读取两种玩法的纯逻辑，显示当前与下级实际效果及取整结果。强化声音遵循总静音开关。
+- 贴边时远程敌人必须走进战斗屏再蓄力，避免在屏外持续射击。
+- 验证：JS 语法、Node 全套与 Chrome 冒烟通过。模拟手机检查商店；固定输入模拟横版首关，复现并消除第二段精英停在屏外的僵局。
+
+## 2026-12-20 加入四季主题配乐、首领战段落和无尽换季
+
+- 使用 Web Audio 合成，复用对局音频上下文。总声音和配乐偏好独立保存；暂停、切后台和奶娃演出时淡出。无尽每五波更新场景和配乐。
+- 验证：逐个 JS 语法、Node 全套、Chrome 冒烟通过。浏览器离线合成测试非静音和峰值，检查横屏暂停界面；未进行真机听感验收。
+
+## 2026-12-20 庭院出兵行预报和首局布防引导
+
+- 开局确定来敌行号，战斗侧栏显示下一名敌人的特性和抵达时间，临近时在栅栏显示倒计时。只展示可用手牌，首局提示随实际收集和放置推进。
+- 验证：JS 语法、Node 全套与 Chrome 冒烟通过，另检查桌面和 844×390、667×320 模拟触屏的倒计时与卡牌布局。
+
+## 2026-12-20 奶康出招预警、触控避让和战斗界面减负
+
+- 冲锋路线、重砸落点及四种读条跟随战斗时间；手机遮挡奶娃时按键自动变淡，舞台外延展当季背景。
+- 两种战斗只更新变化的文字。Chrome 空闲开局各采 60 帧，庭院和横版计数节点的子项变更分别从 180、120 降至 0，未测真机帧率。
+- 验证：逐个 JS 语法检查、Node 全套与浏览器冒烟通过。桌面、模拟触屏截图检查受控冲锋、重砸和角色遮挡。
+
+## 2026-12-20 加入双线三星挑战和四季徽章图鉴
+
+- 双模式结算记录单局最高星级，旧档只给实际通关关卡补星。图鉴从现有进度计算点亮与金章，无额外奖励。
+- 验证：逐个 JS 语法检查、Node 全套测试、Chrome 冒烟通过。桌面与模拟手机检查图鉴、选关和受控结算。
+
+## 2026-12-20 重绘入口和战斗界面，加入强化搭配与波次预报
+
+- 美术与交互。加入标题、双入口、四种奶娃表情和技能图标。本地加载站酷快乐体子集并附 OFL。各页面区分主行动、辅助按钮和返回导航。强化页优先展示已解锁角色并反馈花费，手机技能显示冷却。
+- 玩法。横版每局一次重新抽取和五组双强化搭配，暂停可查搭配。庭院每季三关，支持锁定关预览和暂停时查看真实出兵计划。
+- 测试。补充实际战斗效果、重抽、跨页和波次测试。浏览器冒烟等待溢出检查返回，分别验证视频资源读取与故障注入回收。Node 与浏览器冒烟均通过。无头浏览器检查了桌面和触控模拟截图。
+
+## 2026-12-20 四季庭院与横版章节
+
+- 美术与关卡。新增四张横版场景和一张四季棋盘图集。道路与远景分层滚动，飘落效果跟随减弱动态设置。横版选关展示章节、关名和开场对手。
+- 关卡编排。横版每关首批三位敌人各不相同，与后续批次交换出场位置。保留每关敌人构成、经验、Boss、战斗段数和奖励。塔防沿用五行九列几何。
+- 验证。Node 测试检查所有关卡的编排和总血量。无头浏览器检查桌面、窄屏选关及战斗截图。
+
+## 2026-12-20 保存失败重试与连续闯关
+
+- 修复与交互：两模式结算保存失败时可重试，强化与重置失败不再提示成功。重试重新读取最新余额。塔防切出暂停，两模式页面隐藏时暂停进行中的对局。
+- 横版通关后仅在下一关已解锁时提供直达入口。跳关后选关提示指出需要补齐的关卡。
+- 验证：Node 测试与浏览器冒烟通过，含写入异常、受控结算重试、跨页跳转、桌面和窄屏按钮命中检查。
+
 ## 2026-12-18 经济成长重做、横版通关集合、难度阶梯平滑、单位与强化口径修正、无尽出怪稳定（Q 批次）
 
 **更新类型：** 平衡调整 / 经济系统 / 存档字段 / 交互修正 / 测试与文档

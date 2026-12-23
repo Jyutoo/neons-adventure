@@ -231,7 +231,11 @@ class Cdp {
   pageErrors() {
     const failed = this.events
       .filter(event => event.method === 'Network.loadingFailed')
-      .map(event => `请求失败: ${event.params.errorText}`);
+      .map(event => {
+        const source = this.events.find(entry => entry.method === 'Network.requestWillBeSent'
+          && entry.params.requestId === event.params.requestId);
+        return `请求失败: ${event.params.errorText} ${source?.params.request.url || event.params.type}`;
+      });
     const exceptions = this.events
       .filter(event => event.method === 'Runtime.exceptionThrown')
       .map(event => `页面异常: ${event.params.exceptionDetails.exception?.description || event.params.exceptionDetails.text}`);
@@ -268,8 +272,8 @@ function noErrors(cdp, label) {
   must(errors.length === 0, `${label}: ${errors.join(' | ')}`);
 }
 
-function noHorizontalOverflow(cdp, label) {
-  must(cdp.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), `${label}: 出现横向溢出`);
+async function noHorizontalOverflow(cdp, label) {
+  must(await cdp.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), `${label}: 出现横向溢出`);
 }
 
 async function main() {
@@ -308,6 +312,19 @@ async function main() {
       must(info.opened.focusInCard, '打开帮助后焦点未进入弹窗面板');
       must(info.opened.labelled === '两种玩法', '帮助弹窗未指向标题');
       must(info.bg.includes('menu-courtyard.webp'), '首页背景未使用 WebP');
+      const profiles = await cdp.evaluate(`(async () => {
+        document.querySelector('[data-guide="enemies"]').click();
+        const entries = [...document.querySelectorAll('#enemyChoices button')];
+        for (const entry of entries) {
+          entry.click();
+          const portrait = document.getElementById('enemyPortrait');
+          await portrait.decode();
+          if (!document.querySelector('#enemyProfile').textContent.includes(entry.textContent)) return false;
+        }
+        return entries.length === 11 && document.querySelector('#enemyProfile').textContent.includes('冰甲')
+          && ['莓罐熊', '荷笠蛙', '枫扇狐'].every(name => entries.some(button => button.textContent === name));
+      })()`);
+      must(profiles, '敌人手册缺少首领或应对说明');
       for (let i = 0; i < 7; i += 1) await cdp.key('Tab', 'Tab', 9);
       must(await cdp.evaluate(`!!document.activeElement.closest('#helpModal')`), 'Tab 焦点逃出弹窗');
       await cdp.key('Escape', 'Escape', 27);
@@ -317,6 +334,14 @@ async function main() {
       })()`);
       must(!after.visible && after.hidden === 'true', 'Esc 未关闭帮助弹窗');
       must(after.back, '关闭弹窗后焦点未归还触发按钮');
+      must(await cdp.evaluate(`(() => {
+        document.getElementById('actionModeCard').click();
+        const link = document.querySelector('.trial-link');
+        const box = link.getBoundingClientRect();
+        return link.getAttribute('href') === 'action-levels.html#trialPanel'
+          && link.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      })()`), '首页擂台入口不可点');
+      await cdp.key('Escape', 'Escape', 27);
       await noHorizontalOverflow(cdp, '首页');
       noErrors(cdp, '首页');
       return '弹窗语义/焦点圈定/Esc 归还通过';
@@ -352,6 +377,26 @@ async function main() {
       return '自动横屏、模式卡首屏可见可点、减动效过渡为 0s';
     });
 
+    await step('小屏入口（568×320 / 320×568）：两个模式完整可点，选关标题不换行', async () => {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      for (const [width, height] of [[568, 320], [320, 568]]) {
+        await cdp.viewport(width, height);
+        await cdp.navigate(`${base}/index.html`);
+        const visible = await cdp.evaluate(`[...document.querySelectorAll('.mode-card,.header-actions button,.header-actions a')].every(el => {
+          const r = el.getBoundingClientRect();
+          return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1 &&
+            el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        })`);
+        must(visible, '小屏模式入口出界或被遮挡');
+        noErrors(cdp, '小屏首页');
+        await cdp.navigate(`${base}/action-levels.html`);
+        const title = await cdp.evaluate(`document.querySelector('.header-info h1').offsetHeight`);
+        must(title > 0 && title < 36, '小屏选关标题被挤成多行');
+        noErrors(cdp, '小屏选关');
+      }
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    });
+
     await step('塔防桌面（1280×900）：选关主页、开局种植、帮助弹窗键盘恢复', async () => {
       await cdp.viewport(1280, 900);
       await cdp.navigate(`${base}/game.html`);
@@ -381,20 +426,31 @@ async function main() {
           a.spawnZombie('basic', 0);
           baby.element.click();
         };
-        HTMLMediaElement.prototype.play = () => Promise.reject(new Error('blocked'));
+        // Check the real asset separately. The failure injections below remove
+        // the element immediately and must not start a network transfer.
+        const response = await fetch('assets/baby-laugh.mp4');
+        if (!response.ok || !(await response.arrayBuffer()).byteLength) throw Error('奶娃视频缺失');
         try {
+          HTMLMediaElement.prototype.play = function () {
+            this.preload = 'none';
+            return Promise.reject(new Error('blocked'));
+          };
           trigger();
           await new Promise(resolve => setTimeout(resolve, 120));
+          const afterBlocked = layer.querySelectorAll('.baby-performance').length;
+          HTMLMediaElement.prototype.play = function () {
+            this.preload = 'none';
+            return Promise.resolve();
+          };
+          trigger();
+          const video = layer.querySelector('.baby-performance video');
+          const hasVideo = Boolean(video);
+          if (video) video.dispatchEvent(new Event('error'));
+          const afterError = layer.querySelectorAll('.baby-performance').length;
+          return { afterBlocked, hasVideo, afterError };
         } finally {
           HTMLMediaElement.prototype.play = originalPlay;
         }
-        const afterBlocked = layer.querySelectorAll('.baby-performance').length;
-        trigger();
-        const video = layer.querySelector('.baby-performance video');
-        const hasVideo = Boolean(video);
-        if (video) video.dispatchEvent(new Event('error'));
-        const afterError = layer.querySelectorAll('.baby-performance').length;
-        return { afterBlocked, hasVideo, afterError };
       })()`);
       must(babyCleanup.afterBlocked === 0 && babyCleanup.hasVideo && babyCleanup.afterError === 0,
         `奶娃演出播放被拒/加载错误后未回收：${JSON.stringify(babyCleanup)}`);
@@ -774,6 +830,22 @@ async function main() {
       const advanced = await cdp.evaluate(`window.__nailong.state.time`);
       must(advanced > portrait.time, '自动横屏后战场被冻结，时间未推进');
 
+      const fade = await cdp.evaluate(`(async () => {
+        const a = window.__nailong;
+        const jump = document.querySelector('[data-touch="Jump"]');
+        const original = a.state.player.x;
+        const move = async x => {
+          a.state.player.x = x;
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          return jump.classList.contains('over-player');
+        };
+        const fades = await move(105);
+        const restores = !(await move(640));
+        a.state.player.x = original;
+        return fades && restores;
+      })()`);
+      must(fade, '按键重叠奶娃时未淡出，或移开后未恢复');
       const portraitSettings = await cdp.evaluate(`(() => {
         const a = window.__nailong;
         const btn = document.getElementById('touchSettingsButton');
@@ -1071,6 +1143,303 @@ async function main() {
       noErrors(cdp, '强化页');
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
       return `选关横屏 ${levels.cards} 张（开始按钮可点）、强化 ${upgrade.cards} 张（可滚动）均无横向溢出`;
+    });
+    await step('四季插画加载、首批敌人与战斗路面', async () => {
+      await cdp.viewport(1280, 720);
+      await cdp.navigate(`${base}/action-levels.html`);
+      await cdp.evaluate('ProgressStore.update(p => { p.endlessBest.wave = 33; })');
+      for (const level of [1, 4, 7, 12]) {
+        await cdp.navigate(`${base}/action.html?mode=level&level=${level}`);
+        const scene = await cdp.evaluate(`(async () => {
+          const flow = window.__nailong.state.levelFlow;
+          const image = new Image();
+          image.src = getComputedStyle(document.querySelector('#landscape')).backgroundImage.slice(5, -2);
+          await image.decode();
+          return image.src.endsWith(flow.chapter.image) && image.naturalWidth >= 1280 &&
+            document.querySelector('#road').children.length === flow.screens.length &&
+            document.querySelector('#weather').dataset.season === flow.chapter.season;
+        })()`);
+        must(scene, `第 ${level} 关背景缺失或路面长度异常`);
+        noErrors(cdp, '章节场景');
+      }
+      await cdp.evaluate('ProgressStore.update(p => { p.endlessBest.wave = 0; })');
+    });
+
+    await step('塔防节气格与章末反制', async () => {
+      await cdp.viewport(390, 844);
+      await cdp.navigate(`${base}/game.html`);
+      const result = await cdp.evaluate(`(async () => {
+        const a = window.__nailongTower, g = a.game;
+        ProgressStore.update(p => { p.highestCleared = 12; });
+        g.sound = false;
+        for (const [level, type] of [[3, 'bear'], [6, 'frog'], [9, 'fox'], [12, 'boss']]) {
+          a.startLevel(level);
+          a.spawnZombie(type, 2);
+          const boss = g.zombies.at(-1);
+          boss.x = 790;
+          a.render();
+          await document.querySelector('#zombieLayer img').decode();
+          boss.nextSkill = 0;
+          boss.skillCount = 2;
+          a.updateZombies(.01);
+          // 等待图片解码期间 rAF 仍会推进；把读条拉长，避免慢机/并行验证时反制窗口提前结束。
+          if (boss.cast) boss.cast.at = g.time + 30;
+          a.render();
+          const img = document.querySelector('#zombieLayer img');
+          await img.decode();
+          const mark = document.querySelector('#guardMark');
+          const name = document.querySelector('#towerBossName');
+          if (mark.hidden || !document.querySelector('.season-plot') ||
+              name.textContent !== a.ZOMBIES[type].name) return type + ' 首领或预警未出现';
+          const r = mark.getBoundingClientRect();
+          const cell = document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)?.closest('.cell');
+          if (!cell?.classList.contains('warn-plot')) return type + ' 预警格被遮挡';
+          cell.click();
+          if (boss.cast || !mark.hidden || boss.hp >= boss.maxHp) return type + ' 反制未生效';
+        }
+        return '';
+      })()`);
+      must(!result, result);
+      noErrors(cdp, '塔防章末反制');
+    });
+
+    await step('四季机关、首领换帧与安全区', async () => {
+      await cdp.viewport(844, 390);
+      await cdp.navigate(`${base}/action-levels.html`);
+      await cdp.evaluate('ProgressStore.update(p => { p.endlessBest.wave = 33; })');
+      await cdp.navigate(`${base}/action-levels.html`);
+      for (const level of [3, 6, 9, 12]) {
+        const ok = await cdp.evaluate(`(async () => {
+          selectLevel(${level});
+          const art = document.querySelector('.guardian-preview');
+          await art.decode();
+          const r = document.querySelector('#startButton').getBoundingClientRect();
+          return art.naturalWidth > 0 && document.elementFromPoint(r.x+r.width/2, r.y+r.height/2)?.id === 'startButton';
+        })()`);
+        must(ok, '首领选关预览或开始按钮异常');
+      }
+      for (const level of [3, 6, 9, 12]) {
+        await cdp.navigate(`${base}/action.html?mode=level&level=${level}`);
+        const ok = await cdp.evaluate(`(async () => {
+          const a = window.__nailong, s = a.state;
+          const feature = document.querySelector('#seasonFeature img');
+          const end = s.levelFlow.screens.length - 1;
+          s.sound = false;
+          s.status = 'paused';
+          await feature.decode();
+          if (!feature.src.includes(s.feature.season + '.webp')) return false;
+          a.startScreen(end);
+          s.player.x = end * 1280 + 395;
+          s.cameraX = end * 1280;
+          s.spawnQueue = [];
+          const b = a.spawnBoss();
+          a.update(.01);
+          await document.querySelector('.enemy.boss img').decode();
+          for (let i = 0; i < 65; i++) a.update(1/60);
+          a.renderFrame();
+          const sprite = document.querySelector('.enemy.boss img');
+          await sprite.decode();
+          if (b.cfg.art && (!sprite.src.endsWith('-ready.webp') || sprite.naturalWidth !== 448)) return false;
+          const cue = document.querySelector('#bossCue');
+          if (!cue.textContent.includes(b.plan.title) || !document.querySelector('#seasonFeature').hidden) return false;
+          if (b.plan.kind === 'maple') {
+            const r = document.querySelector('#bossZones .safe').getBoundingClientRect();
+            if (r.width < 50 || r.top < 0 || r.bottom > innerHeight) return false;
+          }
+          for (let i = 0; i < 67; i++) a.update(1/60);
+          await sprite.decode();
+          return !b.cfg.art || sprite.src.endsWith('-cast.webp');
+        })()`);
+        must(ok, `第 ${level} 关机关或首领帧异常`);
+        noErrors(cdp, '首领换帧');
+      }
+      await cdp.evaluate('ProgressStore.update(p => { p.endlessBest.wave = 0; })');
+    });
+
+    await step('切出暂停、保存失败重试与横版连续闯关', async () => {
+      await cdp.viewport(844, 390);
+      await cdp.navigate(`${base}/game.html`);
+      const tower = await cdp.evaluate(`(() => {
+        const api = window.__nailongTower;
+        api.game.sound = false;
+        api.startLevel(1);
+        window.dispatchEvent(new Event('blur'));
+        const paused = api.game.state === 'paused';
+        document.querySelector('#resumeButton').click();
+        return paused && api.game.state === 'running';
+      })()`);
+      must(tower, '塔防切出或手动恢复失败');
+      noErrors(cdp, '塔防暂停');
+      for (const [width, height] of [[1280, 900], [390, 844]]) {
+        await cdp.viewport(width, height);
+        await cdp.navigate(`${base}/action.html?mode=level&level=1`);
+        const ok = await cdp.evaluate(`(() => {
+          const api = window.__nailong;
+          api.state.sound = false;
+          const write = Storage.prototype.setItem;
+          Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); };
+          try { api.winLevel(); } finally { Storage.prototype.setItem = write; }
+          const retry = document.querySelector('#retrySave');
+          if (!retry || document.querySelector('#nextActionLevel')) return false;
+          retry.click();
+          return !!document.querySelector('#nextActionLevel');
+        })()`);
+        must(ok, '横版保存重试失败');
+        await sleep(300);
+        const hit = await cdp.evaluate(`Array.from(document.querySelectorAll('#overlay .result-actions > *')).filter(el => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }).length`);
+        must(hit === 3, '结算操作被遮挡');
+        noErrors(cdp, '横版结算');
+        await cdp.evaluate("document.querySelector('#nextActionLevel').click()");
+        await sleep(550);
+        must(await cdp.evaluate('window.__nailong?.state.levelParam === 2 && ProgressStore.load().actionSelectedLevel === 2'), '未进入第 2 关或选关未同步');
+        noErrors(cdp, '下一关');
+      }
+    });
+
+    await step('声音偏好跨模式、配乐切换和无尽换季', async () => {
+      await cdp.viewport(1280, 720);
+      await cdp.navigate(`${base}/game.html`);
+      await cdp.evaluate(`(() => {
+        document.getElementById('soundButton').click();
+        __nailongTower.startLevel(1);
+        document.getElementById('pauseButton').click();
+        document.getElementById('musicToggle').click();
+      })()`);
+      noErrors(cdp, '庭院声音');
+      await cdp.navigate(`${base}/action.html?mode=endless`);
+      const shared = await cdp.evaluate(`(() => {
+        const api = __nailong;
+        const muted = !api.state.sound;
+        document.getElementById('pauseButton').click();
+        const button = document.getElementById('musicToggle');
+        const musicOff = button.getAttribute('aria-pressed') === 'false';
+        button.click();
+        document.getElementById('resumeButton').click();
+        document.getElementById('soundButton').click();
+        api.state.wave = 5;
+        api.state.intermission = .001;
+        api.update(.02);
+        return muted && musicOff && api.state.sound && document.getElementById('weather').dataset.season === 'summer';
+      })()`);
+      must(shared, '声音偏好未保留或无尽换季失败');
+      noErrors(cdp, '横版声音');
+    });
+
+    await step('四季图鉴：自动横屏、徽章点亮与镀金、跳关不补星', async () => {
+      await cdp.viewport(390, 844);
+      await cdp.navigate(`${base}/index.html`);
+      const album = await cdp.evaluate(`(async () => {
+        ProgressStore.update(p => {
+          p.highestCleared = 8;
+          p.actionCleared = [1,2,3,4,5,6,8];
+          p.stars = { tower: {1:3,2:3,3:3}, action: {1:3,2:3,3:3} };
+        });
+        document.querySelector('[data-open=albumModal]').click();
+        const pin = new Image();
+        pin.src = getComputedStyle(document.querySelector('#album .pin')).backgroundImage.slice(5,-2);
+        await pin.decode();
+        return document.querySelectorAll('.badge.gold').length === 1 &&
+          document.querySelectorAll('.badge.lit').length === 1 &&
+          document.querySelector('#starCount').textContent === '★ 27 / 72' &&
+          document.querySelector('#album .badge:nth-child(3)').textContent.includes('3/6');
+      })()`);
+      must(album, '图鉴星数、跳关或徽章状态错误');
+      await noHorizontalOverflow(cdp, '四季图鉴');
+      noErrors(cdp, '四季图鉴');
+    });
+
+    await step('存档搬家：下载、预览、取消、进度冲突和恢复', async () => {
+      await cdp.viewport(844, 390);
+      await cdp.navigate(`${base}/index.html`);
+      const folder = path.join(browser.profile, 'backups');
+      fs.mkdirSync(folder);
+      await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: folder });
+      await cdp.evaluate(`(() => {
+        document.querySelector('[data-open=helpModal]').click();
+        document.querySelector('[data-guide=backup]').click();
+        document.querySelector('#downloadSave').click();
+      })()`);
+      let file;
+      for (let i = 0; i < 30 && !file; i++) {
+        await sleep(100);
+        file = fs.readdirSync(folder).find(name => name.endsWith('.json'));
+      }
+      must(file, '未生成备份文件');
+      const snapshot = fs.readFileSync(path.join(folder, file), 'utf8');
+      const restored = await cdp.evaluate(`(async () => {
+        const original = ${JSON.stringify(snapshot)};
+        const select = async () => {
+          const dt = new DataTransfer();
+          dt.items.add(new File([original], 'backup.json', { type: 'application/json' }));
+          const input = document.querySelector('#backupFile');
+          input.files = dt.files;
+          input.dispatchEvent(new Event('change'));
+          for (let i = 0; i < 30 && document.querySelector('#backupReview').hidden; i++) {
+            await new Promise(resolve => setTimeout(resolve, 20));
+          }
+          return !document.querySelector('#backupReview').hidden;
+        };
+        const balance = ProgressStore.load().milkCoin;
+        ProgressStore.update(p => { p.milkCoin++; });
+        if (!await select()) return false;
+        document.querySelector('#cancelSave').click();
+        if (ProgressStore.load().milkCoin !== balance + 1 || !await select()) return false;
+        ProgressStore.update(p => { p.milkCoin++; });
+        document.querySelector('#replaceSave').click();
+        if (ProgressStore.load().milkCoin !== balance + 2 || !await select()) return false;
+        document.querySelector('#replaceSave').click();
+        return ProgressStore.exportBackup() === original &&
+          document.querySelector('[data-milkcoin-balance]').textContent === String(balance);
+      })()`);
+      must(restored, '取消、跨页变更保护或恢复备份失败');
+      noErrors(cdp, '存档搬家');
+    });
+
+    await step('擂台练习、连战换场与纪录', async () => {
+      await cdp.viewport(844, 390);
+      await cdp.navigate(`${base}/index.html`);
+      await cdp.evaluate('ProgressStore.update(p => {p.actionCleared = [3,6,9,12];p.rushBestMs = 0})');
+      await cdp.navigate(`${base}/action-levels.html#trialPanel`);
+      const ready = await cdp.evaluate(`(async () => {
+        const panel = document.querySelector('#trialPanel');
+        await Promise.all([...panel.querySelectorAll('img')].map(img => img.decode()));
+        panel.scrollIntoView({ block: 'nearest' });
+        return panel.querySelectorAll('a[href]').length === 5 &&
+          [...panel.querySelectorAll('a')].every(a => {
+            const r = a.getBoundingClientRect();
+            return a.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+          });
+      })()`);
+      must(ready, '擂台入口不可点击');
+      await cdp.navigate(`${base}/action.html?mode=rush`);
+      const completed = await cdp.evaluate(`(async () => {
+        const a = window.__nailong, s = a.state;
+        const before = ProgressStore.load();
+        s.sound = false;
+        for (let i = 0; i < 4; i++) {
+          for (let j = 0; j < 40 && !s.boss; j++) a.update(.05);
+          if (!s.boss || s.levelParam !== 3 * (i + 1)) return false;
+          await document.querySelector('.enemy.boss img').decode();
+          a.damageEnemy(s.boss, 99999, 0, 1);
+          for (let j = 0; j < 18 && s.status === 'playing'; j++) a.update(.05);
+          if (i === 3) break;
+          const btn = document.querySelector('#trialPower');
+          const r = btn.getBoundingClientRect();
+          if (!btn.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2))) return false;
+          btn.click();
+        }
+        await document.querySelector('.trial-emblem').decode();
+        const after = ProgressStore.load();
+        return s.status === 'won' && s.splits.length === 4 && after.rushBestMs > 0 &&
+          JSON.stringify(after) === JSON.stringify({ ...before, rushBestMs: after.rushBestMs });
+      })()`);
+      must(completed, '连战结果、奖励隔离或换场失败');
+      await cdp.navigate(`${base}/action.html?mode=duel&level=6`);
+      must(await cdp.evaluate('window.__nailong.state.worldWidth === 1280 && window.__nailong.state.levelPhase === "boss"'), '单场练习未直达首领');
+      noErrors(cdp, '擂台');
     });
   } finally {
     try { await cdp.send('Browser.close'); } catch {}

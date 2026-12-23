@@ -143,7 +143,15 @@ function boot({ files = [], search = '', save = createStorage(), globals = {} } 
   };
   const global = vm.createContext(context);
   vm.runInContext('globalThis.window = globalThis;', global);
-  for (const file of files) {
+  // Shared dependencies appear before the page controllers, as in the HTML.
+  const scripts = files.flatMap(file => {
+    const deps = file === 'upgrade.js'
+      ? ['tower-logic.js', 'action-data.js', 'action-logic.js', 'music.js']
+      : file === 'game.js' ? ['tower-data.js', 'baby-video.js', 'music.js', 'audio.js']
+      : file === 'action.js' ? ['action-touch.js', 'action-boss.js', 'music.js', 'audio.js'] : [];
+    return [...deps.filter(dep => !files.includes(dep)), file];
+  });
+  for (const file of scripts) {
     vm.runInContext(readFile(file), global, { filename: file });
   }
   return { global, context, nodes, save, document };

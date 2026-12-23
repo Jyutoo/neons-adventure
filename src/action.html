@@ -13,18 +13,20 @@
   <title>奶家人的奇妙冒险</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23568747'/%3E%3Cpath d='M32 12c5 9 15 13 15 25a15 15 0 0 1-30 0c0-12 10-16 15-25Z' fill='%23ffe16b'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/action.css">
+  <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/orientation.css">
 </head>
 <body>
   <div class="stage-wrap">
     <div id="stage" class="stage">
       <div class="scene">
-        <div class="parallax sky" data-factor="0.15"></div>
-        <div class="parallax hills" data-factor="0.3"></div>
-        <div class="parallax fence" data-factor="0.6"></div>
-        <div class="parallax bushes" data-factor="0.85"></div>
+        <div id="landscape" aria-hidden="true"></div>
+        <div id="weather" aria-hidden="true"></div>
         <div id="world" class="world">
-          <div class="ground"></div>
+          <div id="road" aria-hidden="true"></div>
+          <div id="seasonFeature" hidden><img alt=""><span></span></div>
+          <div id="bossZones" hidden aria-hidden="true"></div>
+          <div id="bossPath" hidden aria-hidden="true"></div>
           <div id="enemyLayer" class="layer"></div>
           <div id="playerLayer" class="layer"></div>
           <div id="effectLayer" class="layer"></div>
@@ -35,7 +37,7 @@
         <div class="hud-left">
           <img class="hud-avatar" src="assets/baby-glance.png" alt="">
           <div class="bars">
-            <div class="hp-track"><div id="hpFill" class="hp-fill"></div><span id="hpText">100 / 100</span></div>
+            <div class="hp-track"><div id="hpFill" class="hp-fill"></div><span id="hpText">120 / 120</span></div>
             <div class="shield-track" id="shieldTrack" hidden><div id="shieldFill" class="shield-fill"></div><span id="shieldText">护盾 0 / 0</span></div>
             <div class="xp-track"><div id="xpFill" class="xp-fill"></div><span id="levelText">Lv.1</span></div>
             <div id="upgradeChips" class="upgrade-chips"></div>
@@ -44,14 +46,16 @@
         <div class="hud-center">
           <span id="stageLabel">第 1 / 3 段</span>
           <div id="comboText" class="combo"></div>
-          <div id="bossBar" class="boss-bar"><span>奶康</span><div class="boss-track"><div id="bossFill" class="boss-fill"></div></div></div>
+          <div id="bossBar" class="boss-bar"><span id="bossName">奶康</span><div class="boss-track"><div id="bossFill" class="boss-fill"></div><div id="wardFill"></div></div>
+            <div id="bossCue" hidden></div>
+          </div>
         </div>
         <div class="hud-right">
           <div class="skill-row">
-            <span class="skill" id="skillJ">J</span>
-            <span class="skill" id="skillK">K</span>
-            <span class="skill" id="skillL">L(音波)</span>
-            <span class="skill" id="skillShift">Shift</span>
+            <span class="skill" id="skillJ" title="挥拳"><i class="perk power"></i>J</span>
+            <span class="skill" id="skillK" title="重击"><i class="perk ironhead"></i>K</span>
+            <span class="skill" id="skillL" title="音波"><i class="perk breath"></i>L</span>
+            <span class="skill" id="skillShift" title="冲刺"><i class="perk dashmaster"></i>Shift</span>
           </div>
           <button id="touchSettingsButton" class="hud-button hud-settings-button" type="button">设置</button>
           <button id="soundButton" class="hud-button" type="button">音效</button>
@@ -68,12 +72,12 @@
   <div id="touchControls" class="touch-controls" role="group" aria-label="触控操作">
     <button class="touch-btn touch-dir" type="button" data-touch="ArrowLeft" aria-label="向左移动">◀</button>
     <button class="touch-btn touch-dir" type="button" data-touch="ArrowRight" aria-label="向右移动">▶</button>
-    <button class="touch-btn" type="button" data-touch="Jump" aria-label="跳跃">跳跃</button>
-    <button class="touch-btn" type="button" data-touch="Dash" aria-label="冲刺">冲刺</button>
+    <button class="touch-btn" type="button" data-touch="Jump" aria-label="跳跃"><i class="perk doublejump" aria-hidden="true"></i>跳跃</button>
+    <button class="touch-btn" type="button" data-touch="Dash" aria-label="冲刺"><i class="perk dashmaster" aria-hidden="true"></i>冲刺</button>
     <div id="touchJoystick" class="touch-joystick" role="group" aria-label="虚拟摇杆，左右拖动移动"><div class="touch-joystick-knob"></div></div>
-    <button class="touch-btn" type="button" data-touch="KeyJ" aria-label="普攻">普攻</button>
-    <button class="touch-btn" type="button" data-touch="KeyK" aria-label="重击">重击</button>
-    <button class="touch-btn" type="button" data-touch="KeyL" aria-label="音波">音波</button>
+    <button class="touch-btn" type="button" data-touch="KeyJ" aria-label="普攻"><i class="perk power" aria-hidden="true"></i>普攻</button>
+    <button class="touch-btn" type="button" data-touch="KeyK" aria-label="重击"><i class="perk ironhead" aria-hidden="true"></i>重击</button>
+    <button class="touch-btn" type="button" data-touch="KeyL" aria-label="音波"><i class="perk breath" aria-hidden="true"></i>音波</button>
   </div>
 
   <div id="touchSettings" class="touch-settings" role="dialog" aria-modal="true" aria-hidden="true">
@@ -112,6 +116,10 @@
   <script src="js/action-data.js"></script>
   <script src="js/action-logic.js"></script>
   <script src="js/action-pose.js"></script>
+  <script src="js/action-touch.js"></script>
+  <script src="js/action-boss.js"></script>
+  <script src="js/music.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/action.js"></script>
 </body>
 </html>
