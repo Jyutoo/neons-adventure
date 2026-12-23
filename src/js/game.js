@@ -1125,16 +1125,16 @@ function updateProjectiles(dt) {
     if (impact) {
       damageZombie(target, projectile.damage);
       if (projectile.poison) {
+        // 刷新持续伤害只延长持续时间：仍在持续期内则保留原 tick 与小数余数，
+        // 避免双蛇/奶鸡加速下高频刷新反复清零余数、吞掉低等级强化增伤。
+        if (!(target.poisonUntil > game.time)) target.poisonTick = game.time + .5;
         target.poisonUntil = game.time + 4;
-        target.poisonTick = game.time + .5;
-        target.poisonRem = 0;
         spawnEffect('', target.x, target.y - 15, 'poison-burst');
       }
       if (projectile.splash) {
         if (!target.dying) {
+          if (!(target.burnUntil > game.time)) target.burnTick = game.time + DRAGON_BURN.interval;
           target.burnUntil = game.time + DRAGON_BURN.seconds;
-          target.burnTick = game.time + DRAGON_BURN.interval;
-          target.burnRem = 0;
         }
         game.zombies.filter(zombie => !zombie.dying && zombie.id !== target.id && Math.abs(zombie.x - target.x) < 115 && zombieLaneRows(target).some(row => zombieOccupiesRow(zombie, row)))
           .forEach(zombie => damageZombie(zombie, projectile.splashDamage || 24));

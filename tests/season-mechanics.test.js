@@ -394,3 +394,108 @@ test('P1 小铲子移除返还 50% 奶黄，不影响其他植物', () => {
   assert.equal(game.plants.length, 0);
   assert.equal(game.custard, 30, '60 奶黄的奶蛋返还 30');
 });
+
+
+test('补丁：新增 5 张强化卡图标均落在 skills.webp 的 4×3 合法网格上', () => {
+  const css = fs.readFileSync(path.join(SRC, 'css', 'action.css'), 'utf8');
+  const cols = new Set(['0', '33.33', '66.67', '100']);
+  const rows = new Set(['0', '50', '100']);
+  const expected = {
+    bubble: ['33.33', '50'],
+    crit: ['0', '0'],
+    pierce: ['33.33', '0'],
+    bossbane: ['0', '100'],
+    resonance: ['66.67', '0']
+  };
+  for (const [id, [expectedCol, expectedRow]] of Object.entries(expected)) {
+    const rule = css.match(new RegExp(`\\.perk.${id} \\{ background-position: ([0-9.]+)(?:%)? ([0-9.]+)(?:%)?; \\}`));
+    assert.ok(rule, `缺少 .perk.${id} 背景坐标规则`);
+    assert.ok(cols.has(rule[1]), `${id} 列坐标 ${rule[1]}% 不在 4×3 图集合法列（0/33.33/66.67/100）`);
+    assert.ok(rows.has(rule[2]), `${id} 行坐标 ${rule[2]}% 不在 4×3 图集合法行（0/50/100）`);
+    assert.deepEqual([rule[1], rule[2]], [expectedCol, expectedRow], `${id} 应复用最匹配的图集格`);
+  }
+});
+
+test('补丁：持续伤害刷新保留小数余数与原 tick 节奏，双蛇/双龙高频刷新不吞增伤', () => {
+  function runDot(kind, upgrades, hit, mul) {
+    const { api, game } = bootTower({ upgrades, highestCleared: 12 });
+    api.startLevel(1);
+    game.queue = [];
+    game.waves = [];
+    game.zombies = [];
+    api.spawnZombie('basic', 0);
+    const z = game.zombies.at(-1);
+    z.x = 500;
+    z.speed = 0;
+    z.hp = z.maxHp = 10000;
+    let projectileId = 1;
+    const applyHit = (t) => {
+      game.time = t;
+      const base = { id: 9000 + projectileId++, row: 0, x: z.x - 16, y: z.y - 18, damage: 0, targetId: z.id };
+      if (kind === 'poison') game.projectiles.push({ ...base, kind: 'glob', speed: 350, poison: true });
+      else game.projectiles.push({ ...base, kind: 'fire', speed: 280, splash: true, splashDamage: 0 });
+      api.updateProjectiles(0.01);
+    };
+    const tickAt = (t) => {
+      game.time = t;
+      const before = z.hp;
+      api.updateZombies(0.001);
+      return before - z.hp;
+    };
+    return { api, game, z, applyHit, tickAt, mul };
+  }
+
+  // 毒：4.8 每跳 → 4/5/5/5；中途 0.7、1.1 秒刷新两次
+  const poison = runDot('poison', { snake: 1 }, null, 1.2);
+  poison.applyHit(0);
+  assert.equal(poison.z.poisonUntil, 4);
+  assert.equal(poison.z.poisonTick, 0.5);
+  assert.equal(poison.tickAt(0.5), 4, '第 1 跳 4');
+  assert.ok(Math.abs(poison.z.poisonRem - 0.8) < 1e-9);
+  poison.applyHit(0.7);
+  assert.equal(poison.z.poisonTick, 1, '持续期内刷新保留下一跳时刻');
+  assert.equal(poison.z.poisonUntil, 4.7, '只延长结束时间');
+  assert.ok(Math.abs(poison.z.poisonRem - 0.8) < 1e-9, '刷新不能清零余数');
+  assert.equal(poison.tickAt(0.9), 0, '刷新不应把下一跳推迟或提前到 0.9');
+  assert.equal(poison.tickAt(1), 5, '第 2 跳 4.8+0.8 → 5');
+  poison.applyHit(1.1);
+  assert.equal(poison.z.poisonTick, 1.5);
+  assert.equal(poison.tickAt(1.5), 5, '第 3 跳 5');
+  assert.equal(poison.tickAt(2), 5, '第 4 跳 5');
+  assert.equal(10000 - poison.z.hp, Math.floor(4.8 * 4 + 1e-9), '4 跳累计 19，与精确期望一致');
+  assert.equal(10000 - poison.z.hp > 4 * 4, true, '1 级强化增伤未被高频刷新吞掉');
+
+  // 灼烧：2.4 每跳 → 2/2/3/2；中途 0.7、1.1 秒刷新两次
+  const burn = runDot('burn', { dragon: 1 }, null, 1.2);
+  burn.applyHit(0);
+  assert.equal(burn.z.burnUntil, 3);
+  assert.equal(burn.z.burnTick, 0.5);
+  assert.equal(burn.tickAt(0.5), 2, '第 1 跳 2');
+  assert.ok(Math.abs(burn.z.burnRem - 0.4) < 1e-9);
+  burn.applyHit(0.7);
+  assert.equal(burn.z.burnTick, 1, '灼烧刷新保留下一跳时刻');
+  assert.equal(burn.z.burnUntil, 3.7, '只延长灼烧结束时间');
+  assert.ok(Math.abs(burn.z.burnRem - 0.4) < 1e-9, '灼烧刷新不能清零余数');
+  assert.equal(burn.tickAt(0.9), 0);
+  assert.equal(burn.tickAt(1), 2);
+  burn.applyHit(1.1);
+  assert.equal(burn.z.burnTick, 1.5);
+  assert.equal(burn.tickAt(1.5), 3, '第 3 跳 2.4×2+0.4 → 3');
+  assert.equal(burn.tickAt(2), 2, '第 4 跳 2');
+  assert.equal(10000 - burn.z.hp, Math.floor(2.4 * 4 + 1e-9), '4 跳累计 9，与精确期望一致');
+});
+
+test('补丁：横版帮助弹窗与 README 的积寒首层倍率同步为 15% / 35% / 25%', () => {
+  const { api, env } = bootAction();
+  api.showHelp();
+  const html = env.nodes.get('overlay').innerHTML;
+  assert.ok(html.includes('15% / 35% / 25%'), '帮助弹窗应显示第 10～12 关 15% / 35% / 25%');
+  assert.ok(!html.includes('15% / 35% / 60%'), '帮助弹窗不应残留旧 60%');
+  const readme = fs.readFileSync(path.resolve(__dirname, '..', 'README.md'), 'utf8');
+  assert.ok(readme.includes('15%、35%、25%'), 'README 应同步积寒倍率');
+  assert.ok(!readme.includes('15%、35%、60%'), 'README 不应残留旧 60%');
+  assert.ok(readme.includes('本行无敌人时灯格射手可跨行支援'), 'README 敌人表应同步终关合围条件');
+  const menuJs = fs.readFileSync(path.join(SRC, 'js', 'menu.js'), 'utf8');
+  assert.ok(menuJs.includes('本行无敌人时，灯格上的射手能跨行支援'), '敌人手册应同步终关合围条件');
+  assert.ok(!menuJs.includes('清完三批援军后，灯格上的射手能跨行合围'), '敌人手册不应残留旧的清完援军条件');
+});

@@ -1,5 +1,19 @@
 # 优化记录
 
+## 2026-12-23 四季分支小补丁：强化图标网格、持续伤害刷新余数与积寒文案
+
+**更新类型：** 界面修复 / 战斗数值修正 / 帮助文案同步 / 测试
+
+**改动内容：**
+- **强化卡图标对齐 4×3 图集**：`src/css/action.css` 将新增 5 张卡的 `background-position` 全部改为 `skills.webp` 合法网格坐标并复用视觉匹配格子：`bubble`（奶瓶 `33.33% 50%`）、`crit`（带星红拳套 `0 0`）、`pierce`（木槌 `33.33% 0`）、`bossbane`（流星 `0 100%`）、`resonance`（扩音喇叭 `66.67% 0`）；修正原 `crit` 的 `75% 0`、`pierce` 的 `50% 0` 偏格及 `bossbane`/`resonance` 图标语义不匹配。
+- **持续伤害刷新不再丢失余数**：`src/js/game.js` `updateProjectiles` 移除刷新时的 `poisonRem = 0` / `burnRem = 0`；仅当 `poisonUntil <= game.time` / `burnUntil <= game.time`（已断档）才重设 `poisonTick = game.time + 0.5` / `burnTick = game.time + DRAGON_BURN.interval`，持续期内刷新只延长 `poisonUntil` / `burnUntil`，保留原跳伤节奏与小数余数，双蛇/双龙/奶鸡加速下不再吞掉 Lv.1 强化增伤。
+- **积寒倍率文案与过期说明**：`src/js/action.js` `showHelp()` 将第 10～12 关积寒增伤改为 `15% / 35% / 25%`；`README.md` 同步为 `15%、35%、25%`；顺手把 `src/js/menu.js` 敌人手册和 `README.md` 敌人表中仍写着“清完三批援军后灯格射手才能跨行合围”的旧说明改为“本行无敌人时即可跨行支援”。
+- **测试**：`tests/season-mechanics.test.js` 新增 3 条回归：5 张新卡坐标必须落在合法 4×3 网格并匹配预期格子；`dotMul=1.2` 时毒/灼烧在中途 0.7s、1.1s 被重新命中后保留余数与原 tick，4 跳累计分别等于 `floor(4.8×4)=19`、`floor(2.4×4)=9`；帮助弹窗、README 与敌人手册的积寒倍率/合围说明同步且无旧值。
+
+**影响范围：** 仅修改 `src/css/action.css`、`src/js/game.js`、`src/js/action.js`、`src/js/menu.js`、`README.md`、`tests/season-mechanics.test.js`、`CHANGELOG.md`；不涉及存档结构、经济、关卡配置与其他玩法数值。
+
+**验证：** `node --check src/js/*.js` 全部通过；`node --test tests/*.test.js` 全部通过；`node tools/browser-smoke.js` 完整场景通过。另用无头 Chrome 在 1280×900 与 844×390（触屏模拟）下实际打开强化三选一弹窗检查 5 张新卡图标完整对齐，并核对 `upgradeChips` 5 个短标签（护盾/克星/暴击/破盾/共振）与暂停菜单「本局搭配」8 组搭配：桌面与手机横屏均无横向溢出，搭配卡片可滚动到底（手机横屏 `scrollHeight 1101 / clientHeight 641`，滚动范围 460px，最后一项可见）。
+
 ## 2026-12-23 四季分支体验修复、动作手感、构筑扩展与模块拆分（R 批次）
 
 **更新类型：** 缺陷修复 / 平衡调整 / 操作手感 / 构筑扩展 / 可维护性 / 测试与文档

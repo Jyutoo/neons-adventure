@@ -420,10 +420,10 @@ body.touch-settings-open .touch-btn.layout-dragging, body.touch-settings-open .t
 .perk.recover { background-position: 100% 100%; }
 /* 新增构筑卡复用现有技能图集位置，保持图标风格一致。 */
 .perk.bubble { background-position: 33.33% 50%; }
-.perk.crit { background-position: 75% 0; }
-.perk.pierce { background-position: 50% 0; }
-.perk.bossbane { background-position: 0 50%; }
-.perk.resonance { background-position: 66.67% 50%; }
+.perk.crit { background-position: 0 0; }
+.perk.pierce { background-position: 33.33% 0; }
+.perk.bossbane { background-position: 0 100%; }
+.perk.resonance { background-position: 66.67% 0; }
 .upgrade-option {
   position: relative;
   align-items: center;
