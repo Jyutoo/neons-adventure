@@ -1,5 +1,16 @@
 # 优化记录
 
+## 2026-12-23 修复玩法选择弹窗「闯关模式」悬停变空白
+
+**更新类型：** 缺陷修复 / 悬停反馈优化 / 回归测试
+
+**改动内容：**
+- 根因：`menu.css` 中 `.mode-option:hover { background:#e8f1d9 }` 的 `background` 简写把 `background-image` 重置为 `none`、`background-size` 重置为 `auto`；后面的 `:hover` 只写回了 `background-color`，只有 `:last-child` 靠同权重后定义救回了「无尽模式」图，导致第一张「闯关模式」悬停变空白、第二张悬停丢失 `cover` 尺寸。
+- 修复：去掉 `.mode-option` 过渡与悬停规则里的 `background` 简写（改为 `background-color`）；两张风景卡的背景图与底部奶油渐变分别移入 `::before` / `::after` 伪元素层（`.mode-option` 设置 `isolation: isolate` 与 `overflow: hidden`），悬停时背景图独立平滑放大 `scale(1.08)`、卡片轻微上浮加深阴影，文字保持清晰不动；`prefers-reduced-motion` 下关闭放大位移。
+- 影响范围：仅首页「选择玩法」弹窗（`src/css/menu.css`）与 `tests/ui-polish.test.js` 新增一条防回归断言，不涉及任何玩法逻辑。
+
+**实际验证方式：** 无头 Chrome 真实派发 `mouseMoved` 到两张玩法卡中心，读取 `::before` 计算样式确认 `meadow.webp` / `moon.webp` 均保留 `cover` 且 `transform: matrix(1.08, 0, 0, 1.08, 0, 0)`，截图确认第一张卡画面与文字清晰；`node --check`、`node --test tests/*.test.js`、`node tools/browser-smoke.js` 全量通过。
+
 ## 2026-12-23 四季贴纸视觉统一美化与弹窗/横屏可读性修复
 
 **更新类型：** 界面美化 / 交互与可读性修复 / 素材补充 / 测试

@@ -122,3 +122,16 @@ test('贴纸主题层的按钮覆盖不抬高选择器权重，奶币数字与�
   const towerCss = read('css/styles.css');
   assert.match(towerCss, /\.unit-card\.cooling \.cooldown-text \{ display: grid; \}/);
 });
+
+test("首页玩法选择卡悬停不清空背景图，背景图由独立伪元素层承载放大", () => {
+  const menu = read("css/menu.css");
+  const hoverRules = [...menu.matchAll(/\.mode-option:hover\s*\{([^}]+)\}/g)].map(m => m[1]);
+  assert.ok(hoverRules.length >= 2, "存在 .mode-option:hover 规则");
+  for (const body of hoverRules) {
+    assert.ok(!/(?:^|;)\s*background\s*:/.test(body), ".mode-option:hover 不能使用 background 简写清空图片");
+    assert.ok(!body.includes("background-color: #e8f1d9"), "风景卡悬停不覆盖为纯绿色块");
+  }
+  assert.match(menu, /\.mode-option::before\s*\{[^}]*url\("\.\.\/assets\/chapters\/meadow\.webp"\) center \/ cover no-repeat/);
+  assert.match(menu, /\.mode-option:last-child::before\s*\{[^}]*moon\.webp/);
+  assert.ok(menu.includes('.mode-option:hover::before { transform: scale(1.08); }'), '悬停时背景伪元素放大 1.08 倍');
+});

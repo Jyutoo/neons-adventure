@@ -89,8 +89,8 @@ button:focus-visible,a:focus-visible { outline:3px solid #527b37; outline-offset
 .modal-close { position:absolute; top:14px; right:14px; width:34px; height:34px; border:0; border-radius:10px; background:#edf2e3; color:#526d43; font-size:24px; }
 .modal-close:hover { background:#dee9cc; }
 .mode-options { display:grid; gap:12px; }
-.mode-option { display:flex; flex-direction:column; gap:7px; padding:20px; border:1px solid #d5e1bf; border-radius:15px; background:#f0f6e6; text-decoration:none; transition:border-color .18s ease,background .18s ease; }
-.mode-option:hover { border-color:#7fa34f; background:#e8f1d9; }
+.mode-option { display:flex; flex-direction:column; gap:7px; padding:20px; border:1px solid #d5e1bf; border-radius:15px; background:#f0f6e6; text-decoration:none; transition:border-color .18s ease,background-color .18s ease; }
+.mode-option:hover { border-color:#7fa34f; background-color:#e8f1d9; }
 .mode-option strong { font-size:21px; }
 .mode-option span { color:var(--muted); font-size:13px; }
 .modal-card small { display:block; margin-top:20px; color:var(--muted); font-size:12px; line-height:1.8; }
@@ -138,15 +138,20 @@ html.landscape-mode .help-grid h3 { margin-bottom: 3px; font-size: 13px; }
 html.landscape-mode .help-grid p { font-size: 10px; line-height: 1.5; }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
-  .mode-card:hover, .mode-card:active, .mode-option:hover { transform:none; }
+  .mode-card:hover, .mode-card:active, .mode-option:hover, .mode-option:active { transform:none; }
+  .mode-option:hover::before { transform:none; }
 }
 
 #modeModal .modal-card { width: min(680px, 96%); text-align: center; }
 #modeModal .eyebrow { display: none; }
 #modeModal .mode-options { grid-template-columns: repeat(2, minmax(0,1fr)); }
-.mode-option { text-align: left; justify-content: end; min-height: 200px; padding: 18px; border: 2px solid #b9bf8c; background: linear-gradient(transparent 30%,#fff7d9 78%), url("../assets/chapters/meadow.webp") center / cover; }
-.mode-option:last-child { background-image: linear-gradient(transparent 30%,#fff7d9 78%), url("../assets/chapters/moon.webp"); }
-.mode-option:hover { border-color: #8e5b12; background-color: #fff9d4; box-shadow: 0 3px 0 #b47828; }
+.mode-option { position: relative; isolation: isolate; overflow: hidden; text-align: left; justify-content: end; min-height: 200px; padding: 18px; border: 2px solid #b9bf8c; background-color: #fff7d9; transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.mode-option::before { content: ""; position: absolute; inset: 0; z-index: -2; background: url("../assets/chapters/meadow.webp") center / cover no-repeat; transition: transform .38s cubic-bezier(.2,.7,.2,1); }
+.mode-option::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 24%, rgba(255,247,217,.88) 72%, #fff7d9 100%); pointer-events: none; }
+.mode-option:last-child::before { background-image: url("../assets/chapters/moon.webp"); }
+.mode-option:hover { border-color: #8e5b12; background-color: #fff7d9; box-shadow: 0 4px 0 #b47828, 0 10px 24px rgba(122,82,24,.16); transform: translateY(-2px); }
+.mode-option:hover::before { transform: scale(1.08); }
+.mode-option:active { transform: translateY(1px); box-shadow: 0 2px 0 #b47828; }
 .mode-option strong { font-size: 27px; color: #284631; }
 .mode-option span { font-size: 14px; color: #4d573b; }
 .modal-close { border-radius: 50%; border: 2px solid #7d3e1b; background: #dd653a; color: white; line-height: 1; }
