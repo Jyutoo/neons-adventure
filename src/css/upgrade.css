@@ -65,12 +65,14 @@ header {
 .milkcoin-display {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 13px;
-  border-radius: 10px;
-  background: #fff3bd;
-  color: var(--gold-ink);
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #efd37a;
+  background: linear-gradient(#fff9dc, #ffefb2);
+  color: #795b1d;
 }
+.milkcoin-display svg { width: 24px; height: 24px; color: #d99f24; }
 .header-stats strong { font-size: 21px; font-variant-numeric: tabular-nums; }
 
 .ghost-button {
@@ -90,11 +92,14 @@ header {
 .baby-showcase {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 10px 24px;
-  border: 1px solid #d3e1bc;
-  border-radius: 18px;
-  background: linear-gradient(100deg,#fff7d1, #fffde7 52%, #fffde777), url("../assets/chapters/boards.webp") top left / 202% 202%;
+  gap: 18px;
+  padding: 12px 24px;
+  border: 2px solid #e6d397;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 90% 18%, rgba(255, 219, 92, .34), transparent 42%),
+    linear-gradient(100deg, #fff8d8, #fffdf0 58%, #f4fae6);
+  box-shadow: 0 4px #c9b37540;
 }
 .baby-desc { margin: 0; color: var(--text-dim); font-size: 15px; line-height: 1.8; }
 
@@ -145,14 +150,30 @@ header {
   bottom: 8%;
   left: 50%;
   transform: translateX(-50%);
-  padding: 12px 20px;
-  background: #2f5128;
-  color: #fffff4;
-  border-radius: 20px;
-  font-weight: 700;
+  padding: 11px 22px;
+  background: linear-gradient(#fff8d8, #ffe48c);
+  color: #5c330d;
+  border: 2px solid #8a511c;
+  box-shadow: inset 0 0 0 2px #fffdf0, 0 6px 20px rgba(70,40,10,.24);
+  border-radius: 999px;
+  font: 400 20px var(--display);
+  letter-spacing: .04em;
   white-space: nowrap;
   pointer-events: none;
-  z-index: 4;
+  z-index: 40;
+  animation: purchaseToastIn .22s ease-out;
+}
+@keyframes purchaseToastIn {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes upgradeCardGlow {
+  0% { border-color: #e9a92b; box-shadow: 0 0 0 0 rgba(255,196,45,.85), 0 4px #c99c2e; }
+  70% { border-color: #e9a92b; box-shadow: 0 0 0 12px rgba(255,196,45,0), 0 4px #9aa270; }
+  100% { border-color: #b6c591; box-shadow: 0 0 0 0 rgba(255,196,45,0), 0 4px #9aa270; }
+}
+.upgrade-card.just-upgraded {
+  animation: upgradeCardGlow .7s ease-out;
 }
 
 .card-effects {
@@ -185,21 +206,33 @@ header {
 
 .card-action { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
 .upgrade-cost { color: var(--gold-ink); font-size: 14px; font-weight: 600; }
-.upgrade-button {
-  min-height: 38px;
-  padding: 8px 16px;
+.upgrade-button,
+.upgrade-shell .upgrade-button {
+  min-height: 40px;
+  height: auto;
+  padding: 6px 18px;
   flex-shrink: 0;
-  border: 1px solid #e6c153;
-  border-radius: 10px;
-  background: #ffe16b;
-  color: #69511d;
-  font-size: 13px;
-  font-weight: 800;
+  border: 1.5px solid #d49a2a;
+  border-radius: 12px;
+  background: linear-gradient(#fff092, #ffd34a);
+  box-shadow: inset 0 2px #fff9d2, 0 2px #b97a1d;
+  color: #5e300d;
+  font: 400 18px/1.15 var(--display);
+  letter-spacing: .03em;
+  text-shadow: none;
   cursor: pointer;
-  transition: background .18s ease;
+  transition: filter .16s ease, transform .12s ease;
 }
-.upgrade-button:hover:not(:disabled) { background: #ffda49; }
-.upgrade-button:disabled { border-color: #dce3cf; background: #e9edde; color: #6a775f; cursor: not-allowed; }
+.upgrade-shell .upgrade-button:hover:not(:disabled) { filter: brightness(1.04); transform: translateY(-1px); }
+.upgrade-shell .upgrade-button:disabled {
+  border: 1.5px solid #d4dcc8;
+  background: #eef1e6;
+  box-shadow: none;
+  color: #5d6c55;
+  transform: none;
+  filter: none;
+  cursor: not-allowed;
+}
 .card-locked, .card-maxed {
   margin-top: auto;
   min-height: 38px;
@@ -279,3 +312,26 @@ html.landscape-mode .card-locked, html.landscape-mode .card-maxed { min-height: 
 .effect-row strong { display: block; color: #366725; font-size: 16px; font-variant-numeric: tabular-nums; }
 .effect-row > span:last-child { flex: 1; }
 html.landscape-mode .effect-row strong { font-size: 12px; }
+
+/* 统一强化购买按钮的启用/禁用几何，避免切换时跳动；横屏标签守住可读下限 */
+.upgrade-card .upgrade-button:not(:disabled) {
+  min-height: 40px;
+  height: auto;
+  padding: 6px 18px;
+  border-radius: 12px;
+  font-size: 18px;
+  font-family: var(--display);
+}
+html.landscape-mode .upgrade-shell .upgrade-button { min-height: 34px; padding: 5px 12px; font-size: 16px; border-radius: 11px; }
+html.landscape-mode .upgrade-card .upgrade-button:not(:disabled) { min-height: 34px; padding: 5px 12px; font-size: 16px; border-radius: 11px; }
+html.landscape-mode .effect-mode { font-size: 10px; }
+html.landscape-mode .effect-row { font-size: 11px; }
+html.landscape-mode .effect-row strong { font-size: 13px; }
+html.landscape-mode .upgrade-cost { font-size: 11px; color: #6d4a16; }
+html.landscape-mode .char-name { font-size: 16px; }
+html.landscape-mode .level-label { font-size: 11px; color: #466f32; }
+html.landscape-mode .card-locked, html.landscape-mode .card-maxed { font-size: 11px; }
+html.landscape-mode .upgrade-cost small { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) {
+  .upgrade-card.just-upgraded, #purchaseStatus:not(:empty) { animation: none !important; }
+}

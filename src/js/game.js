@@ -683,14 +683,11 @@ function fitTowerBoard() {
 }
 
 function leaveToHome() {
-  // 中途离开不结算：局内奶黄直接清空，不写回存档。
+  // 中途离开不结算：局内奶黄直接清空，不写回存档；直接回主菜单，避免闪现内嵌选关大厅。
   progress = ProgressStore.load();
   stopBabyPerformances();
-  showHome();
   sound('select');
-  setTimeout(() => {
-    window.location.href = 'index.html';
-  }, 300);
+  window.location.href = 'index.html';
 }
 
 function nextChallengeLevel() {
@@ -1793,15 +1790,17 @@ function showResult(result) {
     ? `<div class="result-actions">
         ${isFinal ? '' : '<button class="primary-button" id="nextLevelButton">下一关<svg><use href="#i-play"></use></svg></button>'}
         <button class="${isFinal ? 'primary' : 'secondary'}-button" id="resultRetry">重玩本关</button>
-        <button class="ghost-button" id="resultHome">返回主页</button>
+        <button class="ghost-button" id="resultHome">返回主菜单</button>
       </div>`
     : `<div class="result-actions">
         <button class="primary-button" id="resultRetry">再试一次<svg><use href="#i-restart"></use></svg></button>
-        <button class="ghost-button" id="resultHome">返回主页</button>
+        <button class="ghost-button" id="resultHome">返回主菜单</button>
       </div>`;
   showModal(`
     <i class="reaction ${won ? 'victory' : 'defeat'}" aria-hidden="true"></i>
-    <span class="modal-kicker">${won ? '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars) : '本局结束'}</span>
+    ${won
+      ? `<div class="result-stars" aria-label="获得 ${result.stars} 星">${'<span class="lit">★</span>'.repeat(result.stars)}${'<span class="dim">★</span>'.repeat(3 - result.stars)}</div>`
+      : '<span class="modal-kicker">本局结束</span>'}
     <h2>${title}</h2>
     <p>${copy}</p>
     ${won ? `<div class="star-goals">${game.autoLaughs ? '○' : '★'} 无自动救场　${game.lostPlants ? '○' : '★'} 无角色阵亡</div>` : ''}
@@ -2104,7 +2103,7 @@ function showPauseModal() {
   showModal(`
     <i class="reaction rest" aria-hidden="true"></i><h2>游戏已暂停</h2>
     <p>${game.garden.label} · ${game.garden.hint}。${game.garden.cooldown ? '先取消选牌再点格子，冷却 ' + game.garden.cooldown + ' 秒。' : ''}</p>
-    <div class="result-actions"><button class="primary-button" id="resumeButton">继续游戏<svg><use href="#i-play"></use></svg></button><button class="ghost-button" id="pauseScout">每波阵容</button><button class="secondary-button" id="pauseRestart">重新开局</button><button class="ghost-button" id="pauseHome">返回主页</button></div>
+    <div class="result-actions"><button class="primary-button" id="resumeButton">继续游戏<svg><use href="#i-play"></use></svg></button><button class="ghost-button" id="pauseScout">每波阵容</button><button class="secondary-button" id="pauseRestart">重新开局</button><button class="ghost-button" id="pauseHome">返回主菜单</button></div>
     <button class="music-toggle" id="musicToggle" type="button"></button>
     <small>按空格或 Esc 也可以继续</small>`, 'compact', { onEscape: resumeGame });
   SeasonMusic.bind($('musicToggle'));
@@ -2136,8 +2135,8 @@ function requestHome() {
   pauseBabyPerformances();
   updatePauseButton();
   showModal(`
-    <span class="modal-kicker">返回主页</span><h2>离开当前关卡？</h2><p>离开后本局剩余奶黄会清空，且不发放通关奶币奖励。</p>
-    <div class="result-actions"><button class="secondary-button" id="leaveCancel">继续守护</button><button class="danger-button" id="leaveConfirm">返回主页</button></div>`, 'compact', { onEscape: resumeGame });
+    <span class="modal-kicker">返回主菜单</span><h2>离开当前关卡？</h2><p>离开后本局剩余奶黄会清空，且不发放通关奶币奖励。</p>
+    <div class="result-actions"><button class="secondary-button" id="leaveCancel">继续守护</button><button class="danger-button" id="leaveConfirm">返回主菜单</button></div>`, 'compact', { onEscape: resumeGame });
   $('leaveCancel').addEventListener('click', resumeGame);
   $('leaveConfirm').addEventListener('click', leaveToHome);
 }
@@ -2218,7 +2217,9 @@ function sound(name) {
 }
 
 function frame(now) {
-  const dt = Math.min((now - lastFrame) / 1000, .05);
+  // startLevel/重开会在两帧之间把 lastFrame 设为 performance.now()，而下一帧 rAF 的 now
+  // 是帧起始时间，可能略小于 lastFrame；dt 必须非负，避免 game.time 变负卡死首领技能计时。
+  const dt = Math.max(0, Math.min((now - lastFrame) / 1000, .05));
   lastFrame = now;
   if (game.state === 'running') {
     update(dt * game.speed);

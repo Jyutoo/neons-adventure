@@ -29,9 +29,11 @@ body.touch-ui.touch-settings-open .touch-controls { display: block; z-index: 85;
 .touch-btn, .touch-joystick { position: absolute; left: var(--ctrl-x, 50%); top: var(--ctrl-y, 50%); transform: translate(-50%, -50%); }
 .touch-btn { width: var(--ctrl-w, 80px); height: var(--ctrl-h, 80px); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; border: 1px solid rgba(255,255,255,.78); border-radius: 50%; padding: 0; display: grid; place-items: center; background: rgba(255,255,243,.88); color: #2f5a35; font-size: var(--ctrl-font, 16px); font-weight: 900; line-height: 1; box-shadow: 0 4px 12px rgba(35,65,30,.18); opacity: var(--ctrl-opacity, .9); transition: transform .08s ease, background .08s ease, border-color .08s ease, opacity .08s ease; }
 body:not(.touch-settings-open) .touch-btn:active, body:not(.touch-settings-open) .touch-btn.pressed { transform: translate(-50%, -50%) scale(.94); background: #ffe16b; border-color: #e8c14b; color: #4a3a12; opacity: 1; }
-.touch-btn[data-touch="Dash"] { background: rgba(236,247,229,.88); }
+.touch-btn[data-touch="Dash"] { background: rgba(236,247,229,.92); }
+.touch-btn[data-touch="Jump"] { background: rgba(255,247,220,.94); border-color: #e9c969; }
+.touch-btn.touch-dir { color: #2e5b34; font-size: calc(var(--ctrl-font, 16px) * 1.3); text-shadow: 0 1px 0 #fff; }
 .touch-btn[data-touch="KeyJ"] { background: rgba(255,225,107,.92); border-color: #f0cf61; color: #4a3a12; }
-.touch-btn[data-touch="KeyL"] { background: rgba(226,248,242,.9); }
+.touch-btn[data-touch="KeyL"] { background: rgba(226,248,242,.92); }
 body.touch-ui .skill-row { display: none; }
 
 /* 虚拟摇杆：与方向键二选一，左右拖动控制移动，与其它按钮各自独立定位 */
@@ -236,16 +238,16 @@ body.overlay-open #weather i { animation-play-state: paused; }
 @keyframes dustFade { from { opacity: .9; transform: translate(-50%, -50%) scale(.7); } to { opacity: 0; transform: translate(-50%, -50%) scale(1.15); } }
 @keyframes soundFade { from { opacity: .95; transform: translate(-50%, -50%) scaleX(.7); } to { opacity: 0; transform: translate(-50%, -50%) scaleX(1.25); } }
 
-.wave-announce { position: absolute; left: 50%; top: 32%; z-index: 14; transform: translateX(-50%); font-size: 44px; font-weight: 900; color: #fff; text-shadow: 0 4px 0 rgba(53,85,48,.35); animation: waveIn 1.6s ease forwards; pointer-events: none; }
+.wave-announce { position: absolute; left: 50%; top: 32%; z-index: 14; transform: translateX(-50%); font: 400 46px/1.15 var(--display); letter-spacing: .06em; color: #fff7c4; text-shadow: 0 3px 0 #7c4219, 0 6px 14px rgba(64,35,12,.32); animation: waveIn 1.6s ease forwards; pointer-events: none; white-space: nowrap; }
 @keyframes waveIn { 0% { opacity: 0; transform: translate(-50%, 12px) scale(.9); } 18%, 72% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -18px) scale(1.04); } }
 
 .boss-bar { display: none; margin: 10px auto 0; width: 520px; padding: 8px 12px; border-radius: 14px; background: rgba(255,255,243,.95); color: #9c4032; font-size: 12px; font-weight: 800; text-align: left; box-shadow: 0 4px 16px rgba(59,89,30,.1); text-shadow: none; }
 .boss-bar.visible { display: block; }
-.boss-track { position: relative; margin-top: 6px; height: 12px; border-radius: 999px; background: #efddd0; overflow: hidden; }
+.boss-track { position: relative; margin-top: 6px; height: 15px; border-radius: 999px; background: #efddd0; overflow: hidden; }
 #wardFill {
-  position: absolute; inset: 0 auto auto 0; width: 0; height: 48%;
-  background: linear-gradient(180deg, #acf5ff, #259fc7 75%, #137391 76%);
-  border-radius: inherit;
+  position: absolute; inset: auto 0 0 0; width: 0; height: 5px;
+  background: linear-gradient(90deg, #6ce0ff, #1c8fc4);
+  border-radius: 0 0 999px 999px; box-shadow: 0 0 0 1px rgba(255,255,255,.45);
 }
 .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff7a4d, #c22c2c); transition: width .12s linear; }
 .enemy.boss { z-index: 2; }
@@ -415,15 +417,15 @@ body.touch-settings-open .touch-btn.layout-dragging, body.touch-settings-open .t
 .perk.vamp { background-position: 66.67% 50%; }
 .perk.doublejump { background-position: 100% 50%; }
 .perk.airdive { background-position: 0 100%; }
-.perk.dashmaster { background-position: 32% 100%; }
+.perk.dashmaster { background-position: 33.33% 100%; }
 .perk.combomaster { background-position: 66.67% 100%; }
 .perk.recover { background-position: 100% 100%; }
-/* 新增构筑卡复用现有技能图集位置，保持图标风格一致。 */
-.perk.bubble { background-position: 33.33% 50%; }
-.perk.crit { background-position: 0 0; }
-.perk.pierce { background-position: 33.33% 0; }
-.perk.bossbane { background-position: 0 100%; }
-.perk.resonance { background-position: 66.67% 0; }
+/* 新增构筑卡使用独立 3×2 贴纸图集，与奶瓶/拳套/木槌/喇叭等基础图标一一区分。 */
+.perk.bubble { background: url("../assets/ui/skills-extra.webp") 0% 0% / 300% 200% no-repeat; }
+.perk.crit { background: url("../assets/ui/skills-extra.webp") 50% 0% / 300% 200% no-repeat; }
+.perk.pierce { background: url("../assets/ui/skills-extra.webp") 100% 0% / 300% 200% no-repeat; }
+.perk.bossbane { background: url("../assets/ui/skills-extra.webp") 0% 100% / 300% 200% no-repeat; }
+.perk.resonance { background: url("../assets/ui/skills-extra.webp") 50% 100% / 300% 200% no-repeat; }
 .upgrade-option {
   position: relative;
   align-items: center;
@@ -562,7 +564,7 @@ body:not(.touch-settings-open) .touch-btn[data-cd]:not([data-cd=""])::after {
 }
 .stage { box-shadow: 0 0 28px #35281a66; }
 body:not(.touch-settings-open) .touch-controls :is(.touch-btn,.touch-joystick).over-player {
-  opacity: min(.43, var(--ctrl-opacity));
+  opacity: min(.78, var(--ctrl-opacity));
 }
 .hud-center .boss-bar { width: 420px; margin-top: 18px; }
 
@@ -773,3 +775,75 @@ html.landscape-mode .trial-card { width: 800px; padding: 24px 36px; }
 html.landscape-mode .trial-card p { font-size: 21px; margin-bottom: 12px; }
 html.landscape-mode .trial-card h2 { margin: 5px 0; }
 html.landscape-mode .trial-card .trial-emblem { width: 85px; }
+
+/* ---------- 四季贴纸统一层：横版玩法说明（弹性高度、表头与底部按钮常驻、内容区独立滚动） ---------- */
+.result-card.help-card {
+  position: relative;
+  width: min(960px, 92%);
+  max-height: calc(100% - 28px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  text-align: left;
+  padding: 22px 30px 18px;
+}
+.result-card.help-card .help-head { flex: 0 0 auto; text-align: center; padding: 0 40px; }
+.result-card.help-card .help-head .eyebrow { display: block; margin-bottom: 2px; font-size: 13px; }
+.result-card.help-card .help-head h2 { margin: 2px 0 10px; font-size: 32px; }
+.help-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #7d3e1b;
+  background: #dd653a;
+  color: #fffdf2;
+  font: 700 25px/1 "PingFang SC", "Microsoft YaHei", sans-serif;
+  cursor: pointer;
+  box-shadow: 0 2px #8f3f1d;
+  transition: transform .14s ease, background .14s ease;
+}
+.help-close:hover { background: #bf4a21; transform: scale(1.05); }
+.help-close:active { transform: translateY(1px); }
+.help-close:focus-visible { outline: 3px solid #ffdc52; outline-offset: 3px; }
+.help-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 2px 4px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #a1bf7a transparent;
+}
+.help-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.help-sections section { padding: 11px 14px; border-radius: 16px; background: #f5f8ea; border: 1px solid #d8e5c0; }
+.help-sections h3 { margin: 0 0 5px; font: 400 20px/1.2 var(--display); color: #2d5b32; letter-spacing: .03em; }
+.help-sections p { margin: 0; font-size: 16px; line-height: 1.6; color: #3b5234; }
+.result-card.help-card .help-footer { flex: 0 0 auto; margin-top: 12px; }
+
+html.landscape-mode .result-card.help-card {
+  width: min(1120px, 94%);
+  max-height: calc(100% - 20px);
+  padding: 14px 24px 12px;
+}
+html.landscape-mode .result-card.help-card .help-head h2 { font-size: 30px; margin-bottom: 8px; }
+html.landscape-mode .help-sections { gap: 9px; }
+html.landscape-mode .help-sections section { padding: 9px 12px; border-radius: 14px; }
+html.landscape-mode .help-sections h3 { font-size: 23px; margin-bottom: 4px; }
+html.landscape-mode .help-sections p { font-size: 21px; line-height: 1.48; }
+html.landscape-mode .result-card.help-card .help-footer > * { min-height: 46px; font-size: 24px; }
+html.landscape-mode .help-close { width: 38px; height: 38px; top: 10px; right: 12px; font-size: 26px; }
+
+@keyframes overlayCardIn {
+  from { opacity: 0; transform: translateY(10px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+.overlay.visible > .result-card, .overlay.visible > .upgrade-card {
+  animation: overlayCardIn .2s ease-out;
+}

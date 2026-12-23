@@ -1,4 +1,5 @@
-/* Shared lettering and material palette for the courtyard. */
+/* theme.css — 全站共享“四季贴纸”设计层（在所有页面基础样式之后加载）。
+   统一奶油纸面、焦糖棕描边、蜂蜜金主按钮、快乐体标题与可读字号/对比度。 */
 @font-face {
   font-family: "ZCOOL KuaiLe";
   src: url("../assets/ui/zcool-kuaile.woff2") format("woff2");
@@ -7,16 +8,23 @@
 :root {
   --display: "ZCOOL KuaiLe", "Microsoft YaHei", "PingFang SC", sans-serif;
   --paper: #fffbee;
+  --paper-soft: #fffdf6;
+  --paper-inner: #f4f8e8;
   --forest: #224529;
+  --ink: #254d2c;
+  --ink-soft: #485f40;
   --honey: #ffdc52;
   --caramel: #834314;
   --chestnut: #63401e;
+  --sticker-line: #704221;
+  --gold-line: #d6992b;
 }
+
 body { font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
 button, input { font-family: inherit; }
 button, a { touch-action: manipulation; }
 
-/* The title screen, both battle modes and the shop share this sticker sheet. */
+/* 共享表情贴纸 */
 .reaction {
   display: block;
   margin: 0 auto 6px;
@@ -28,94 +36,175 @@ button, a { touch-action: manipulation; }
 .reaction.defeat { background-position: 100% 0; }
 .reaction.rest { background-position: 0 100%; }
 .reaction.shop { background-position: 100% 100%; }
-:is(.modal,.overlay) { background: rgba(23,42,34,.57); backdrop-filter: none; }
+
+/* 弹窗与结算卡片：统一奶油纸面 + 棕色立体贴纸框 */
+:is(.modal, .overlay) { background: rgba(23, 42, 34, .56); backdrop-filter: none; }
 :is(.modal-card, .result-card, .overlay .upgrade-card) {
-  background: linear-gradient(165deg,#fffef4 25%,#fff4d9);
+  background: linear-gradient(165deg, #fffef4 25%, #fff4d9);
   border: 3px solid #704221;
-  border-radius: 32px;
+  border-radius: 28px;
   box-shadow: inset 0 0 0 4px #fffef6, inset 0 0 0 6px #ecc893, 0 6px #835431, 0 18px 44px #23180155;
 }
-:is(.modal-card,.result-card,.overlay .upgrade-card) h2,
-.header-info h1, .home-section-head h2, .home-brand h1,
+:is(.modal-card, .result-card, .overlay .upgrade-card) h2,
+.header-info h1, .home-section-head h2, .home-brand h1, .topbar .brand h1,
 .level-preview h3, .preview-title strong, .level-title, .mode-option strong,
-.char-name, .upgrade-option strong {
+.char-name, .upgrade-option strong, .node-title {
   font-family: var(--display);
   font-weight: 400;
-  -webkit-text-stroke: .02em;
   letter-spacing: .025em;
 }
-.modal-card.compact h2, .modal-card h2, .result-card h2 { font-size: 34px; line-height: 1.13; }
-.modal-card > p, .result-card > p { color: #48583c; font-size: 15px; line-height: 1.65; }
-.result-card { width: min(610px, 92%); }
-.result-actions { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
-.result-actions > *, .level-preview .primary-button, .upgrade-button:not(:disabled) {
+.modal-card.compact h2, .modal-card h2, .result-card h2 { font-size: 34px; line-height: 1.15; }
+.modal-card > p, .result-card > p { color: #465b3d; font-size: 15px; line-height: 1.65; }
+
+/* ---------- 三档按钮体系 ----------
+   主按钮：蜂蜜金渐变立体贴纸；次按钮：奶油/浅绿实体描边按钮；危险：暖红贴纸。
+   下划线只保留给个别弱提示，不再出现在主操作区。 */
+.primary-button:where(:not(.ghost)), .level-preview .home-start-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: .42em;
   text-decoration: none;
   line-height: 1.15;
   white-space: nowrap;
   font-family: var(--display);
   font-weight: 400;
-  transition: transform .14s, filter .14s;
-}
-.result-actions .primary-button:not(.ghost), .level-preview .primary-button, .upgrade-button:not(:disabled) {
   color: #5e300d;
   background: linear-gradient(#fff39b, #ffdc4d 44%, #ffbc2c);
   border: 2px solid #895016;
+  border-radius: 22px;
   box-shadow: inset 0 3px 0 #fff7cc, inset 0 -3px 0 #ed971f, 0 3px #8c531b;
   text-shadow: 0 1px #fff5bc;
-  border-radius: 24px 26px 23px 25px;
-  font-size: 22px;
-  min-width: 0;
   height: auto;
   min-height: 48px;
-  padding: .46em 1.08em;
+  padding: .44em 1.08em;
+  font-size: 21px;
+  cursor: pointer;
+  transition: transform .14s ease, filter .14s ease;
 }
-.result-actions .secondary-button, .result-actions .primary-button.ghost {
-  color: #36592a;
-  background: #edf5d4;
-  border: 2px solid #88a262;
-  border-radius: 18px;
-  box-shadow: 0 2px #819655;
-  font-size: 18px;
-  height: auto;
-  min-height: 43px;
-  padding: .5em .85em;
-}
-.result-actions .ghost-button, .result-actions a.primary-button.ghost, #pauseHelp {
-  min-height: 42px;
-  height: auto;
-  font-size: 17px;
-  padding: .5em;
-  color: #445f36;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  text-decoration: underline;
-  text-underline-offset: .28em;
-}
-.result-actions .danger-button { font-size: 18px; }
-.result-actions > :hover, .upgrade-button:not(:disabled):hover, .level-preview .primary-button:hover {
+.primary-button:where(:not(.ghost)):hover, .level-preview .home-start-button:where(:not(:disabled)):hover {
   transform: translateY(-2px);
-  filter: brightness(1.045) saturate(1.18);
+  filter: brightness(1.04) saturate(1.12);
 }
-.result-actions > :active, .upgrade-button:not(:disabled):active, .level-preview .primary-button:active { transform: translateY(2px); }
-.modal-card > small, .result-card > small { display: block; font-size: 13px; margin-top: 16px; color: #5e6953; }
-.result-actions:has(#resumeButton) { display: grid; grid-template-columns: repeat(2, auto); gap: 12px 18px; }
-.result-actions #resumeButton { grid-column: 1/-1; min-width: 220px; justify-self: center; }
-.result-actions:has(#pauseHelp) { grid-template-columns: repeat(3, auto); }
-html.landscape-mode .modal-card .reaction { width: 66px; margin-bottom: 0; }
-html.landscape-mode .modal-card .result-actions { gap: 8px; margin-top: 10px; }
-html.landscape-mode .modal-card .result-actions > * { font-size: 16px; min-height: 36px; padding: 6px 12px; }
-html.landscape-mode .level-preview .primary-button { min-height: 36px; padding: 7px 16px; font-size: 17px; }
-html.landscape-mode .result-card .result-actions > * { min-height: 60px; font-size: 25px; }
-html.landscape-mode .result-card .result-actions .primary-button:not(.ghost) { font-size: 30px; }
-@media (prefers-reduced-motion: reduce) {
-  .result-actions > :hover, .upgrade-button:not(:disabled):hover, .level-preview .primary-button:hover { transform: none; }
+.primary-button:where(:not(.ghost)):active, .level-preview .home-start-button:where(:not(:disabled)):active {
+  transform: translateY(2px);
+}
+.primary-button svg, .level-preview .home-start-button svg { width: .95em; height: .95em; flex: 0 0 auto; }
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 11px 12px;
+  margin-top: 18px;
+}
+.result-actions > *, #pauseHelp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  text-decoration: none;
+  line-height: 1.15;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-weight: 400;
+  transition: transform .14s ease, filter .14s ease;
+  margin-left: 0;
+}
+.result-actions .secondary-button,
+.result-actions .primary-button.ghost,
+.result-actions .ghost-button,
+.result-actions #pauseHelp {
+  height: auto;
+  min-height: 44px;
+  padding: .48em .95em;
+  color: #2f552c;
+  background: linear-gradient(#fcfff2, #eaf4d2);
+  border: 2px solid #94b06e;
+  border-radius: 18px;
+  box-shadow: 0 3px #88a360, inset 0 2px 0 rgba(255,255,255,.8);
+  font-size: 18px;
+  text-shadow: none;
+  text-decoration: none;
+  cursor: pointer;
+}
+.result-actions .danger-button {
+  height: auto;
+  min-height: 44px;
+  padding: .46em 1em;
+  color: #fffaf0;
+  background: linear-gradient(#e67158, #c94b35);
+  border: 2px solid #8d2c1b;
+  border-radius: 18px;
+  box-shadow: 0 3px #932f1c, inset 0 2px #ff9d84;
+  font-size: 18px;
+  text-shadow: none;
+  text-decoration: none;
+}
+.result-actions .secondary-button:hover,
+.result-actions .primary-button.ghost:hover,
+.result-actions .ghost-button:hover { transform: translateY(-2px); filter: brightness(1.03); }
+.result-actions .secondary-button:active,
+.result-actions .ghost-button:active { transform: translateY(2px); }
+.result-actions .primary-button.ghost:disabled, .result-actions #trialRest:disabled {
+  background: #eef0e3;
+  color: #67745d;
+  border-color: #c6d0b3;
+  box-shadow: none;
+  transform: none;
+  filter: none;
 }
 
-/* Navigation and helpers have a lighter footprint than play actions. */
+/* 暂停菜单固定为“继续”通栏 + 三个次按钮等宽一行 */
+.result-actions:has(#resumeButton) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+  gap: 11px 12px;
+}
+.result-actions #resumeButton { grid-column: 1 / -1; width: 100%; }
+.result-actions:has(#resumeButton) > .secondary-button,
+.result-actions:has(#resumeButton) > .ghost-button,
+.result-actions:has(#resumeButton) > .primary-button.ghost { width: 100%; }
+
+.music-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 14px;
+  margin: 12px auto 0;
+  border: 1.5px solid #c8d9a8;
+  border-radius: 999px;
+  background: #f2f7e4;
+  font: 400 15px var(--display);
+  color: #53694c;
+  cursor: pointer;
+  text-decoration: none;
+}
+.music-toggle:hover { background: #e7f0d3; }
+.music-toggle[aria-pressed="true"] { color: #245c2c; background: #e4f2cc; border-color: #9dbd77; }
+.modal-card > small, .result-card > small { display: block; font-size: 12px; margin-top: 10px; color: #5b674f; }
+
+/* 结果卡片里的金色星星与星级目标 */
+.result-stars { display: flex; justify-content: center; align-items: center; gap: 7px; margin-top: 2px; line-height: 1; }
+.result-stars .lit { color: #f7b51e; font-size: 40px; text-shadow: 0 2px 0 #9a5a12, 0 4px 8px rgba(140,80,10,.2); }
+.result-stars .dim { color: #e3d9bc; font-size: 34px; text-shadow: 0 1px 0 #fff; }
+.star-goals {
+  display: inline-block;
+  margin: 10px auto 2px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #fff4d2;
+  border: 1px solid #ecd08a;
+  color: #7c4511;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* 返回与轻量导航按钮 */
 .home-actions .back-to-menu, #backButton {
   display: inline-flex;
   align-items: center;
@@ -124,13 +213,14 @@ html.landscape-mode .result-card .result-actions .primary-button:not(.ghost) { f
   padding: .5em .95em;
   min-height: 40px;
   height: auto;
-  color: #30562b;
-  font: 18px/1.12 var(--display);
+  color: #2f532b;
+  font: 400 18px/1.12 var(--display);
   text-decoration: none;
   background: #eef5db;
   border: 2px solid #a2ba7c;
   border-radius: 22px;
   box-shadow: 0 2px #98aa6d;
+  cursor: pointer;
 }
 .home-actions .back-to-menu::before, #backButton::before {
   content: "";
@@ -140,43 +230,171 @@ html.landscape-mode .result-card .result-actions .primary-button:not(.ghost) { f
   border-left: .13em solid;
   border-top: .13em solid;
 }
-#resetProgressButton { border: none; background: none; text-decoration: underline; text-underline-offset: 4px; color: #93533d; font-size: 13px; }
+#resetProgressButton {
+  border: 1.5px solid #e3c3b5;
+  background: rgba(255,255,255,.72);
+  border-radius: 999px;
+  padding: 6px 11px;
+  color: #8e4330;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
 .level-preview #homeStartButton:disabled {
-  background: #e4e8d8;
-  color: #5b6848;
-  border: 2px solid #acb497;
+  background: #e8eadb;
+  color: #59654a;
+  border: 2px solid #b7bea4;
   box-shadow: none;
   cursor: not-allowed;
   transform: none;
   filter: none;
+  text-shadow: none;
 }
 .level-preview #homeStartButton:disabled svg { display: none; }
+
 .header-info h1, .home-brand h1 { font-size: 32px; }
 .home-actions { align-items: center; }
 .home-header, .level-select-shell header, .upgrade-shell header {
-  background: var(--paper);
+  background: var(--paper-soft);
   border: 2px solid #dcc596;
-  box-shadow: inset 0 0 0 3px white, 0 3px #a68b5966;
+  box-shadow: inset 0 0 0 3px #fff, 0 4px #a68b5940;
 }
-.result-actions:has(#pauseScout) { grid-template-columns: repeat(3, auto); }
-html.landscape-mode :is(#backButton, .home-actions .back-to-menu) { min-height: 32px; font-size: 14px; padding: 5px 10px; }
-html.landscape-mode #resetProgressButton { font-size: 12px; }
 
-.star-goals { font-size: 14px; color: #844913; font-weight: 700; margin: .5em 0; }
-html.landscape-mode .star-goals { font-size: 12px; margin: .2em 0; }
+/* 两个模式统一的关卡选中态：暖金高亮底 + 琥珀描边，文字保持深绿高对比 */
+.level-track .level-node.selected,
+.level-card.selected {
+  background: linear-gradient(#fff9e0, #ffefb8);
+  border: 2px solid var(--gold-line);
+  box-shadow: 0 3px 0 #d5a346, inset 0 2px 0 #fffdf2;
+  color: var(--ink);
+}
+.level-track .level-node.selected.locked {
+  background: #f7ecd4;
+  border-color: #b78a4a;
+  box-shadow: inset 0 -3px #e9d0a5;
+}
+.level-track .level-node.selected .node-title,
+.level-track .level-node.selected .node-status,
+.level-card.selected .level-number,
+.level-card.selected .level-title,
+.level-card.selected .level-name { color: #4c541c; }
+.level-card.selected .level-stars { color: #d47f0c; }
+.level-card.selected.boss-tag, .level-card.selected .boss-tag { background: #f2a93b; color: #4f2707; }
 
-.music-toggle {
-  display: inline-block;
-  padding: 6px 12px;
-  margin: 8px 0 0;
-  border: 0;
-  background: transparent;
-  font-size: 15px;
-  font-weight: 700;
-  color: #53694c;
+/* 首页弹窗内的关闭按钮统一贴纸圆钮 */
+.modal-close {
+  border-radius: 50%;
+  border: 2px solid #7d3e1b;
+  background: #dd653a;
+  color: #fff;
+  line-height: 1;
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
-.music-toggle[aria-pressed="true"] { color: #215e31; }
-html.landscape-mode .music-toggle { margin: 0; font-size: 13px; }
+.modal-close:hover { background: #bf4a21; }
+
+/* 辅助与次级文字对比度收敛到可读范围（>= 4.5:1） */
+.eyebrow, .track-range, .home-section-head p, .card-role, .detail-title span,
+.unit-detail p, .preview-action small, .home-tips, .roster-copy span, .roster-tip,
+.home-footer, .progress-chip, .footer-hints, .zombie-legend, .preview-desc {
+  color: var(--ink-soft);
+}
+.preview-tags span, .enemy-chip, .node-index { color: #4d6643; }
+.node-reward { color: #7d5712; }
+.unlock-requirement { color: #495d3f; background: #e4ecda; }
+
+/* 手机横屏紧凑字号：不被早期 8–9px 规则压垮 */
+html.landscape-mode .modal-card .result-actions { gap: 8px; margin-top: 10px; }
+html.landscape-mode .modal-card .result-actions > * { font-size: 15px; min-height: 36px; padding: 6px 11px; }
+html.landscape-mode .modal-card .result-stars { margin: 2px 0; }
+html.landscape-mode .modal-card .result-stars .lit { font-size: 26px; }
+html.landscape-mode .modal-card .result-stars .dim { font-size: 22px; }
+html.landscape-mode .level-preview .home-start-button { min-height: 38px; padding: 6px 16px; font-size: 15px; border-radius: 16px; }
+html.landscape-mode #backButton, html.landscape-mode .home-actions .back-to-menu { min-height: 32px; font-size: 14px; padding: 5px 10px; }
+html.landscape-mode #resetProgressButton { font-size: 12px; padding: 4px 9px; }
+html.landscape-mode .music-toggle { margin: 6px auto 0; font-size: 14px; padding: 3px 12px; }
+html.landscape-mode .star-goals { font-size: 12px; margin: 4px auto 0; padding: 3px 10px; }
+
+html.landscape-mode .unit-card .card-name { font-size: 11px; }
+html.landscape-mode .unit-card .card-cost { font-size: 10px; margin-top: 1px; }
+html.landscape-mode .level-track .node-title { font-size: 14px; }
+html.landscape-mode .node-status, html.landscape-mode .node-reward { font-size: 10px; }
+html.landscape-mode .track-range { font-size: 10px; }
+html.landscape-mode .progress-chip { font-size: 10px; }
+html.landscape-mode .preview-tags span { font-size: 10px; }
+html.landscape-mode .level-node.boss-tag, html.landscape-mode .node-boss { font-size: 10px; padding: 1px 5px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .primary-button:where(:not(.ghost)):hover, .level-preview .home-start-button:hover, .result-actions > :hover {
+    transform: none !important;
+  }
+}
+
+/* ---------- 细节精修补丁：数字字形、圆形翻页钮、金色星级与冷却角标 ---------- */
+/* 快乐体的 0 带斜杠，货币余额单独使用无衬线粗体 + 等宽数字，避免显示成 Ø */
+.milkcoin-balance strong[data-milkcoin-balance], #milkCoinBalance, #homeMilkCoin {
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  -webkit-text-stroke: 0;
+}
+
+/* 关卡轨道左右翻页：居中圆钮，不再被 flex stretch 拉成细高白条 */
+.level-track-wrap .track-arrow {
+  align-self: center;
+  flex: 0 0 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #c7d9ab;
+  background: #fcfff4;
+  color: #3f6a35;
+  font-size: 24px;
+  line-height: 1;
+  box-shadow: 0 2px 0 #b5c996;
+}
+.level-track-wrap .track-arrow:hover:not(:disabled) { background: #f1f8df; transform: translateY(-1px); }
+.level-track-wrap .track-arrow:disabled { opacity: .38; box-shadow: none; }
+html.landscape-mode .level-track-wrap .track-arrow {
+  flex: 0 0 30px;
+  height: 30px;
+  min-height: 30px;
+  font-size: 19px;
+  border-width: 1.5px;
+}
+
+.level-stars { color: #f2ab18; text-shadow: 0 1px 0 #9c6410, 0 0 3px rgba(255,248,205,.85); }
+.level-card.selected .level-stars { color: #e5940b; }
+
+/* 塔防冷却倒计时：左上角头像区圆润胶囊角标，避开右侧卡名与价格，数字不用斜杠零字体 */
+.unit-card .cooldown-text {
+  left: 4px;
+  right: auto;
+  top: 4px;
+  bottom: auto;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(34, 62, 36, .92);
+  color: #fff9d6;
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25);
+}
+html.landscape-mode .unit-card .cooldown-text {
+  left: 2px;
+  right: auto;
+  top: 2px;
+  min-width: 19px;
+  height: 17px;
+  padding: 0 3px;
+  font-size: 11px;
+}

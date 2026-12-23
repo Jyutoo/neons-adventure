@@ -105,6 +105,7 @@ header {
 .level-card {
   position: relative;
   flex: 1 0 140px;
+  max-width: 230px;
   min-width: 0;
   min-height: 104px;
   padding: 12px 16px;
@@ -124,11 +125,10 @@ header {
 .level-card:hover:not(.locked) { transform: translateY(-3px); border-color: #7ba44f; }
 .level-card.available { background: #edf6df; }
 .level-card.cleared { background: #e0efd1; border-color: #adca8f; }
-.level-card.cleared::after { content: "\2713"; position: absolute; top: 10px; right: 13px; color: #497b36; font-size: 17px; font-weight: 900; }
-.level-card.locked { background: #f0f1e6; border-color: #e0e4d5; color: #6f7b64; cursor: pointer; }
-.level-card.locked::after { content: "\1F512"; position: absolute; top: 12px; right: 12px; font-size: 12px; opacity: .65; }
-.level-card.selected { background: #6b984b; border-color: #477a36; color: #fffef0; box-shadow: 0 4px 10px rgba(67, 106, 37, .14); }
-.level-card.selected::after { color: #fff3a9; }
+.level-stars { position: absolute; top: 10px; right: 12px; font-size: 14px; line-height: 1; letter-spacing: 0; color: #e29614; text-shadow: 0 1px 0 #fffdf0; }
+.level-lock-icon { position: absolute; top: 9px; right: 11px; width: 18px; height: 18px; color: #7f876f; display: grid; place-items: center; }
+.level-lock-icon svg { width: 18px; height: 18px; }
+.level-card.locked { background: #f0f1e6; border-color: #e0e4d5; color: #5e6956; cursor: pointer; }
 .level-number { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #64844f; }
 .level-name { font-weight: 600; font-size: 12px; }
 .level-title { font-size: 22px; font-weight: 800; white-space: nowrap; }
@@ -286,7 +286,7 @@ html.landscape-mode .header-info { flex: 1; min-width: max-content; }
 html.landscape-mode .header-info h1 { font-size: 18px; }
 html.landscape-mode .header-stats { flex: 0 1 auto; order: 0; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; padding-top: 0; border-top: 0; font-size: 10px; }
 html.landscape-mode .ghost-button { min-height: 30px; padding: 5px 9px; font-size: 11px; border-radius: 9px; }
-html.landscape-mode .unlock-guidance { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 10px; padding: 4px 10px; border-radius: 10px; font-size: 10px; line-height: 1.35; }
+html.landscape-mode .unlock-guidance { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 10px; padding: 4px 10px; border-radius: 10px; font-size: 11px; line-height: 1.35; }
 html.landscape-mode .unlock-guidance p { margin: 0; }
 html.landscape-mode .unlock-guidance a { white-space: nowrap; }
 html.landscape-mode .level-track-wrap { margin-top: 0; gap: 5px; }
@@ -294,12 +294,13 @@ html.landscape-mode .track-arrow { flex: 0 0 30px; min-height: 30px; border-radi
 html.landscape-mode .level-track-shell { padding: 5px 8px 4px; border-radius: 12px; }
 html.landscape-mode .track-range { margin: 0 2px 3px; font-size: 9px; }
 html.landscape-mode .level-track { gap: 6px; padding: 1px 1px 4px; }
-html.landscape-mode .level-card { flex: 1 0 min(94px, calc((100% - 24px) / 5)); min-height: 62px; padding: 5px 8px; gap: 3px; border-radius: 10px; }
-html.landscape-mode .level-number { font-size: 9px; letter-spacing: 1px; }
-html.landscape-mode .level-title { font-size: 15px; }
-html.landscape-mode .boss-tag { bottom: 4px; right: 4px; padding: 1px 4px; font-size: 8px; }
-html.landscape-mode .level-card.cleared::after { top: 4px; right: 7px; font-size: 12px; }
-html.landscape-mode .level-card.locked::after { top: 4px; right: 6px; font-size: 10px; }
+  html.landscape-mode .level-card { flex: 1 0 min(94px, calc((100% - 24px) / 5)); max-width: 150px; min-height: 64px; padding: 5px 8px; gap: 3px; border-radius: 10px; }
+  html.landscape-mode .level-number { font-size: 10px; letter-spacing: .5px; }
+  html.landscape-mode .level-title { font-size: 15px; }
+  html.landscape-mode .boss-tag { bottom: 4px; right: 4px; padding: 1px 5px; font-size: 10px; }
+  html.landscape-mode .level-stars { top: 6px; right: 7px; font-size: 11px; }
+  html.landscape-mode .level-lock-icon { top: 5px; right: 6px; width: 14px; height: 14px; }
+  html.landscape-mode .level-lock-icon svg { width: 14px; height: 14px; }
 html.landscape-mode .level-preview { min-height: clamp(114px, calc(var(--vl-height) - 257px), 240px); padding: 6px 16px; gap: 8px; border-radius: 12px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 html.landscape-mode .preview-kicker { margin-bottom: 3px; padding: 2px 6px; font-size: 11px; }
 html.landscape-mode .preview-main h3 { margin: 0 0 1px; font-size: 17px; }

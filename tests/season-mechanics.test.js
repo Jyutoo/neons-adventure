@@ -395,25 +395,34 @@ test('P1 小铲子移除返还 50% 奶黄，不影响其他植物', () => {
   assert.equal(game.custard, 30, '60 奶黄的奶蛋返还 30');
 });
 
-
-test('补丁：新增 5 张强化卡图标均落在 skills.webp 的 4×3 合法网格上', () => {
+test('新增 5 张强化卡使用独立贴纸图集 skills-extra.webp，图标互不重复且 dashmaster 无串格', () => {
   const css = fs.readFileSync(path.join(SRC, 'css', 'action.css'), 'utf8');
-  const cols = new Set(['0', '33.33', '66.67', '100']);
-  const rows = new Set(['0', '50', '100']);
+  const sprite = path.join(SRC, 'assets', 'ui', 'skills-extra.webp');
+  assert.ok(fs.existsSync(sprite), '缺少独立构筑图标图集 skills-extra.webp');
+  const buf = fs.readFileSync(sprite);
+  assert.equal(buf.subarray(0, 4).toString('latin1'), 'RIFF');
+  assert.equal(buf.subarray(8, 12).toString('latin1'), 'WEBP');
+  assert.ok(buf.length < 200 * 1024, `图标图集体积 ${buf.length} 应保持轻量`);
+
   const expected = {
-    bubble: ['33.33', '50'],
-    crit: ['0', '0'],
-    pierce: ['33.33', '0'],
+    bubble: ['0', '0'],
+    crit: ['50', '0'],
+    pierce: ['100', '0'],
     bossbane: ['0', '100'],
-    resonance: ['66.67', '0']
+    resonance: ['50', '100']
   };
-  for (const [id, [expectedCol, expectedRow]] of Object.entries(expected)) {
-    const rule = css.match(new RegExp(`\\.perk.${id} \\{ background-position: ([0-9.]+)(?:%)? ([0-9.]+)(?:%)?; \\}`));
-    assert.ok(rule, `缺少 .perk.${id} 背景坐标规则`);
-    assert.ok(cols.has(rule[1]), `${id} 列坐标 ${rule[1]}% 不在 4×3 图集合法列（0/33.33/66.67/100）`);
-    assert.ok(rows.has(rule[2]), `${id} 行坐标 ${rule[2]}% 不在 4×3 图集合法行（0/50/100）`);
-    assert.deepEqual([rule[1], rule[2]], [expectedCol, expectedRow], `${id} 应复用最匹配的图集格`);
+  const positions = [];
+  for (const [id, [col, row]] of Object.entries(expected)) {
+    const rule = css.match(new RegExp(`\\.perk\\.${id} \\{ background: url\\("\\.\\./assets/ui/skills-extra\\.webp"\\) ([0-9.]+)% ([0-9.]+)% / 300% 200% no-repeat; \\}`));
+    assert.ok(rule, `缺少 .perk.${id} 的 skills-extra.webp 规则`);
+    assert.deepEqual([rule[1], rule[2]], [col, row], `${id} 应指向专属格子`);
+    positions.push(`${rule[1]},${rule[2]}`);
   }
+  assert.equal(new Set(positions).size, 5, '5 张新强化卡图标不得互相复用同一格');
+
+  const dash = css.match(/\.perk\.dashmaster \{ background-position: ([0-9.]+)% ([0-9.]+)%; \}/);
+  assert.ok(dash, '缺少 dashmaster 背景坐标');
+  assert.deepEqual([dash[1], dash[2]], ['33.33', '100'], 'dashmaster 应精确落在 skills.webp 4×3 网格上');
 });
 
 test('补丁：持续伤害刷新保留小数余数与原 tick 节奏，双蛇/双龙高频刷新不吞增伤', () => {

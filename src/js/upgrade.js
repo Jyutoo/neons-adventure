@@ -95,6 +95,8 @@ function renderUpgradeCards() {
 
     const card = document.createElement('div');
     card.className = 'upgrade-card';
+    card.dataset.upgradeCard = key;
+    if (justUpgradedKey === key) card.classList.add('just-upgraded');
     if (!unlocked) card.classList.add('locked');
     if (blocked) card.classList.add('maxed');
 
@@ -144,6 +146,7 @@ function renderUpgradeCards() {
 
 let upgradeAudioContext;
 let upgradeNoticeTimer;
+let justUpgradedKey = null;
 
 function playUpgradeSound() {
   if (!SeasonMusic.soundEnabled()) return;
@@ -185,7 +188,9 @@ function upgradeCharacter(key) {
     return { ok: false, reason: 'storage' };
   }
 
+  justUpgradedKey = key;
   renderUpgradeCards();
+  justUpgradedKey = null;
   status.textContent = `${CHARACTER_UPGRADES[key].name}升至 ${result.level} 级，花费 ${result.cost} 奶币`;
   clearTimeout(upgradeNoticeTimer);
   upgradeNoticeTimer = setTimeout(() => { status.textContent = ''; }, 2600);

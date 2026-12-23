@@ -51,15 +51,17 @@ function renderLevelTrack() {
     if (i === selectedLevel && !isLocked) card.classList.add('selected');
 
     const { chapter, encounter } = ActionLogic.levelConfig(i);
+    const starCount = isCleared ? Math.max(0, Math.min(3, progress.stars.action[i] || 0)) : 0;
+    const requirement = isLocked ? unlockRequirement(i, cleared) : '';
+    card.setAttribute('aria-label', `第 ${i} 关，${encounter.title}${isLocked ? `，${requirement}后解锁` : isCleared ? `，已通关${starCount}星` : ''}`);
     card.innerHTML = `
-      <span class="level-number">${isCleared ? '★'.repeat(progress.stars.action[i]) : chapter.name}</span>
+      <span class="level-number">${chapter.name}</span>
       <span class="level-title">第 ${i} 关</span>
       <span class="level-name">${encounter.title}</span>
+      ${starCount ? `<span class="level-stars" aria-hidden="true">${'★'.repeat(starCount)}</span>` : ''}
+      ${isLocked ? '<span class="level-lock-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>' : ''}
       ${i === MAX_LEVEL ? '<span class="boss-tag">BOSS</span>' : ''}
     `;
-
-    const requirement = isLocked ? unlockRequirement(i, cleared) : '';
-    card.setAttribute('aria-label', `第 ${i} 关，${encounter.title}${isLocked ? `，${requirement}后解锁` : ''}`);
     card.addEventListener('click', () => {
       if (isLocked) {
         document.getElementById('unlockHint').textContent = `第 ${i} 关需${requirement}后解锁。`;
@@ -148,7 +150,8 @@ document.getElementById('trackPrev').addEventListener('click', () => {
 
 document.getElementById('trackNext').addEventListener('click', () => {
   if (trackStart + PER_PAGE <= MAX_LEVEL) {
-    trackStart = Math.min(MAX_LEVEL - PER_PAGE + 1, trackStart + PER_PAGE);
+    // 末页不足 5 关时自然收为 11–12 关，避免回跳造成与上一页（6–10 关）重复。
+    trackStart = trackStart + PER_PAGE;
     renderLevelTrack();
   }
 });
