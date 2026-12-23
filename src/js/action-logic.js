@@ -3,7 +3,8 @@
     const MULTIPLIER_KEYS = [
       'attackDamageMul', 'heavyDamageMul', 'heavyKnockbackMul',
       'fireDamageMul', 'fireCooldownMul', 'moveSpeedMul', 'diveDamageMul', 'diveRangeMul',
-      'dashCooldownMul', 'thirdHitRangeMul', 'thirdHitDamageMul'
+      'dashCooldownMul', 'thirdHitRangeMul', 'thirdHitDamageMul',
+      'shieldBreakMul', 'bossDamageMul'
     ];
 
     function getUpgradeMultiplier(totalLevels, percentPerLevel) {
@@ -25,6 +26,23 @@
         healOnKill: ((upgrades.horse || 0) + (upgrades.goat || 0)) * 2,
         shieldHp: ((upgrades.dog || 0) + (upgrades.pig || 0)) * 30
       };
+    }
+
+    const ENDLESS_MILESTONES = [
+      { wave: 10, name: '庭院常客' },
+      { wave: 20, name: '四季行者' },
+      { wave: 30, name: '无尽好手' },
+      { wave: 40, name: '雪夜传说' },
+      { wave: 50, name: '百战奶娃' }
+    ];
+
+    // 无尽里程碑只展示称号，不产出奶币、不改变进度规则。
+    function endlessMilestone(wave) {
+      const reached = Math.floor(Number(wave) || 0);
+      for (let i = ENDLESS_MILESTONES.length - 1; i >= 0; i--) {
+        if (reached >= ENDLESS_MILESTONES[i].wave) return ENDLESS_MILESTONES[i];
+      }
+      return null;
     }
 
     function xpToNext(level) {
@@ -120,7 +138,8 @@
         },
         bossHp: isFirst && L.firstBossHp != null
           ? L.firstBossHp
-          : Math.round(DATA.boss.hp * (1 + P.bossHpPerLevel * step))
+          : Math.round(DATA.boss.hp * (1 + P.bossHpPerLevel * step)
+              * (index === L.maxLevel ? (DATA.boss.finalHpMul || 1) : 1))
       };
     }
 
@@ -134,6 +153,9 @@
       if (apply.lifestealAdd) next.lifesteal += apply.lifestealAdd;
       if (apply.dashIframesBonus) next.dashIframesBonus += apply.dashIframesBonus;
       if (apply.doubleJump) next.doubleJump = true;
+      if (apply.shieldAdd) next.shieldBonus = (next.shieldBonus || 0) + apply.shieldAdd;
+      if (apply.critChance) next.critChance = (next.critChance || 0) + apply.critChance;
+      if (apply.resonanceVuln) next.resonanceVuln = (next.resonanceVuln || 0) + apply.resonanceVuln;
       return next;
     }
 
@@ -276,7 +298,7 @@
       return warning;
     }
 
-    return { getUpgradeMultiplier, modeBUpgrades, trialAccess, trialFight, trialTime, chapterFeature, featureContact, signaturePlan, signatureHits, bossWarning, victoryStars, xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
+    return { getUpgradeMultiplier, modeBUpgrades, trialAccess, trialFight, trialTime, endlessMilestone, chapterFeature, featureContact, signaturePlan, signatureHits, bossWarning, victoryStars, xpToNext, waveConfig, levelConfig, applyUpgrade, synergyFor, rollUpgrades, scaleEnemy, rectsOverlap, verticalOverlap, clampCamera };
   }
 
   if (typeof module === 'object' && module.exports) module.exports = createLogic(require('./action-data.js'));

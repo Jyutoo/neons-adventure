@@ -1,5 +1,24 @@
 # 优化记录
 
+## 2026-12-23 四季分支体验修复、动作手感、构筑扩展与模块拆分（R 批次）
+
+**更新类型：** 缺陷修复 / 平衡调整 / 操作手感 / 构筑扩展 / 可维护性 / 测试与文档
+
+**改动内容：**
+- **P0 缺陷修复**：`src/js/action.js` 的 `spawnEnemyShot` 改为普通/精英从敌人胸口 `enemy.y - enemyBodyHeight(enemy) * 0.55` 发弹，奶康降维子弹固定在 `DATA.arena.groundY - PLAYER_BODY_HEIGHT * 0.55`，不再跟随玩家当前高度（玩家起跳瞬间不再贴脸命中）。`src/js/game.js` 僵尸倒地计时 `deathAt` 改用 `game.time + DEATH_DURATION / 1000` 秒并随模拟时间移除，暂停时不流逝、2× 与结算节奏一致；咕咕嘎嘎一阶段补上 `!blocker`，贴到前排改为啃咬。`src/game.html` 静态进度改为 `0 / 0`，`src/action.html` 静态生命改为 `120 / 120`。
+- **P0 持续伤害取整**：`src/js/tower-logic.js` 的 `tickDamage(mul)` 改为返回未取整的 `poison = 4*mul` / `burn = 2*mul`，新增 `applyTick(remainder, amount)`；`game.js` 每只僵尸以 `poisonRem` / `burnRem` 累计小数余数并在重新挂毒/灼烧时清零，1 级蛇/龙强化下一跳即可体现。`src/js/upgrade.js` 预览显示一位小数，`src/upgrade.html` 移除“有时需升多级才会变化”的说明。
+- **P0 敌人蓄力预警**：`syncEnemyElements` 给普通敌人从起手到出手全程加 `.windup` 并写入 `--windup` 0→1，`.enemy.windup .enemy-figure::after` 绘制渐强蓄力环；首领仍只在剩余不足 0.3s 时亮起。
+- **P1 共享音效模块**：新增 `src/js/audio.js`（`window.GameAudio`，`tone/noiseBurst/pop/play/has/names`），整合两模式原有音效名并重做 `swing/hit/hit-heavy/heavy/fire/dash/shield/ice/landing` 等分层打击音（噪声 + 音高层 + 轻微音高抖动）。`game.js` 与 `action.js` 删除各自合成器，统一经 `GameAudio.play`；`game.html` / `action.html` 在业务脚本前加载 `audio.js`。破盾、闪避破冰、首领落地/撞墙与重击命中接入对应新音效。
+- **P1 横版动作手感**：`tryDash()` 允许在 `attack/heavy/fire` 的 `hitResolved` 后取消后摇进入冲刺；`tryAttack()` 在空中下落（`vy > 0`）或按住 `ArrowDown/KeyS` 时才进入跳劈，上升段改为短前冲轻拳（`airAttack`，伤害 ×0.75、范围 ×0.85、windup 前以 150px/s 前冲并钳制边界，结束清零连招，不强制下坠）。直接伤害加入连击阶梯：`combo.count >= 10` 时 ×1.1、`>= 25` 时 ×1.2，持续伤害不吃该倍率；`GAME_KEYS` 增加下方向键。
+- **P2 构筑扩展**：`DATA.upgrades` 由 11 张扩到 16 张，新增 `bubble`（护体奶泡，+35 当前与上限护盾，可叠加）、`crit`（会心一击，20% 概率 160% 暴击）、`pierce`（破盾专精，对有盾目标 +60%）、`bossbane`（首领克星，对精英/首领 +25%）、`resonance`（共振易伤，共振期间承受伤害 +15%）；「奶香重拳」回调为所有直接攻击 +15%。`DATA.player.baseStats` 增加 `shieldBonus/critChance/critMul/shieldBreakMul/bossDamageMul/resonanceVuln`，`ActionLogic.MULTIPLIER_KEYS` 与 `applyUpgrade` 同步；`damageEnemy` 消费新倍率，`rollDirectDamage` 处理暴击，`resolveAttackHit/resolveSoundWave` 接入连击与暴击反馈。`DATA.synergies` 新增 3 组共 8 组：`bulwark`（奶泡壁垒：护盾上限 +40）、`executioner`（破阵合击：破盾/首领增伤倍率额外 ×1.2）、`echoing`（余音绕梁：共振持续时间 +1.5 秒）。顶部 `upgradeChips` 增加短名 `up.short` 与层数显示；升级弹窗改为 `scheduleUpgrade()` 延迟：空闲立即弹出，出招中等待收招或最多 0.6 秒，不再硬断挥拳/跳劈。`action.css` 为新卡补齐复用图集图标与短标签样式。
+- **P1 四季终关与庭院平衡微调**：`DATA.boss.finalHpMul = 1.2`，`ActionLogic.levelConfig` 仅对第 12 关乘到 `bossHp`（3,024）；`DATA.boss.chill` 改为 `{10:.15, 11:.35, 12:.25, cap:2}`，玩家积寒时 `.player` 加 `chilled` 冰蓝光环；新增 `src/js/action-boss.js` 承载 `pickNextAction/chillDamage/wardChip` 纯规则并被 `action.js` 使用。庭院终关灯格远程改为“本行无存活敌人 + 射程内”即可 `guided` 支援奶康（不再等清完援军，仍受距离/冰冻/弹道限制），同步状态与帮助。庭院单位：奶鸡成本 120→90；奶狗撕咬附加 3 秒减速；奶羊/奶马可击退啃咬中的非 Boss 并打断 `eating`（仍共享 4 秒抗性）；奶豆治疗同目标 1 秒内前两只全额、第 3 只起按 50% 结算（`round`）；小铲子移除返还 50% 奶黄（仅手动铲除，`removePlant` 本身不返还）。
+- **P2 无尽展示与文档**：新增 `ActionLogic.endlessMilestone(wave)`，无尽结算显示第 10/20/30/40/50 波称号（庭院常客/四季行者/无尽好手/雪夜传说/百战奶娃），仅展示、不产出奶币、不改结算规则。
+- **P3 零构建模块拆分**：新增 `src/js/tower-data.js`（`TYPES/ZOMBIES/LAUGH_DAMAGE/DEATH_DURATION/UNIT_ORDER`）、`src/js/baby-video.js`（`BABY_VIDEO_CROP`、画布尺寸、背景键控与 `drawFrame`）、`src/js/action-touch.js`（触控设置默认值、v1→v2 迁移、边界求解、显隐与合并）、`src/js/action-boss.js`。`game.js` 改用 `TowerData` / `BabyVideo`，`action.js` 改用 `ActionTouch` / `ActionBoss`；`action.html` 与 `game.html` 按依赖顺序加载，`tests/helpers/browser-env.js` 自动补齐模块依赖。`AGENTS.md` 文件职责与 R 批次契约、`README.md` 操作/搭配/平衡说明、`docs/season-balance.md` R 批次复测记录同步更新。
+
+**影响范围：** 修改 `src/js/action.js`、`src/js/game.js`、`src/js/action-data.js`、`src/js/action-logic.js`、`src/js/tower-logic.js`、`src/js/upgrade.js`、`src/js/progress.js`（无新存档字段）、新增 `src/js/audio.js`、`src/js/tower-data.js`、`src/js/baby-video.js`、`src/js/action-touch.js`、`src/js/action-boss.js`、`src/action.html`、`src/game.html`、`src/upgrade.html`、`src/css/action.css`、`tests/helpers/browser-env.js`、新增 `tests/season-polish.test.js` / `tests/season-mechanics.test.js` / `tests/module-split.test.js`、既有相关测试与 `tools/browser-smoke.js`、`README.md`、`AGENTS.md`、`docs/season-balance.md`。不改存档结构与既有经济/解锁规则；真机 iOS/Android 触控、帧率与听感仍未验收，本次只完成无头 Chrome 与固定输入样本验证。
+
+**验证：** `node --check src/js/*.js` 全部通过；`node --test tests/*.test.js` 全部通过；`node tools/browser-smoke.js` 完整场景通过；`node tools/balance-sample.js --tactics 3 6 7 9 10 11 12`、`--solo --tactics 10 11 12`、`--rush --tactics` 均可完成并记录于 `docs/season-balance.md`。
+
 ## 2026-12-20 记录四季玩法、实战截图与后期平衡复测方法
 
 - README 增加双模式章节对照、章末反制、擂台解锁与结算规则。附 Chrome 受控场景截图及单线、双线、反应延迟对照记录，说明样本与局限。

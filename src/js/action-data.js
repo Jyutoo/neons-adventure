@@ -142,7 +142,13 @@
         dashCooldownMul: 1,
         dashIframesBonus: 0,
         thirdHitRangeMul: 1,
-        thirdHitDamageMul: 1
+        thirdHitDamageMul: 1,
+        shieldBonus: 0,
+        critChance: 0,
+        critMul: 1.6,
+        shieldBreakMul: 1,
+        bossDamageMul: 1,
+        resonanceVuln: 0
       }
     },
     enemies: {
@@ -184,9 +190,11 @@
       attackInterval: 2.2,
       // A breakable second bar, only in the winter campaign.
       frostWard: { 10: .32, 11: .5, 12: .85 },
+      // 终章双线成型后首领存活时间偏短，只对第 12 关提高基础生命，不拉长前中期。
+      finalHpMul: 1.2,
       wardBreak: .32,
       // Only marked attacks in the winter chapter. Hitstun and stray shots do not stack chill.
-      chill: { 10: .15, 11: .35, 12: .6, cap: 2 },
+      chill: { 10: .15, 11: .35, 12: .25, cap: 2 },
       echoes: ['maple', 'berry', 'tide', 'ice'],
       guardMul: .38,
       counterMul: 1.35,
@@ -205,20 +213,28 @@
       { id: 'guard', name: '奶泡护盾', pair: ['milk', 'vamp'], desc: '击杀溢出的治疗转为护盾，上限增加 30', shield: 30 },
       { id: 'finisher', name: '连冲带打', pair: ['power', 'combomaster'], desc: '第三拳命中时重击立即可用' },
       { id: 'landing', name: '踏云追击', pair: ['doublejump', 'airdive'], desc: '跳劈命中时冲刺立即可用' },
-      { id: 'breeze', name: '顺风传声', pair: ['agility', 'dashmaster'], desc: '每次冲刺让音波冷却缩短 1 秒', seconds: 1 }
+      { id: 'breeze', name: '顺风传声', pair: ['agility', 'dashmaster'], desc: '每次冲刺让音波冷却缩短 1 秒', seconds: 1 },
+      { id: 'bulwark', name: '奶泡壁垒', pair: ['bubble', 'milk'], desc: '护盾上限额外 +40', shield: 40 },
+      { id: 'executioner', name: '破阵合击', pair: ['pierce', 'bossbane'], desc: '破盾与首领增伤倍率额外 ×1.2', multiply: { shieldBreakMul: 1.2, bossDamageMul: 1.2 } },
+      { id: 'echoing', name: '余音绕梁', pair: ['resonance', 'breath'], desc: '音波共振易伤持续时间 +1.5 秒', seconds: 1.5 }
     ],
     upgrades: [
-      { id: 'power', name: '奶香重拳', desc: '所有直接攻击伤害 +20%', apply: { attackDamageMul: 1.2 } },
-      { id: 'ironhead', name: '铁头功', desc: '重击伤害 +30%，击退 +25%', apply: { heavyDamageMul: 1.3, heavyKnockbackMul: 1.25 } },
-      { id: 'breath', name: '音波强化', desc: '音波伤害 +30%', apply: { fireDamageMul: 1.3 } },
-      { id: 'deepbreath', name: '深呼吸', desc: '音波冷却 -20%', apply: { fireCooldownMul: 0.8 } },
-      { id: 'agility', name: '灵活走位', desc: '移动速度 +10%', apply: { moveSpeedMul: 1.1 } },
-      { id: 'milk', name: '奶量充足', desc: '最大生命 +20 并回满', apply: { maxHpAdd: 20 } },
-      { id: 'vamp', name: '越战越勇', desc: '每次击杀回复 2 生命', apply: { lifestealAdd: 2 } },
-      { id: 'doublejump', name: '二段跳', desc: '解锁二段跳', unique: true, apply: { doubleJump: true } },
-      { id: 'airdive', name: '空中霸主', desc: '跳劈伤害 +40%，范围 +20%', apply: { diveDamageMul: 1.4, diveRangeMul: 1.2 } },
-      { id: 'dashmaster', name: '冲刺大师', desc: '冲刺冷却 -25%，无敌 +0.1s', apply: { dashCooldownMul: 0.75, dashIframesBonus: 0.1 } },
-      { id: 'combomaster', name: '连击大师', desc: '第三段范围 +30%，伤害 +15%', apply: { thirdHitRangeMul: 1.3, thirdHitDamageMul: 1.15 } }
+      { id: 'power', name: '奶香重拳', short: '重拳', desc: '所有直接攻击伤害 +15%', apply: { attackDamageMul: 1.15 } },
+      { id: 'ironhead', name: '铁头功', short: '铁头', desc: '重击伤害 +30%，击退 +25%', apply: { heavyDamageMul: 1.3, heavyKnockbackMul: 1.25 } },
+      { id: 'breath', name: '音波强化', short: '音波', desc: '音波伤害 +30%', apply: { fireDamageMul: 1.3 } },
+      { id: 'deepbreath', name: '深呼吸', short: '深呼', desc: '音波冷却 -20%', apply: { fireCooldownMul: 0.8 } },
+      { id: 'agility', name: '灵活走位', short: '走位', desc: '移动速度 +10%', apply: { moveSpeedMul: 1.1 } },
+      { id: 'milk', name: '奶量充足', short: '生命', desc: '最大生命 +20 并回满', apply: { maxHpAdd: 20 } },
+      { id: 'vamp', name: '越战越勇', short: '吸血', desc: '每次击杀回复 2 生命', apply: { lifestealAdd: 2 } },
+      { id: 'doublejump', name: '二段跳', short: '二段', desc: '解锁二段跳', unique: true, apply: { doubleJump: true } },
+      { id: 'airdive', name: '空中霸主', short: '空霸', desc: '跳劈伤害 +40%，范围 +20%', apply: { diveDamageMul: 1.4, diveRangeMul: 1.2 } },
+      { id: 'dashmaster', name: '冲刺大师', short: '冲刺', desc: '冲刺冷却 -25%，无敌 +0.1s', apply: { dashCooldownMul: 0.75, dashIframesBonus: 0.1 } },
+      { id: 'combomaster', name: '连击大师', short: '连击', desc: '第三段范围 +30%，伤害 +15%', apply: { thirdHitRangeMul: 1.3, thirdHitDamageMul: 1.15 } },
+      { id: 'bubble', name: '护体奶泡', short: '护盾', desc: '立即获得 35 点护盾（可叠加）', apply: { shieldAdd: 35 } },
+      { id: 'crit', name: '会心一击', short: '暴击', desc: '直接攻击 20% 几率造成 160% 暴击', apply: { critChance: 0.2 } },
+      { id: 'pierce', name: '破盾专精', short: '破盾', desc: '对有护盾的敌人伤害 +60%', apply: { shieldBreakMul: 1.6 } },
+      { id: 'bossbane', name: '首领克星', short: '克星', desc: '对精英与首领伤害 +25%', apply: { bossDamageMul: 1.25 } },
+      { id: 'resonance', name: '共振易伤', short: '共振', desc: '被音波共振的敌人受到的伤害 +15%', apply: { resonanceVuln: 0.15 } }
     ],
     endless: {
       baseCount: 3,

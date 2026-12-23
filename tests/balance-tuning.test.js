@@ -159,7 +159,7 @@ test('平衡 A-3：奶蛋每 10 秒产出 20 奶黄，说明文案同步', () =>
   assert.equal(game.custards[0].value, 20);
   assert.equal(egg.timer, 10, '产出后下一周期为 10 秒');
 
-  const src = read('js', 'game.js');
+  const src = read('js', 'tower-data.js');
   assert.ok(src.includes("rate: 10, produce: 20, description: '每隔 10 秒生成 20 奶黄"));
   assert.ok(!src.includes('每隔 12 秒生成 20 奶黄'), '奶蛋说明不应再写 12 秒');
 });
@@ -448,7 +448,7 @@ test('平衡 D-2：横版除教学转常规的第 2 关外，逐关总血量增�
     previous = total;
     lastTotal = total;
   }
-  assert.equal(lastTotal, 18729, '第 12 关总血量保持约 18,729');
+  assert.equal(lastTotal, 19233, '第 12 关总血量（含终章首领 ×1.2）约 19,233');
   assert.equal(ACTION_DATA.level.progression.extraScreenEvery, 5);
   assert.equal(ACTION_DATA.level.progression.extraEnemyEvery, 3);
   assert.equal(ACTION_DATA.level.progression.hpPerLevel, 0.08);

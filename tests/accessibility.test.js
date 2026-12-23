@@ -319,11 +319,12 @@ test('H-3 字号下限：正文与说明抬到 12–13px，辅助标签不再低
 
   // 卡牌用四字简短职责，避免 106px / 92px 卡牌裁切长职责；详情与图鉴仍展示完整职责
   const gameJs = read('js', 'game.js');
+  const towerDataJs = read('js', 'tower-data.js');
   assert.ok(gameJs.includes("${type.cardRole || type.role}"), '卡牌未使用简短职责');
-  assert.ok(gameJs.includes("role: '毒液持续伤害', cardRole: '持续毒伤'"));
-  assert.ok(gameJs.includes("role: '高耐久防线', cardRole: '肉盾防线'"));
-  assert.ok(gameJs.includes("role: '双目标攻击', cardRole: '双发果核'"));
-  const cardRoles = [...gameJs.matchAll(/cardRole: '([^']+)'/g)].map(m => m[1]);
+  assert.ok(towerDataJs.includes("role: '毒液持续伤害', cardRole: '持续毒伤'"));
+  assert.ok(towerDataJs.includes("role: '高耐久防线', cardRole: '肉盾防线'"));
+  assert.ok(towerDataJs.includes("role: '双目标攻击', cardRole: '双发果核'"));
+  const cardRoles = [...towerDataJs.matchAll(/cardRole: '([^']+)'/g)].map(m => m[1]);
   assert.equal(cardRoles.length, 3);
   for (const role of cardRoles) assert.ok([...role].length <= 4, `卡牌职责「${role}」超过四字`);
 

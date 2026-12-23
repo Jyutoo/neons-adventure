@@ -172,11 +172,19 @@
 
   const DRAGON_BURN = { dps: 4, interval: .5, seconds: 3 };
 
+  // 每次跳伤的精确期望值（不预先取整）。实战由 applyTick 按敌人累计小数余数，
+  // 让 1 级强化的 +20% 在下一跳即可体现，避免多级强化前毫无收益。
   function tickDamage(multiplier) {
     return {
-      poison: Math.floor(4 * multiplier),
-      burn: Math.floor(DRAGON_BURN.dps * DRAGON_BURN.interval * multiplier)
+      poison: 4 * multiplier,
+      burn: DRAGON_BURN.dps * DRAGON_BURN.interval * multiplier
     };
+  }
+
+  function applyTick(remainder, amount) {
+    const total = Math.max(0, Number(remainder) || 0) + Math.max(0, Number(amount) || 0);
+    const damage = Math.floor(total + 1e-9);
+    return { damage, remainder: Math.max(0, total - damage) };
   }
 
   function modeAUpgrades(upgrades = {}) {
@@ -227,7 +235,7 @@
 
   const api = {
     GARDENS, CHAPTER_ENDS, gardenColumn, isGardenPlot, guardianTarget,
-    victoryStars, tickDamage, DRAGON_BURN,
+    victoryStars, tickDamage, applyTick, DRAGON_BURN,
     MAX_LEVEL,
     BOARD,
     BOARD_W, BOARD_H, GRID_LEFT, COL_W, ROW_H, ROWS, COLS,

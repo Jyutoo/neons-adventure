@@ -35,7 +35,8 @@ function effectsFor(key, levels) {
     case 'dog': case 'pig': return [tower.babyShieldPerUse, action.shieldHp, ' HP', ' HP'];
     case 'dragon': case 'snake': {
       const ticks = TowerLogic.tickDamage(tower.babyDotMul);
-      return [`${ticks.poison}/${ticks.burn}`, boost(action.dotDamageMul), '', '%'];
+      const fmt = n => Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, '');
+      return [`${fmt(ticks.poison)}/${fmt(ticks.burn)}`, boost(action.dotDamageMul), '', '%'];
     }
     case 'ox': case 'tiger': case 'monkey':
       return [boost(tower.babyDamageMul), boost(action.attackDamageMul), '%', '%'];

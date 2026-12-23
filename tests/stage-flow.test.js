@@ -262,7 +262,7 @@ test('商店展示实际前后值，覆盖隔级生效、同类叠加、持续�
   assert.match(card('egg'), /2 → 2 次/);
   assert.match(card('egg'), /1 → 2 HP/);
   assert.match(card('ox'), /45 → 60%/);
-  assert.match(card('snake'), /4\/2 → 4\/2/);
+  assert.match(card('snake'), /4\/2 → 4\.8\/2\.4/);
   assert.match(card('rat'), /30 → 40%/);
   global.SeasonMusic.saveSound(false);
   global.upgradeCharacter('egg');

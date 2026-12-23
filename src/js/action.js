@@ -3,6 +3,7 @@
   const Logic = window.ActionLogic;
   const Orientation = window.GameOrientation;
   const Pose = window.ActionPose || null;
+  const BossLogic = window.ActionBoss;
 
   const PLAYER_BODY_HEIGHT = 128;
   const ENEMY_BODY_HEIGHT = 118;
@@ -62,36 +63,10 @@
     if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
     if (audioContext.state === 'suspended') audioContext.resume();
   }
-  function tone(freq, duration, type = 'sine', volume = 0.03, delay = 0) {
-    if (!state.sound || !audioContext) return;
-    const start = audioContext.currentTime + delay;
-    const osc = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, start);
-    gain.gain.setValueAtTime(volume, start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(gain).connect(audioContext.destination);
-    osc.start(start);
-    osc.stop(start + duration);
-  }
+  // 音效统一交给共享 audio.js 合成（与塔防同一套噪声+音高打击层次）；未加载模块时静默降级。
   function sound(name) {
-    if (!state.sound || !audioContext) return;
-    const map = {
-      jump: () => tone(420, 0.1, 'sine'),
-      swing: () => tone(260, 0.05, 'triangle'),
-      hit: () => tone(120, 0.06, 'square', 0.02),
-      heavy: () => { tone(90, 0.12, 'sawtooth', 0.03); tone(60, 0.18, 'sawtooth', 0.02, 0.05); },
-      fire: () => tone(600, 0.15, 'sine', 0.025),
-      dash: () => tone(520, 0.08, 'triangle', 0.015),
-      hurt: () => tone(110, 0.15, 'square', 0.02),
-      death: () => tone(180, 0.12, 'triangle', 0.02),
-      levelup: () => [523, 659, 784].forEach((f, i) => tone(f, 0.18, 'sine', 0.025, i * 0.09)),
-      boss: () => tone(70, 0.5, 'sawtooth', 0.04),
-      win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.28, 'sine', 0.03, i * 0.12)),
-      lose: () => [300, 240, 180].forEach((f, i) => tone(f, 0.3, 'triangle', 0.03, i * 0.15))
-    };
-    map[name]?.();
+    if (!state.sound || !audioContext || !window.GameAudio) return;
+    window.GameAudio.play(name, audioContext, true);
   }
 
   const params = new URLSearchParams(location.search);
@@ -143,6 +118,7 @@
       comboIndex: 0,
       comboTimer: 0,
       queuedCombo: false,
+      airAttack: false,
       hitIds: new Set(),
       hitResolved: false,
       heavyReadyAt: 0,
@@ -197,6 +173,7 @@
     level: 1,
     xp: 0,
     pendingLevelUps: 0,
+    upgradeDeadline: 0,
     ownedUpgrades: [],
     synergies: new Map(),
     rerolls: 1,
@@ -227,25 +204,16 @@
 
   // ---------- 触控布局与设置（N-1）：每个按钮可拖动自由摆放，选中后调大小/透明度 ----------
   // 仅作用于触控按键的视觉层，不改变键盘、玩法数值与输入逻辑。
-  const TOUCH_SETTINGS_KEY = 'nailong-action-touch-settings-v2';
-  const TOUCH_SETTINGS_LEGACY_KEY = 'nailong-action-touch-settings-v1';
-  const TOUCH_DEFAULT_SIZE = 125;
-  const TOUCH_DEFAULT_OPACITY = 90;
-  const TOUCH_CONTROL_IDS = Object.freeze(['ArrowLeft', 'ArrowRight', 'Jump', 'Dash', 'KeyJ', 'KeyK', 'KeyL', 'Joystick']);
+  const ActionTouch = window.ActionTouch;
+  const {
+    TOUCH_SETTINGS_KEY, TOUCH_SETTINGS_LEGACY_KEY, TOUCH_DEFAULT_SIZE, TOUCH_DEFAULT_OPACITY,
+    TOUCH_CONTROL_IDS, TOUCH_CONTROL_BASES, clampSetting, sanitizeFraction,
+    defaultButtonSetting, defaultTouchSettings, sanitizeButtonSetting, sanitizeTouchSettings,
+    controlPixelSize, defaultControlCenter, resolveControl
+  } = ActionTouch;
   const TOUCH_CONTROL_LABELS = Object.freeze({
     ArrowLeft: '左移', ArrowRight: '右移', Jump: '跳跃', Dash: '冲刺',
     KeyJ: '普攻', KeyK: '重击', KeyL: '音波', Joystick: '虚拟摇杆'
-  });
-  // 100% 大小时的基准像素尺寸与字号；默认 125% 对应历史 80px / 96px 按钮与 170×88 摇杆
-  const TOUCH_CONTROL_BASES = Object.freeze({
-    ArrowLeft: { w: 64, h: 64, font: 20 },
-    ArrowRight: { w: 64, h: 64, font: 20 },
-    Jump: { w: 64, h: 64, font: 13 },
-    Dash: { w: 64, h: 64, font: 11 },
-    KeyJ: { w: 76.8, h: 76.8, font: 17 },
-    KeyK: { w: 64, h: 64, font: 11 },
-    KeyL: { w: 64, h: 64, font: 11 },
-    Joystick: { w: 136, h: 70.4, font: 0 }
   });
   const JOY_DEADZONE = 0.28;
   const joystickState = { pointerId: null, axis: 0, left: false, right: false };
@@ -256,91 +224,18 @@
   let dismissHelp = null;
   let controlDrag = null;
 
-  function clampSetting(value, min, max, fallback) {
-    const num = Number(value);
-    if (!Number.isFinite(num)) return fallback;
-    return Math.max(min, Math.min(max, Math.round(num)));
-  }
-
-  function sanitizeFraction(value) {
-    if (value === null || value === undefined || value === '') return null;
-    const num = Number(value);
-    if (!Number.isFinite(num)) return null;
-    return Math.max(0, Math.min(1, Math.round(num * 10000) / 10000));
-  }
-
-  function defaultButtonSetting() {
-    return { x: null, y: null, size: TOUCH_DEFAULT_SIZE, opacity: TOUCH_DEFAULT_OPACITY };
-  }
-
-  function defaultTouchSettings() {
-    const buttons = {};
-    for (const id of TOUCH_CONTROL_IDS) buttons[id] = defaultButtonSetting();
-    return { dirMode: 'dpad', buttons };
-  }
-
   const DEFAULT_TOUCH_SETTINGS = defaultTouchSettings();
 
-  function sanitizeButtonSetting(raw) {
-    const src = raw && typeof raw === 'object' ? raw : {};
-    return {
-      x: sanitizeFraction(src.x),
-      y: sanitizeFraction(src.y),
-      size: clampSetting(src.size, 80, 160, TOUCH_DEFAULT_SIZE),
-      opacity: clampSetting(src.opacity, 30, 100, TOUCH_DEFAULT_OPACITY)
-    };
-  }
-
-  function sanitizeTouchSettings(raw) {
-    const source = raw && typeof raw === 'object' ? raw : {};
-    const hasButtons = Boolean(source.buttons && typeof source.buttons === 'object');
-    const out = { dirMode: source.dirMode === 'joystick' ? 'joystick' : 'dpad', buttons: {} };
-    for (const id of TOUCH_CONTROL_IDS) {
-      const src = hasButtons && source.buttons[id] ? source.buttons[id] : null;
-      const btn = sanitizeButtonSetting(src);
-      // 旧版 v1 只有全局 size/opacity，迁移为每个按钮的初始大小与透明度（旧偏移不再使用）
-      if (!hasButtons) {
-        if (source.size !== undefined && source.size !== null) btn.size = clampSetting(source.size, 80, 160, TOUCH_DEFAULT_SIZE);
-        if (source.opacity !== undefined && source.opacity !== null) btn.opacity = clampSetting(source.opacity, 30, 100, TOUCH_DEFAULT_OPACITY);
-      }
-      out.buttons[id] = btn;
-    }
-    return out;
-  }
-
-  function cloneTouchSettings(settings = touchSettings) {
-    const buttons = {};
-    for (const id of TOUCH_CONTROL_IDS) buttons[id] = { ...settings.buttons[id] };
-    return { dirMode: settings.dirMode, buttons };
+  function cloneTouchSettings(settings) {
+    return ActionTouch.cloneTouchSettings(settings || touchSettings);
   }
 
   function readTouchSettings() {
-    try {
-      const storage = window.localStorage;
-      const read = key => storage && typeof storage.getItem === 'function' ? storage.getItem(key) : null;
-      const rawV2 = read(TOUCH_SETTINGS_KEY);
-      if (rawV2) return sanitizeTouchSettings(JSON.parse(rawV2));
-      const legacy = read(TOUCH_SETTINGS_LEGACY_KEY);
-      if (legacy) {
-        // v1 旧设置（全局大小/透明度 + 集群偏移）迁移为 v2 每按钮设置并落盘
-        const migrated = sanitizeTouchSettings(JSON.parse(legacy));
-        if (storage && typeof storage.setItem === 'function') {
-          storage.setItem(TOUCH_SETTINGS_KEY, JSON.stringify(migrated));
-        }
-        return migrated;
-      }
-      return defaultTouchSettings();
-    } catch {
-      return defaultTouchSettings();
-    }
+    return ActionTouch.readTouchSettings();
   }
 
   function storeTouchSettings() {
-    try {
-      if (window.localStorage && typeof window.localStorage.setItem === 'function') {
-        window.localStorage.setItem(TOUCH_SETTINGS_KEY, JSON.stringify(touchSettings));
-      }
-    } catch {}
+    ActionTouch.storeTouchSettings(touchSettings);
   }
 
   function touchViewport() {
@@ -356,65 +251,8 @@
     return touchButtonEls[id] || null;
   }
 
-  function controlPixelSize(id, sizePct) {
-    const base = TOUCH_CONTROL_BASES[id] || TOUCH_CONTROL_BASES.Jump;
-    const scale = clampSetting(sizePct, 80, 160, TOUCH_DEFAULT_SIZE) / 100;
-    return { w: base.w * scale, h: base.h * scale, font: base.font * scale };
-  }
-
-  function defaultControlCenter(id, vw, vh) {
-    const u = 64 * (TOUCH_DEFAULT_SIZE / 100);
-    const gap = 8 * (TOUCH_DEFAULT_SIZE / 100);
-    const padX = 14;
-    const padY = 12;
-    const topRowY = vh - padY - (2 * u + gap) + u / 2;
-    const bottomRowY = vh - padY - u / 2;
-    const leftCol1 = padX + u / 2;
-    const leftCol2 = padX + u + gap + u / 2;
-    const rightEdge = vw - padX;
-    const attack = u * 1.2;
-    switch (id) {
-      case 'ArrowLeft': return { x: leftCol1, y: bottomRowY };
-      case 'ArrowRight': return { x: leftCol2, y: bottomRowY };
-      case 'Jump': return { x: leftCol2, y: topRowY };
-      case 'Dash': return { x: leftCol1, y: topRowY };
-      case 'KeyJ': return { x: rightEdge - attack / 2, y: vh - padY - attack / 2 };
-      case 'KeyK': return { x: rightEdge - attack - gap - u / 2, y: topRowY };
-      case 'KeyL': return { x: rightEdge - attack - gap - u / 2, y: bottomRowY };
-      case 'Joystick': return { x: padX + (2 * u + gap) / 2, y: vh - padY - (70.4 * (TOUCH_DEFAULT_SIZE / 100)) / 2 };
-      default: return { x: vw / 2, y: vh / 2 };
-    }
-  }
-
-  function resolveControl(id, btn, vp, topInset = 0) {
-    const dims = vp || touchViewport();
-    const size = controlPixelSize(id, btn.size);
-    let cx;
-    let cy;
-    if (btn.x !== null && btn.x !== undefined && btn.y !== null && btn.y !== undefined) {
-      cx = btn.x * dims.width;
-      cy = btn.y * dims.height;
-    } else {
-      const d = defaultControlCenter(id, dims.width, dims.height);
-      cx = d.x;
-      cy = d.y;
-    }
-    const halfW = size.w / 2;
-    const halfH = size.h / 2;
-    const minX = halfW + 4;
-    const maxX = dims.width - halfW - 4;
-    const minY = Math.max(0, Number(topInset) || 0) + halfH + 4;
-    const maxY = dims.height - halfH - 4;
-    if (minX > maxX) cx = dims.width / 2;
-    else cx = Math.max(minX, Math.min(maxX, cx));
-    if (minY > maxY) cy = dims.height / 2;
-    else cy = Math.max(minY, Math.min(maxY, cy));
-    return { x: cx, y: cy, w: size.w, h: size.h, font: size.font };
-  }
-
   function isControlVisible(id) {
-    if (touchSettings.dirMode === 'joystick') return id !== 'ArrowLeft' && id !== 'ArrowRight';
-    return id !== 'Joystick';
+    return ActionTouch.isControlVisible(id, touchSettings.dirMode);
   }
 
   function applySelectionClasses() {
@@ -495,21 +333,7 @@
   }
 
   function mergeTouchSettings(base, patch) {
-    const next = cloneTouchSettings(base);
-    if (!patch || typeof patch !== 'object') return next;
-    if (patch.dirMode === 'joystick' || patch.dirMode === 'dpad') next.dirMode = patch.dirMode;
-    // 兼容旧调用：顶层 size / opacity 视为所有按钮的统一调整
-    for (const id of TOUCH_CONTROL_IDS) {
-      if (patch.size !== undefined && patch.size !== null) next.buttons[id].size = patch.size;
-      if (patch.opacity !== undefined && patch.opacity !== null) next.buttons[id].opacity = patch.opacity;
-    }
-    if (patch.buttons && typeof patch.buttons === 'object') {
-      for (const id of TOUCH_CONTROL_IDS) {
-        const item = patch.buttons[id];
-        if (item && typeof item === 'object') next.buttons[id] = { ...next.buttons[id], ...item };
-      }
-    }
-    return next;
+    return ActionTouch.mergeTouchSettings(base, patch);
   }
 
   function saveTouchSettings(patch) {
@@ -898,7 +722,24 @@
     const p = state.player;
     const step = DATA.player.combo[index];
     p.action = 'attack';
+    p.airAttack = false;
     p.comboIndex = index;
+    p.actionWindup = step.windup;
+    p.actionTotal = step.windup + step.recover;
+    p.actionTimer = 0;
+    p.hitResolved = false;
+    p.hitIds.clear();
+    p.queuedCombo = false;
+    sound('swing');
+  }
+
+  // 上升段空中按 J：短前冲轻拳，不再强制下坠；只有下坠/↓+J 才进入跳劈。
+  function startAirPoke() {
+    const p = state.player;
+    const step = DATA.player.combo[0];
+    p.action = 'attack';
+    p.airAttack = true;
+    p.comboIndex = 0;
     p.actionWindup = step.windup;
     p.actionTotal = step.windup + step.recover;
     p.actionTimer = 0;
@@ -916,7 +757,12 @@
       return;
     }
     if (p.action) return;
-    if (!p.onGround) { startDive(); return; }
+    if (!p.onGround) {
+      const down = keys.has('ArrowDown') || keys.has('KeyS');
+      if (down || p.vy > 0) { startDive(); return; }
+      startAirPoke();
+      return;
+    }
     startAttack(p.comboTimer > 0 ? p.comboIndex : 0);
   }
 
@@ -933,6 +779,11 @@
   function damageEnemy(enemy, amount, knockback, direction, isDot = false, source = 'melee') {
     if (enemy.hp <= 0) return;
     if (enemy.plan && source !== 'ward') amount *= enemy.actionResolved ? DATA.boss.counterMul : DATA.boss.guardMul;
+    // 构筑效果：破盾专精只对带盾目标生效，首领克星覆盖精英与首领，共振易伤在共振持续期间增伤。
+    const stats = state.stats;
+    if (enemy.shield > 0) amount *= stats.shieldBreakMul || 1;
+    if (enemy.type === 'elite' || enemy.type === 'boss') amount *= stats.bossDamageMul || 1;
+    if (enemy.resonanceUntil > state.time && stats.resonanceVuln) amount *= 1 + stats.resonanceVuln;
     let remaining = amount;
     if (enemy.shield > 0) {
       const absorbed = Math.min(enemy.shield, remaining);
@@ -945,6 +796,7 @@
         const breakDelay = DATA.enemies.bucket.shieldAura.breakDelay || 0;
         enemy.shieldLockUntil = Math.max(enemy.shieldLockUntil || 0, state.time + breakDelay);
         spawnEffect('破盾！', enemy.x, enemy.y - 160, 'combat-text shield');
+        sound('shield');
       }
       if (remaining <= 0) return;
     }
@@ -970,7 +822,7 @@
       const { min, max } = bossBounds();
       enemy.x = Math.max(min, Math.min(max, enemy.x));
     }
-    if (knockback > 0) sound('hit');
+    if (knockback > 0) sound(heavyHit ? 'hit-heavy' : 'hit');
     spawnEffect(`-${Math.round(amount)}`, enemy.x, enemy.y - 130, heavyHit ? 'damage-number heavy' : 'damage-number');
     if (enemy.hp <= 0) {
       enemy.dying = 0.4;
@@ -1008,11 +860,23 @@
       state.pendingLevelUps += 1;
       sound('levelup');
     }
-    if (state.pendingLevelUps > 0 && state.status === 'playing') openUpgrade();
+    if (state.pendingLevelUps > 0 && state.status === 'playing') scheduleUpgrade();
+  }
+
+  function scheduleUpgrade() {
+    if (state.status !== 'playing' || state.pendingLevelUps <= 0) return;
+    // 普攻/跳劈未收招时先不硬断动作：收招即弹，最长等待 0.6 秒。
+    if (!state.player.action) {
+      state.upgradeDeadline = 0;
+      openUpgrade();
+      return;
+    }
+    if (!state.upgradeDeadline) state.upgradeDeadline = state.time + 0.6;
   }
 
   function openUpgrade() {
     if (state.status !== 'playing') return;
+    state.upgradeDeadline = 0;
     state.status = 'upgrading';
     keys.clear();
     offerUpgrades(DATA.upgrades);
@@ -1065,9 +929,18 @@
         if (link && !state.synergies.has(link.id)) {
           state.synergies.set(link.id, link);
           if (link.shield) state.player.maxShield += link.shield;
+          if (link.multiply) {
+            for (const [key, value] of Object.entries(link.multiply)) {
+              state.stats[key] = (state.stats[key] || 1) * value;
+            }
+          }
           announceWave(link.name);
         }
         if (upgrade.apply.maxHpAdd) state.player.hp = state.stats.maxHp;
+        if (upgrade.apply.shieldAdd) {
+          state.player.maxShield += upgrade.apply.shieldAdd;
+          state.player.shield = Math.min(state.player.maxShield, state.player.shield + upgrade.apply.shieldAdd);
+        }
       }
     }
     state.pendingLevelUps = Math.max(0, state.pendingLevelUps - 1);
@@ -1082,7 +955,8 @@
     const chips = unique.map(id => {
       const up = DATA.upgrades.find(item => item.id === id);
       const count = state.ownedUpgrades.filter(item => item === id).length;
-      return `<span class="upgrade-chip" title="${up.name} ×${count}" aria-label="${up.name} ×${count}"><i class="perk ${id}" aria-hidden="true"></i>${count > 1 ? `×${count}` : ''}</span>`;
+      const short = up.short || up.name.slice(0, 2);
+      return `<span class="upgrade-chip" title="${up.name} ×${count}" aria-label="${up.name} ×${count}"><i class="perk ${id}" aria-hidden="true"></i><span class="chip-name">${short}</span>${count > 1 ? `<b>×${count}</b>` : ''}</span>`;
     });
     document.getElementById('upgradeChips').innerHTML = chips.join('');
   }
@@ -1111,6 +985,24 @@
     setSkillRatio(skillShift, p.dashReadyAt - state.time, DATA.player.dashCooldown * state.stats.dashCooldownMul);
   }
 
+  function comboDamageMul() {
+    const count = state.combo.count;
+    if (count >= 25) return 1.2;
+    if (count >= 10) return 1.1;
+    return 1;
+  }
+
+  function rollDirectDamage(base) {
+    const stats = state.stats;
+    let amount = base;
+    let crit = false;
+    if ((stats.critChance || 0) > 0 && Math.random() < stats.critChance) {
+      amount *= stats.critMul || 1.6;
+      crit = true;
+    }
+    return { amount, crit };
+  }
+
   function resolveAttackHit(range, damage, knockback) {
     const box = playerHitbox(range);
     const p = state.player;
@@ -1118,6 +1010,7 @@
     let landed = 0;
     let contactX = 0;
     let contactY = 0;
+    const comboMul = comboDamageMul();
     for (const enemy of state.enemies) {
       if (enemy.hp <= 0 || p.hitIds.has(enemy.id)) continue;
       const width = 68 * enemy.cfg.scale;
@@ -1125,7 +1018,9 @@
       const body = { x: enemy.x - width / 2, y: enemy.y - height, w: width, h: height };
       if (!Logic.rectsOverlap(box, body)) continue;
       p.hitIds.add(enemy.id);
-      damageEnemy(enemy, damage, knockback, p.facing);
+      const rolled = rollDirectDamage(damage * comboMul);
+      damageEnemy(enemy, rolled.amount, knockback, p.facing);
+      if (rolled.crit) spawnEffect('暴击', enemy.x, enemy.y - 154, 'combat-text damage crit');
       landed += 1;
       contactX = enemy.x - p.facing * width * 0.18;
       contactY = enemy.y - height * 0.56;
@@ -1139,6 +1034,7 @@
   function startDive() {
     const p = state.player;
     p.action = 'dive';
+    p.airAttack = false;
     p.actionTimer = 0;
     p.hitIds.clear();
     p.queuedCombo = false;
@@ -1146,10 +1042,24 @@
     sound('swing');
   }
 
+  function canDashCancel(p) {
+    return Boolean(p.action && p.hitResolved && ['attack', 'heavy', 'fire'].includes(p.action));
+  }
+
   function tryDash() {
     if (state.status !== 'playing') return;
     const p = state.player;
-    if (state.time < p.dashReadyAt || p.action) return;
+    if (state.time < p.dashReadyAt) return;
+    if (p.action && !canDashCancel(p)) return;
+    if (p.action) {
+      // 命中已结算，允许用冲刺取消攻击/重击/音波的后摇。
+      p.action = null;
+      p.hitResolved = false;
+      p.queuedCombo = false;
+      p.airAttack = false;
+      p.comboIndex = 0;
+      p.comboTimer = 0;
+    }
     p.action = 'dash';
     p.actionTimer = 0;
     p.dashUntil = state.time + DATA.player.dashDuration;
@@ -1199,6 +1109,8 @@
       h: FIRE_BAND_HEIGHT
     };
     const damage = fire.damage * state.stats.fireDamageMul * state.stats.attackDamageMul;
+    const comboMul = comboDamageMul();
+    const resonanceBonus = state.synergies.get('echoing')?.seconds || 0;
     const back = echo && { ...box, x: p.facing > 0 ? p.x - fire.range : p.x, w: fire.range };
     useFeature('fire', [box, back]);
     if (echo) spawnEffect('', p.x - p.facing * fire.range / 2, box.y + box.h / 2, 'sound-wave echo', fire.range);
@@ -1210,14 +1122,18 @@
       if (!Logic.rectsOverlap(box, body)) {
         // The echo hits only targets missed by the main wave.
         if (back && Logic.rectsOverlap(back, body)) {
-          damageEnemy(enemy, damage * echo.ratio, 18, -p.facing, false, 'ranged');
+          const backHit = rollDirectDamage(damage * echo.ratio * comboMul);
+          damageEnemy(enemy, backHit.amount, 18, -p.facing, false, 'ranged');
+          if (backHit.crit) spawnEffect('暴击', enemy.x, enemy.y - 154, 'combat-text damage crit');
         }
         continue;
       }
       const wasResonating = enemy.resonanceUntil > state.time;
-      damageEnemy(enemy, damage, 30, p.facing, false, 'ranged');
+      const rolled = rollDirectDamage(damage * comboMul);
+      damageEnemy(enemy, rolled.amount, 30, p.facing, false, 'ranged');
+      if (rolled.crit) spawnEffect('暴击', enemy.x, enemy.y - 154, 'combat-text damage crit');
       if (enemy.hp > 0) {
-        enemy.resonanceUntil = state.time + fire.resonanceSeconds;
+        enemy.resonanceUntil = state.time + fire.resonanceSeconds + resonanceBonus;
         enemy.resonanceTick = state.time + 1;
         if (!wasResonating) spawnEffect('震荡', enemy.x, enemy.y - 130, 'combat-text sonic');
       }
@@ -1230,11 +1146,16 @@
     if (p.action === 'attack') {
       p.actionTimer += dt;
       const step = DATA.player.combo[p.comboIndex];
+      if (p.airAttack && p.actionTimer <= step.windup) {
+        p.x += p.facing * 150 * dt;
+        clampPlayerX();
+      }
       if (!p.hitResolved && p.actionTimer >= step.windup) {
         p.hitResolved = true;
         const isThird = p.comboIndex === 2;
-        const damage = step.damage * state.stats.attackDamageMul * (isThird ? state.stats.thirdHitDamageMul : 1);
-        const range = step.range * (isThird ? state.stats.thirdHitRangeMul : 1);
+        const airMul = p.airAttack ? 0.75 : 1;
+        const damage = step.damage * airMul * state.stats.attackDamageMul * (isThird ? state.stats.thirdHitDamageMul : 1);
+        const range = step.range * (p.airAttack ? 0.85 : 1) * (isThird ? state.stats.thirdHitRangeMul : 1);
         const hits = resolveAttackHit(range, damage, step.knockback);
         if (hits && isThird && state.synergies.has('finisher')) p.heavyReadyAt = state.time;
         if (!prefersReducedMotion()) {
@@ -1244,10 +1165,15 @@
       if (p.actionTimer >= p.actionTotal) {
         const nextIndex = p.comboIndex + 1;
         const queued = p.queuedCombo && nextIndex < 3;
+        const wasAir = p.airAttack;
         p.action = null;
         p.hitResolved = false;
+        p.airAttack = false;
         if (queued) {
           startAttack(nextIndex);
+        } else if (wasAir) {
+          p.comboIndex = 0;
+          p.comboTimer = 0;
         } else if (nextIndex < 3) {
           p.comboIndex = nextIndex;
           p.comboTimer = DATA.player.comboWindow;
@@ -1286,6 +1212,7 @@
     } else if (p.action === 'dive') {
       p.actionTimer += dt;
       if (p.onGround) {
+        p.airAttack = false;
         const hits = resolveAttackHit(
           DATA.player.dive.range * state.stats.diveRangeMul,
           DATA.player.dive.damage * state.stats.diveDamageMul * state.stats.attackDamageMul,
@@ -1465,15 +1392,11 @@
       startBossAction(boss, technique, DATA.boss[technique].windup);
       return;
     }
-    const options = ['charge', 'slam'];
-    let pick = options[Math.floor(Math.random() * options.length)];
-    if (pick === boss.lastAction && boss.repeatCount >= 2) {
-      pick = options.find(option => option !== pick);
-    }
-    if (pick === boss.lastAction) boss.repeatCount += 1;
-    else { boss.lastAction = pick; boss.repeatCount = 1; }
+    const picked = BossLogic.pickNextAction(boss.lastAction, boss.repeatCount);
+    boss.lastAction = picked.action;
+    boss.repeatCount = picked.repeatCount;
     const reduce = boss.phase2 ? DATA.boss.phase2WindupReduce : 0;
-    startBossAction(boss, pick, DATA.boss[pick].windup - reduce);
+    startBossAction(boss, picked.action, DATA.boss[picked.action].windup - reduce);
   }
 
   function updateSignature(boss) {
@@ -1491,7 +1414,7 @@
         if (!avoided) {
           const chill = DATA.boss.chill;
           const step = chill[state.levelFlow.index] || 0;
-          const hit = hurtPlayer(boss.chill ? Math.round(damage * (1 + step * boss.chill)) : damage,
+          const hit = hurtPlayer(BossLogic.chillDamage(damage, step, boss.chill),
             boss.cfg.name + ' · ' + plan.title + '，' + plan.cue + (boss.chill ? '可解除积寒。' : '。'));
           if (hit && step) {
             boss.chill = Math.min(chill.cap, boss.chill + 1);
@@ -1503,9 +1426,10 @@
         }
         if (avoided && boss.ward && boss.shield > 0) {
           // Chip only the ward. Route absorption through the normal shield path.
-          const chip = Math.min(boss.shield, Math.ceil(boss.ward * DATA.boss.wardBreak));
+          const chip = Math.min(boss.shield, BossLogic.wardChip(boss.ward, DATA.boss.wardBreak));
           damageEnemy(boss, chip, 0, 1, true, 'ward');
           spawnEffect('闪避破冰', p.x, p.y - 145, 'combat-text shield');
+          sound('ice');
         }
       }
       sound(plan.kind === 'tide' ? 'dash' : 'heavy');
@@ -1616,6 +1540,7 @@
       }
       if ((boss.facing > 0 && boss.x >= bounds.max) || (boss.facing < 0 && boss.x <= bounds.min)) {
         boss.stunUntil = state.time + DATA.boss.charge.stunOnWall;
+        sound('landing');
         finishBossAction(boss);
         return;
       }
@@ -1630,6 +1555,7 @@
         boss.actionResolved = true;
         boss.y = DATA.arena.groundY;
         spawnEffect('', boss.x, boss.y, 'dirt-burst');
+        sound('landing');
         state.shake = Math.max(state.shake, 0.45);
         createShockwave(boss.x, -1, enemyDamage(boss, DATA.boss.slam.damage));
         createShockwave(boss.x, 1, enemyDamage(boss, DATA.boss.slam.damage));
@@ -1775,7 +1701,11 @@
   function spawnEnemyShot(enemy, kind, damage, speed) {
     const dir = state.player.x >= enemy.x ? 1 : -1;
     const originX = enemy.x + dir * 46 * enemy.cfg.scale;
-    const originY = state.player.y - PLAYER_BODY_HEIGHT / 2;
+    // 普通与精英子弹从敌人胸口发出；奶康的降维子弹固定在贴地基准高度，
+    // 玩家起跳后双脚离开该高度即可躲开，不再跟随玩家当前高度刷在脸上。
+    const originY = kind === 'boss-shot'
+      ? DATA.arena.groundY - PLAYER_BODY_HEIGHT * 0.55
+      : enemy.y - enemyBodyHeight(enemy) * 0.55;
     const el = document.createElement('div');
     el.className = `enemy-shot ${kind}`;
     el.style.transform = `translate3d(${originX}px, ${originY}px, 0) translate(-50%, -50%)`;
@@ -2117,7 +2047,7 @@
     state.boss = null;
     state.spawnQueue = [];
     clearEnemyShots();
-    playerEl.classList.remove('hurt', 'invulnerable', 'flip');
+    playerEl.classList.remove('hurt', 'invulnerable', 'flip', 'chilled');
   }
 
   function resetActionGame() {
@@ -2138,6 +2068,7 @@
     state.level = 1;
     state.xp = 0;
     state.pendingLevelUps = 0;
+    state.upgradeDeadline = 0;
     state.ownedUpgrades = [];
     state.synergies.clear();
     state.rerolls = 1;
@@ -2256,7 +2187,12 @@
       const windupRemaining = enemy.type === 'boss'
         ? Math.max(0, enemy.windup - enemy.actionTimer)
         : enemy.windup;
-      enemy.el.classList.toggle('windup', enemy.state === 'windup' && windupRemaining < 0.3);
+      // 首领保留最后 0.3 秒高亮；普通敌人全程显示渐强蓄力环，唐包/牛来等长前摇更易读。
+      const windupTotal = enemy.type === 'boss' ? enemy.windup : (enemy.cfg.windup || 0.5);
+      const windupRatio = windupTotal > 0 ? Math.max(0, Math.min(1, 1 - windupRemaining / windupTotal)) : 1;
+      enemy.el.style.setProperty('--windup', windupRatio.toFixed(2));
+      enemy.el.classList.toggle('windup', enemy.state === 'windup'
+        && (enemy.type === 'boss' ? windupRemaining < 0.3 : true));
       enemy.el.classList.toggle('hurt', enemy.hurt > 0);
       enemy.el.classList.toggle('frozen', enemy.frozenUntil > state.time);
       enemy.el.classList.toggle('resonating', enemy.resonanceUntil > state.time);
@@ -2477,6 +2413,7 @@
       });
       if (!updated) return showSaveFailure('无尽新纪录尚未保存。', () => finishEndless(tip));
     }
+    const milestone = Logic.endlessMilestone(state.wave);
     openOverlay(`
       <div class="result-card">
         <i class="reaction ${newRecord ? 'victory' : 'defeat'}" aria-hidden="true"></i>
@@ -2484,6 +2421,7 @@
         <h2>${newRecord ? '新纪录！' : '挑战结束'}</h2>
         ${tip ? `<p class="defeat-tip">${tip}</p>` : ''}
         <p>坚持到第 ${state.wave} 波，击杀 ${state.kills} 只敌人，最高连击 ${state.combo.max}，达到 Lv.${state.level}。</p>
+        ${milestone ? `<p class="result-reward">无尽里程碑：<strong>${milestone.name}</strong>（第 ${milestone.wave} 波）</p>` : ''}
         <p class="result-reward muted">无尽模式不产出奶币；通关闯关关卡才能获得奶币。</p>
         <div class="result-actions">
           <button id="retryButton" class="primary-button">再来一局</button>
@@ -2569,6 +2507,10 @@
         state.player.hp + state.player.autoHealPerSec * dt);
     }
     updatePlayerAction(dt);
+    if (state.status === 'playing' && state.pendingLevelUps > 0 && state.upgradeDeadline
+        && (!state.player.action || state.time >= state.upgradeDeadline)) {
+      openUpgrade();
+    }
     if (state.levelFlow) updateLevelFlow();
     else updateEndless(dt);
     updateEnemySupport(dt);
@@ -2676,6 +2618,7 @@
     setHudText(comboText, state.combo.count > 1 ? `${state.combo.count} 连击` : '');
     comboText.classList.toggle('show', state.combo.count > 1);
     playerEl.classList.toggle('slowed', state.time < p.slowUntil);
+    playerEl.classList.toggle('chilled', Boolean(state.boss && state.boss.chill > 0));
     renderBossWarning(state.boss);
     if (state.boss && state.boss.hp > 0) {
       bossBar.classList.add('visible');
@@ -2833,9 +2776,9 @@
       <div class="result-card help-card">
         <span class="eyebrow">玩法说明</span>
         <h2>奶家人的奇妙冒险</h2>
-        <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 挥拳三连（普攻），空中 J 跳劈，K 重击，L 音波，Shift 冲刺，Esc / P 暂停。</p>
+        <p>A/D 或方向键移动，空格跳跃（获得二段跳后可再跳一次），J 挥拳三连（普攻）；空中 ↓+J 或下落阶段按 J 才是跳劈，上升段按 J 为短前冲轻拳。K 重击，L 音波，Shift 冲刺，Esc / P 暂停。普攻/重击/音波命中后可立刻按 Shift 取消后摇；连击达到 10 / 25 层时直接伤害额外 +10% / +20%。</p>
         <p>手机进入对局会自动切换并保持横屏：左下是移动、跳跃、冲刺，右下是普攻、重击、音波，按住普攻可自动连招。点右上角「设置」可在方向键与虚拟摇杆之间切换；设置中直接拖动按钮即可自由摆放位置，点选某个按钮后可单独调节它的大小与透明度。</p>
-        <p>击杀敌人获得经验，升级时三选一强化。每局可换一批（R），凑齐搭配后自动生效，在暂停菜单查看。闯关模式逐段清怪后挑战本章首领。首领蓄力时减伤，收招后攻击可多打 35% 伤害。无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
+        <p>击杀敌人获得经验，升级时三选一强化（正在出招时会在收招后弹出，最长等待 0.6 秒）。每局可换一批（R），凑齐搭配后自动生效，在暂停菜单查看。强化池含护盾、暴击、破盾、首领克星与共振易伤，共 8 组搭配。闯关模式逐段清怪后挑战本章首领。首领蓄力时减伤，收招后攻击可多打 35% 伤害。无尽模式波次无限增强，每 5 波精英、每 10 波奶康。</p>
         <p>四季擂台使用固定能力，不给奶币或星星。一命四战保留生命与护盾，场间可以回血或加攻。冬章奶康半血时披上冰甲。连续被红区招式击中会积寒，最多两层，每层让下一次红区伤害提高 15% / 35% / 60%（第 10～12 关）。躲开一次即可清除，还会削弱冰甲。</p>
         <p>敌方机制：豆脚被近战击倒会减速奶娃（远程击杀不触发）；奶豆治疗、肥嘟嘟加攻、牛来套盾附近敌人；噜噜投掷橘子；唐包降智光环持续扣血且无视受击无敌帧；咕咕嘎嘎半血后转近战狂暴；奶康发射降维子弹（可起跳躲避）并召唤援军。</p>
         <p>通关闯关关卡可获得奶币：首次通关全额，重复通关 30%；失败或无尽模式不产出奶币。奶币只能在主菜单的「强化奶娃」中用于永久强化，与局内资源互不通用。</p>
@@ -2850,7 +2793,7 @@
     document.getElementById('helpClose').addEventListener('click', dismiss);
   }
 
-  const GAME_KEYS = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'ShiftLeft', 'ShiftRight', 'KeyP', 'Escape']);
+  const GAME_KEYS = new Set(['KeyA', 'KeyD', 'KeyS', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'ShiftLeft', 'ShiftRight', 'KeyP', 'Escape']);
   window.addEventListener('keydown', event => {
     if (touchSettingsPanel && touchSettingsPanel.classList.contains('visible')) {
       if (event.code === 'Escape') {

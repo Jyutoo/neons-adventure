@@ -266,35 +266,40 @@ test('失守复盘指出突破者、行号和本章操作，不带入下一次�
   assert.equal(g.state, 'running');
 });
 
-test('援军耗尽且清场后灯格射手斜射合围，仍受距离和冰冻限制，其他格不跨行', () => {
+test('灯格射手在本行无敌人时即可斜射支援奶康，仍受距离、同行敌人与冰冻限制', () => {
   const { g, api, env, place, spawn } = tower(12);
   g.queue = [];
   const boss = spawn('boss', 0, 870);
-  const pal = spawn('basic', 1);
+  const pal = spawn('basic', 4);
   const lit = place('snake', 4, 2);
   place('monkey', 3, 1);
   place('dragon', 3, 2);
   place('tiger', 2, 5);
   for (const plant of g.plants) plant.timer = 0;
-  boss.squads = 2;
   api.updateZombies(.01);
   api.updatePlants(.01);
-  assert.equal(g.projectiles.length, 0);
-  boss.squads = 3;
-  api.updateZombies(.01);
-  api.updatePlants(.01);
-  assert.equal(g.projectiles.length, 0);
+  assert.equal(g.projectiles.length, 1);
+  assert.equal(g.projectiles[0].guided, false, '本行仍有敌人时优先打同行敌人而非跨行');
+  assert.equal(g.projectiles[0].targetId, pal.id);
+  g.projectiles = [];
+
   pal.dying = true;
   lit.frozenUntil = g.time + 1;
   api.updateZombies(.01);
   api.updatePlants(.01);
-  assert.equal(g.projectiles.length, 0);
+  assert.equal(g.projectiles.length, 0, '冰冻时不能开火');
+
+  boss.squads = 3;
+  api.updateZombies(.01);
   g.time += 2;
+  lit.timer = 0;
   api.updatePlants(.01);
   api.render();
   assert.match(env.nodes.get('bossPhase').textContent, /灯格/);
   assert.equal(g.projectiles.length, 1);
   const shot = g.projectiles[0];
+  assert.equal(shot.guided, true, '本行无敌人时转为跨行支援奶康');
+  assert.equal(shot.targetId, boss.id);
   const y = shot.y;
   api.updateProjectiles(.2);
   assert.ok(shot.y < y);

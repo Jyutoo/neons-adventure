@@ -345,8 +345,8 @@ test('Mode A monkey throws one seed per target for up to two targets in its row'
   const seedRule = css.match(/\.projectile\.seed\s*\{[^}]*\}/)?.[0] || '';
   assert.match(seedRule, /#8a5a2b|#6f451f/i, '果核应为棕色系');
   assert.doesNotMatch(seedRule, /#fff0a5/, '不应再是奶黄色发光球');
-  const gameJs = fs.readFileSync(path.join(root, 'src/js/game.js'), 'utf8');
-  assert.match(gameJs, /本行有 2 个目标时同时各投 1 颗/);
+  const towerData = fs.readFileSync(path.join(root, 'src/js/tower-data.js'), 'utf8');
+  assert.match(towerData, /本行有 2 个目标时同时各投 1 颗/);
 });
 
 

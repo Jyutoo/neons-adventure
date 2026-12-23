@@ -100,6 +100,8 @@ body.overlay-open #weather i { animation-play-state: paused; }
 .player { position: absolute; width: 104px; height: 132px; transform-origin: 50% 100%; z-index: 3; pointer-events: none; }
 /* 固定画布关键帧：每帧 176×152（脚底基准点 (88,144)，角色面朝右），img 距框底 -8px 使基准点重合 p.x/p.y。
    rig 负责翻转与根位移，lean 绕髋部前倾，body-wrap 负责脚底挤压；变量由 action-pose.js 每帧写入，只影响表现。 */
+.player.chilled .player-shadow { background: radial-gradient(ellipse at center, rgba(126, 207, 255, .65) 0%, rgba(126, 207, 255, .25) 48%, rgba(126, 207, 255, 0) 74%); box-shadow: 0 0 12px rgba(126, 207, 255, .55); }
+.player.chilled .player-sprite { filter: drop-shadow(0 0 10px rgba(122, 198, 255, .7)); }
 .player-shadow { position: absolute; left: 50%; bottom: -2px; width: 78px; height: 13px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(40, 64, 32, .42) 0%, rgba(40, 64, 32, .2) 45%, rgba(40, 64, 32, 0) 72%); transform: translateX(-50%) scaleX(var(--shadow-s, 1)); opacity: var(--shadow-o, .3); pointer-events: none; }
 .player-rig { position: absolute; inset: 0; transform-origin: 50% 100%; transform: translate(var(--rig-x, 0px), var(--rig-y, 0px)); }
 .player.flip .player-rig { transform: translate(var(--rig-x, 0px), var(--rig-y, 0px)) scaleX(-1); }
@@ -145,6 +147,8 @@ body.overlay-open #weather i { animation-play-state: paused; }
 .enemy-figure { position: absolute; inset: 0; transform-origin: 50% 100%; transform: translateX(var(--hit-dx, 0px)) rotate(var(--hit-rot, 0deg)) scale(var(--hit-sx, 1), var(--hit-sy, 1)); }
 .enemy img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 7px rgba(120, 40, 30, .28)); }
 .enemy.windup img { animation: enemyWindup .25s linear infinite alternate; }
+/* 普通敌人从起手到出手全程显示渐强蓄力环，长前摇（唐包/牛来）也能读招；--windup 由渲染循环写入 0→1。 */
+.enemy.windup .enemy-figure::after { content: ""; position: absolute; inset: -6%; border-radius: 50%; border: 2px solid rgba(255, 170, 70, .8); box-shadow: 0 0 calc(4px + 10px * var(--windup, 0)) rgba(255, 140, 50, .65); opacity: calc(.28 + .72 * var(--windup, 0)); transform: scale(calc(.84 + .16 * var(--windup, 0))); pointer-events: none; }
 .enemy.dying { pointer-events: none; }
 .enemy-hp { position: absolute; left: 50%; top: -12px; width: 70%; height: 6px; transform: translateX(-50%); border-radius: 999px; background: rgba(40, 60, 35, .35); overflow: hidden; }
 .enemy-hp > div { height: 100%; width: 100%; background: linear-gradient(90deg, #f0a24e, #d9553f); }
@@ -261,7 +265,9 @@ body.overlay-open #weather i { animation-play-state: paused; }
 @keyframes shockPulse { from { filter: brightness(1); } to { filter: brightness(1.25); } }
 
 .upgrade-chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; }
-.upgrade-chip { padding: 2px 7px; border-radius: 999px; background: #e2eec6; color: #3f6536; font-size: 12px; font-weight: 800; }
+.upgrade-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px; background: #e2eec6; color: #3f6536; font-size: 12px; font-weight: 800; }
+.upgrade-chip .chip-name { font-size: 11px; line-height: 1; }
+.upgrade-chip b { font-size: 11px; }
 .upgrade-card { width: min(860px, 86%); padding: 26px; border-radius: 24px; background: var(--cream); border: 1px solid #e0e9d0; box-shadow: 0 24px 60px rgba(30,49,23,.2); text-align: center; }
 .upgrade-card h2 { margin: 4px 0 18px; color: var(--ink); font-size: 28px; }
 .upgrade-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -400,6 +406,7 @@ body.touch-settings-open .touch-btn.layout-dragging, body.touch-settings-open .t
   display: inline-block;
   background: url("../assets/ui/skills.webp") 0 0 / 400% 300% no-repeat;
 }
+.perk.power { background-position: 0 0; }
 .perk.ironhead { background-position: 33.33% 0; }
 .perk.breath { background-position: 66.67% 0; }
 .perk.deepbreath { background-position: 100% 0; }
@@ -411,6 +418,12 @@ body.touch-settings-open .touch-btn.layout-dragging, body.touch-settings-open .t
 .perk.dashmaster { background-position: 32% 100%; }
 .perk.combomaster { background-position: 66.67% 100%; }
 .perk.recover { background-position: 100% 100%; }
+/* 新增构筑卡复用现有技能图集位置，保持图标风格一致。 */
+.perk.bubble { background-position: 33.33% 50%; }
+.perk.crit { background-position: 75% 0; }
+.perk.pierce { background-position: 50% 0; }
+.perk.bossbane { background-position: 0 50%; }
+.perk.resonance { background-position: 66.67% 50%; }
 .upgrade-option {
   position: relative;
   align-items: center;

@@ -146,13 +146,13 @@
         <div id="unitDetail" class="unit-detail">
           <div class="detail-placeholder">拖动卡牌到草地种植<br>也可以点击卡牌再选格子</div>
         </div>
-        <button id="shovelButton" class="shovel-button"><svg><use href="#i-shovel"></use></svg><span>小铲子</span><small>移除已放置角色</small></button>
+        <button id="shovelButton" class="shovel-button"><svg><use href="#i-shovel"></use></svg><span>小铲子</span><small>移除并返还 50% 奶黄</small></button>
       </aside>
 
       <section class="play-column">
         <div class="level-strip glass-panel">
           <div class="wave-copy"><span class="eyebrow">守护进度</span><strong id="waveLabel">第 1 / 5 波</strong></div>
-          <div class="progress-track"><div id="levelProgress" class="progress-fill"></div><span id="progressText">0 / 35</span></div>
+          <div class="progress-track"><div id="levelProgress" class="progress-fill"></div><span id="progressText">0 / 0</span></div>
           <div class="garden-state"><img id="gardenIcon" alt=""><span id="gardenStatus"></span></div>
           <div id="bossHud" class="boss-hud">
             <div><strong id="towerBossName">奶康</strong><span id="bossPhase">召唤援军 · 远程压制</span></div>
@@ -198,6 +198,9 @@
   <script src="js/dialog.js"></script>
   <script src="js/orientation.js"></script>
   <script src="js/music.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/tower-data.js"></script>
+  <script src="js/baby-video.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

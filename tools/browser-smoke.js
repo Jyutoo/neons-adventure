@@ -1182,6 +1182,8 @@ async function main() {
           boss.nextSkill = 0;
           boss.skillCount = 2;
           a.updateZombies(.01);
+          // 等待图片解码期间 rAF 仍会推进；把读条拉长，避免慢机/并行验证时反制窗口提前结束。
+          if (boss.cast) boss.cast.at = g.time + 30;
           a.render();
           const img = document.querySelector('#zombieLayer img');
           await img.decode();

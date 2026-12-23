@@ -147,7 +147,8 @@ function boot({ files = [], search = '', save = createStorage(), globals = {} } 
   const scripts = files.flatMap(file => {
     const deps = file === 'upgrade.js'
       ? ['tower-logic.js', 'action-data.js', 'action-logic.js', 'music.js']
-      : file === 'game.js' || file === 'action.js' ? ['music.js'] : [];
+      : file === 'game.js' ? ['tower-data.js', 'baby-video.js', 'music.js', 'audio.js']
+      : file === 'action.js' ? ['action-touch.js', 'action-boss.js', 'music.js', 'audio.js'] : [];
     return [...deps.filter(dep => !files.includes(dep)), file];
   });
   for (const file of scripts) {
