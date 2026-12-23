@@ -200,4 +200,4 @@ node tools/browser-smoke.js
 
 ## 美术与字体
 
-本版标题、入口、奶娃表情、技能图标、四季场景与棋盘使用生成式绘图制作，运行时加载仓库内的 WebP。标题与交互文字使用 [站酷快乐体](https://github.com/google/fonts/tree/main/ofl/zcoolkuaile) 的本地 WOFF2 字符子集，采用 [SIL Open Font License 1.1](src/assets/ui/OFL.txt)。未收录的字符由系统中文字体补足。
+本版标题、入口、奶娃表情、技能图标、四季场景与棋盘使用生成式绘图制作，运行时加载仓库内的 WebP。标题与交互文字使用 [站酷快乐体](https://github.com/google/fonts/tree/main/ofl/zcoolkuaile) 的本地 WOFF2 精简子集（覆盖全部游戏界面文案汉字，由 `python tools/update-display-font.py` 从官方 TTF 生成），采用 [SIL Open Font License 1.1](src/assets/ui/OFL.txt)。个别未收录的图形符号由系统中文字体补足。

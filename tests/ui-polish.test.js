@@ -135,3 +135,21 @@ test("首页玩法选择卡悬停不清空背景图，背景图由独立伪元�
   assert.match(menu, /\.mode-option:last-child::before\s*\{[^}]*moon\.webp/);
   assert.ok(menu.includes('.mode-option:hover::before { transform: scale(1.08); }'), '悬停时背景伪元素放大 1.08 倍');
 });
+
+test('快乐体子集覆盖全部界面 HTML/JS 汉字，避免同一标题内混用回退字体', () => {
+  const { readWoff2Codepoints } = require('./helpers/woff2.js');
+  const cmap = readWoff2Codepoints(path.join(SRC, 'assets', 'ui', 'zcool-kuaile.woff2'));
+  const chars = new Set();
+  for (const f of fs.readdirSync(SRC).filter(name => name.endsWith('.html'))) {
+    for (const ch of fs.readFileSync(path.join(SRC, f), 'utf8')) chars.add(ch);
+  }
+  for (const f of fs.readdirSync(path.join(SRC, 'js')).filter(name => name.endsWith('.js'))) {
+    for (const ch of fs.readFileSync(path.join(SRC, 'js', f), 'utf8')) chars.add(ch);
+  }
+  const missing = [...chars].filter(ch => {
+    const cp = ch.codePointAt(0);
+    return cp >= 0x4E00 && cp <= 0x9FFF && !cmap.has(cp);
+  });
+  assert.deepEqual(missing, [], `字体子集缺少界面汉字：${missing.join('')}（请运行 python tools/update-display-font.py 重新生成）`);
+  for (const ch of '共振易伤') assert.ok(cmap.has(ch.codePointAt(0)), `「${ch}」须在快乐体子集中`);
+});

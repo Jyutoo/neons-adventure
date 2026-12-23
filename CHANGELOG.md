@@ -1,5 +1,18 @@
 # 优化记录
 
+## 2026-12-23 补全站酷快乐体子集，消除标题内汉字混用字体
+
+**更新类型：** 字体资源修复 / 防回归测试 / 开发工具
+
+**改动内容：**
+- 根因：原 `zcool-kuaile.woff2` 是较小字符子集，缺少「振、易」等后加卡牌名/文案汉字；CSS 回退到微软雅黑，导致「共振易伤」中「共、伤」是快乐体、「振、易」是黑体（以及描述、首领名、按钮等其他使用 `var(--display)` 的位置同样存在一字两体）。
+- 从 `google/fonts` 官方仓库 `ZCOOLKuaiLe-Regular.ttf`（SIL OFL 1.1）重新生成 `src/assets/ui/zcool-kuaile.woff2`：收录 `src/*.html` 与 `src/js/*.js` 出现的全部字符与原旧子集的并集，汉字 0 缺失，体积仅由约 107KB 增至约 114KB。
+- 新增 `tools/update-display-font.py`（一键从官方 TTF 重建子集）与 `tests/helpers/woff2.js`（零依赖 Node WOFF2/cmap 解析器）；`tests/ui-polish.test.js` 新增断言：字体子集必须覆盖 HTML/JS 中所有汉字，后续新增文案漏字会直接被测试拦截。
+
+**影响范围：** 所有使用 `var(--display)` 的标题、卡牌名、按钮、公告等文字外观统一为同一款快乐体，不改动任何布局尺寸逻辑与玩法数值。
+
+**实际验证方式：** 无头 Chrome 逐字测量「共、振、易、伤、二、段、跳、空」在 `var(--display)` 下的渲染宽度，全部为 92px（与纯快乐体一致，微软雅黑为 100px），截图确认字形统一；`node --test tests/*.test.js` 与 `node tools/browser-smoke.js` 全量通过。
+
 ## 2026-12-23 修复玩法选择弹窗「闯关模式」悬停变空白
 
 **更新类型：** 缺陷修复 / 悬停反馈优化 / 回归测试
