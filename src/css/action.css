@@ -190,7 +190,7 @@ body.overlay-open #weather i { animation-play-state: paused; }
 .kick-arc { position: absolute; width: 84px; height: 62px; border-radius: 50%; border: 6px solid transparent; border-top-color: rgba(255, 255, 243, .95); border-right-color: rgba(255, 225, 107, .8); transform: translate(-50%, -50%) rotate(10deg); animation: kickArc .26s ease-out forwards; pointer-events: none; }
 .impact-burst { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 243, .96) 0 16%, rgba(255, 225, 107, .82) 30%, rgba(255, 225, 107, 0) 66%); border: 3px solid rgba(255, 255, 243, .8); transform: translate(-50%, -50%); animation: impactPop .28s ease-out forwards; pointer-events: none; }
 .impact-burst.heavy { width: 78px; height: 78px; border-width: 4px; }
-.dash-ghost { position: absolute; width: 176px; height: 152px; background: url(../assets/baby/poses/run.png) center bottom / contain no-repeat; transform: translate(-50%, calc(-100% + 8px)) scaleX(var(--ghost-flip, 1)); opacity: .32; filter: saturate(.4) brightness(1.3); animation: ghostFade .3s ease-out forwards; pointer-events: none; }
+.dash-ghost { position: absolute; width: 176px; height: 152px; background: url(../assets/baby/poses/dash.png) center bottom / contain no-repeat; transform: translate(-50%, calc(-100% + 8px)) scaleX(var(--ghost-flip, 1)); opacity: .32; filter: saturate(.4) brightness(1.3); animation: ghostFade .3s ease-out forwards; pointer-events: none; }
 .run-dust { position: absolute; width: 22px; height: 9px; border-radius: 50%; background: rgba(238, 224, 180, .78); filter: blur(1px); animation: runDust .34s ease-out forwards; pointer-events: none; }
 @keyframes runDust { 0% { opacity: .7; transform: translate(-50%, -50%) translateY(-2px) scale(.45); } 100% { opacity: 0; transform: translate(-50%, -50%) translateY(-15px) scale(1.25); } }
 /* 二段跳气流：脚底两层向外扩散的空气环（jetRing）+ 四道向下扇形展开的短气流（jetStreak）。
@@ -207,7 +207,8 @@ body.overlay-open #weather i { animation-play-state: paused; }
 @keyframes jetStreak { 0% { opacity: 0; transform: rotate(var(--rot)) translateX(2px) scaleX(.3); } 18% { opacity: .95; } 60% { opacity: .7; } 100% { opacity: 0; transform: rotate(var(--rot)) translateX(36px) scaleX(1.2); } }
 .dash-ghost.flip { --ghost-flip: -1; }
 .dirt-burst { position: absolute; width: 120px; height: 36px; border-radius: 50%; background: radial-gradient(ellipse, rgba(180,140,90,.55), transparent 70%); transform: translate(-50%, -50%); animation: dustFade .5s ease-out forwards; }
-.sound-wave { position: absolute; height: 92px; border-radius: 50%; background: radial-gradient(ellipse at left, rgba(197, 255, 238, .92), rgba(92, 198, 178, .45) 55%, transparent 78%); box-shadow: 0 0 16px rgba(110, 220, 200, .35); transform: translate(-50%, -50%); animation: soundFade .35s ease-out forwards; }
+.sound-wave { position: absolute; height: 92px; border-radius: 50%; background: radial-gradient(ellipse at left, rgba(197, 255, 238, .92), rgba(92, 198, 178, .45) 55%, transparent 78%); box-shadow: 0 0 16px rgba(110, 220, 200, .35); transform-origin: 0 50%; transform: translate(0, -50%); animation: soundFade .35s ease-out forwards; pointer-events: none; }
+.sound-wave.reverse { background: radial-gradient(ellipse at right, rgba(197, 255, 238, .92), rgba(92, 198, 178, .45) 55%, transparent 78%); transform-origin: 100% 50%; transform: translate(-100%, -50%); animation-name: soundFadeReverse; }
 .enemy.resonating img { filter: drop-shadow(0 0 12px rgba(96, 210, 190, .85)) brightness(1.06); }
 .enemy.healed img { filter: drop-shadow(0 0 10px rgba(142, 227, 107, .95)) brightness(1.07); }
 .enemy.buffed img { filter: drop-shadow(0 0 10px rgba(255, 170, 70, .95)) brightness(1.08); }
@@ -236,7 +237,8 @@ body.overlay-open #weather i { animation-play-state: paused; }
 @keyframes enemyWindup { from { transform: translateY(0); } to { transform: translateY(-4px); } }
 @keyframes floatUp { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -36px); } }
 @keyframes dustFade { from { opacity: .9; transform: translate(-50%, -50%) scale(.7); } to { opacity: 0; transform: translate(-50%, -50%) scale(1.15); } }
-@keyframes soundFade { from { opacity: .95; transform: translate(-50%, -50%) scaleX(.7); } to { opacity: 0; transform: translate(-50%, -50%) scaleX(1.25); } }
+@keyframes soundFade { 0% { opacity: .95; transform: translate(0, -50%) scaleX(.35); } 30% { opacity: .88; } 100% { opacity: 0; transform: translate(0, -50%) scaleX(1); } }
+@keyframes soundFadeReverse { 0% { opacity: .95; transform: translate(-100%, -50%) scaleX(.35); } 30% { opacity: .88; } 100% { opacity: 0; transform: translate(-100%, -50%) scaleX(1); } }
 
 .wave-announce { position: absolute; left: 50%; top: 32%; z-index: 14; transform: translateX(-50%); font: 400 46px/1.15 var(--display); letter-spacing: .06em; color: #fff7c4; text-shadow: 0 3px 0 #7c4219, 0 6px 14px rgba(64,35,12,.32); animation: waveIn 1.6s ease forwards; pointer-events: none; white-space: nowrap; }
 @keyframes waveIn { 0% { opacity: 0; transform: translate(-50%, 12px) scale(.9); } 18%, 72% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -18px) scale(1.04); } }

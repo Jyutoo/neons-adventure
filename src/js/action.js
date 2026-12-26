@@ -11,6 +11,12 @@
   const FIRE_MOUTH_OFFSET = 70;
   const FIRE_BAND_HEIGHT = 92;
   const FIRE_BACK_TOLERANCE = 20;
+  // 以下仅为特效视觉挂点（相对 p.x / p.y 偏移），不参与命中盒或伤害判定：
+  // firePush 双掌中心在锚点前约 +56px、最远指尖 +71px、高度约距地 92px，音波从掌前向外推出；
+  // 三段轻击拳峰分别在锚点前 +68/+58/+50px、高度距地 87/83/120px，拳风贴合各自拳位。
+  const FIRE_WAVE_START_OFFSET = 64;
+  const FIRE_WAVE_Y_OFFSET = 88;
+  const PUNCH_FX_OFFSETS = [[78, 87], [70, 83], [62, 114]];
 
   const stage = document.getElementById('stage');
   const world = document.getElementById('world');
@@ -139,12 +145,14 @@
       moving: false,
       hurtUntil: 0,
       ghostTimer: 0,
-      // 纯视觉跑步状态：只驱动关键帧循环与过渡，不参与位移/碰撞/命中计算。
+      // 纯视觉跑步/空中状态：只驱动关键帧循环与过渡，不参与位移/碰撞/命中计算。
       runPhase: 0,
       runBlend: 0,
       runTurn: 0,
       runFacing: 1,
-      runSpeedNorm: 1
+      runSpeedNorm: 1,
+      landTimer: 0,
+      airJumpTimer: -1
     };
   }
 
@@ -558,13 +566,24 @@
   };
   const POSE_FRAMES = (Pose && Pose.frames) || {
     idle: 'assets/baby/poses/idle.png',
-    run: 'assets/baby/poses/run.png',
-    runA: 'assets/baby/poses/runA.png',
-    runB: 'assets/baby/poses/runB.png',
-    runC: 'assets/baby/poses/runC.png',
-    runD: 'assets/baby/poses/runD.png',
-    punch: 'assets/baby/poses/punch.png',
-    punchB: 'assets/baby/poses/punchB.png',
+    run01: 'assets/baby/poses/run_01.png',
+    run02: 'assets/baby/poses/run_02.png',
+    run04: 'assets/baby/poses/run_04.png',
+    run05: 'assets/baby/poses/run_05.png',
+    jump: 'assets/baby/poses/jump.png',
+    apex: 'assets/baby/poses/apex.png',
+    fall: 'assets/baby/poses/fall.png',
+    land: 'assets/baby/poses/land.png',
+    dash: 'assets/baby/poses/dash.png',
+    dive: 'assets/baby/poses/dive.png',
+    skid: 'assets/baby/poses/skid.png',
+    doubleJump: 'assets/baby/poses/doubleJump.png',
+    punchPrep: 'assets/baby/poses/punchPrep.png',
+    punch1: 'assets/baby/poses/punch1.png',
+    punch2: 'assets/baby/poses/punch2.png',
+    punch3: 'assets/baby/poses/punch3.png',
+    fireCharge: 'assets/baby/poses/fireCharge.png',
+    firePush: 'assets/baby/poses/firePush.png',
     kick: 'assets/baby/poses/kick.png'
   };
   const playerEl = document.createElement('div');
@@ -644,6 +663,8 @@
     p.onGround = false;
     p.coyote = 0;
     p.jumps += 1;
+    p.landTimer = 0;
+    p.airJumpTimer = airJump ? 0 : -1;
     sound('jump');
     if (airJump) spawnJumpJet(p);
   }
@@ -684,6 +705,7 @@
     const p = state.player;
     const prevX = p.x;
     const prevPhase = p.runPhase || 0;
+    const wasOnGround = p.onGround;
     const slowed = state.time < p.slowUntil ? p.slowMul : 1;
     const speed = DATA.player.speed * state.stats.moveSpeedMul * slowed;
     let dir = 0;
@@ -714,6 +736,16 @@
       p.onGround = false;
       p.coyote = Math.max(0, p.coyote - dt);
     }
+    // 纯视觉落地缓冲与二段跳上升计时：移动、离地或起跳立即打断落地蹲，不写回 p.y/p.vy/p.action。
+    if (p.onGround) {
+      p.airJumpTimer = -1;
+      if (!wasOnGround) p.landTimer = Math.max(0.01, Number(DATA.player.pose?.landTime) || 0.09);
+      else p.landTimer = Math.max(0, (p.landTimer || 0) - dt);
+      if (p.moving) p.landTimer = 0;
+    } else {
+      p.landTimer = 0;
+      if (Number.isFinite(p.airJumpTimer) && p.airJumpTimer >= 0) p.airJumpTimer += dt;
+    }
     clampPlayerX();
     updateRunVisual(p, dt, prevX, prevPhase);
   }
@@ -721,6 +753,7 @@
   function startAttack(index) {
     const p = state.player;
     const step = DATA.player.combo[index];
+    p.landTimer = 0;
     p.action = 'attack';
     p.airAttack = false;
     p.comboIndex = index;
@@ -737,6 +770,7 @@
   function startAirPoke() {
     const p = state.player;
     const step = DATA.player.combo[0];
+    p.landTimer = 0;
     p.action = 'attack';
     p.airAttack = true;
     p.comboIndex = 0;
@@ -1033,6 +1067,7 @@
 
   function startDive() {
     const p = state.player;
+    p.landTimer = 0;
     p.action = 'dive';
     p.airAttack = false;
     p.actionTimer = 0;
@@ -1060,6 +1095,7 @@
       p.comboIndex = 0;
       p.comboTimer = 0;
     }
+    p.landTimer = 0;
     p.action = 'dash';
     p.actionTimer = 0;
     p.dashUntil = state.time + DATA.player.dashDuration;
@@ -1076,6 +1112,7 @@
     if (state.status !== 'playing') return;
     const p = state.player;
     if (p.action || state.time < p.heavyReadyAt) return;
+    p.landTimer = 0;
     p.action = 'heavy';
     p.actionTimer = 0;
     p.hitResolved = false;
@@ -1089,6 +1126,7 @@
     if (state.status !== 'playing') return;
     const p = state.player;
     if (p.action || state.time < p.fireReadyAt) return;
+    p.landTimer = 0;
     p.action = 'fire';
     p.actionTimer = 0;
     p.hitResolved = false;
@@ -1113,7 +1151,14 @@
     const resonanceBonus = state.synergies.get('echoing')?.seconds || 0;
     const back = echo && { ...box, x: p.facing > 0 ? p.x - fire.range : p.x, w: fire.range };
     useFeature('fire', [box, back]);
-    if (echo) spawnEffect('', p.x - p.facing * fire.range / 2, box.y + box.h / 2, 'sound-wave echo', fire.range);
+    // 视觉波纹从双掌前缘（FIRE_WAVE_START_OFFSET）向出招方向扩散至原射程末端，亮端紧贴手掌；
+    // 命中盒 box / back 仍使用上面的原坐标与宽度，完全不随视觉挂点改变。
+    const waveLength = Math.max(40, fire.range - FIRE_WAVE_START_OFFSET);
+    const waveY = p.y - FIRE_WAVE_Y_OFFSET;
+    if (echo) {
+      const echoDir = -p.facing;
+      spawnEffect('', p.x + echoDir * FIRE_WAVE_START_OFFSET, waveY, echoDir > 0 ? 'sound-wave echo' : 'sound-wave echo reverse', waveLength);
+    }
     for (const enemy of [...state.enemies]) {
       if (enemy.hp <= 0) continue;
       const width = 68 * enemy.cfg.scale;
@@ -1138,7 +1183,7 @@
         if (!wasResonating) spawnEffect('震荡', enemy.x, enemy.y - 130, 'combat-text sonic');
       }
     }
-    spawnEffect('', p.x + p.facing * (fire.range / 2), p.y - FIRE_MOUTH_OFFSET, 'sound-wave', fire.range);
+    spawnEffect('', p.x + p.facing * FIRE_WAVE_START_OFFSET, waveY, p.facing > 0 ? 'sound-wave' : 'sound-wave reverse', waveLength);
   }
 
   function updatePlayerAction(dt) {
@@ -1159,7 +1204,8 @@
         const hits = resolveAttackHit(range, damage, step.knockback);
         if (hits && isThird && state.synergies.has('finisher')) p.heavyReadyAt = state.time;
         if (!prefersReducedMotion()) {
-          spawnEffect('', p.x + p.facing * 56, p.y - 70, isThird ? 'punch-arc heavy' : 'punch-arc');
+          const fx = PUNCH_FX_OFFSETS[p.comboIndex] || PUNCH_FX_OFFSETS[0];
+          spawnEffect('', p.x + p.facing * fx[0], p.y - fx[1], isThird ? 'punch-arc heavy' : 'punch-arc');
         }
       }
       if (p.actionTimer >= p.actionTotal) {
@@ -2667,6 +2713,8 @@
           runBlend: p.runBlend || 0,
           runSpeedNorm: p.runSpeedNorm || 1,
           runTurn: p.runTurn || 0,
+          landTimer: p.landTimer || 0,
+          airJumpTimer: p.airJumpTimer,
           time: state.time,
           hurt: state.time < (p.hurtUntil || 0),
           hurtRemaining: (p.hurtUntil || 0) - state.time,

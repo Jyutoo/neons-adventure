@@ -1,5 +1,23 @@
 # 优化记录
 
+## 2026-12-27 横版接入轻击三连与音波 v2 关键帧并修复音波 idle 驻留
+
+**更新类型：** 美术素材接入 / 动作姿态优化 / 测试与文档同步
+
+**改动内容：** 将 `attack-sonic-6f-v2.jpg` 切出的 `punchPrep / punch1 / punch2 / punch3 / fireCharge / firePush` 6 张 352×304 RGBA 亮黄色关键帧正式放入 `src/assets/baby/poses/`，`ActionPose.frames` 扩为 20 键；移除被替换的旧重复出拳 `poses/punch.png` 与 `poses/punchB.png`、临时目录 `poses-attack-v2/` 及不再适用的 `tools/calibrate-punch-poses.js`（原始源图保留在 `source-baby-poses/`）。`punchPose` 蓄力统一用 `punchPrep` 抱架，命中在 `windup` 同帧依次切 `punch1/punch2/punch3`，收招分母修正为 `recover - punchHold` 精确归零，`recover` 前段保拳、后段第 1/2 段回 `punchPrep` 衔接下一拳、第 3 段回 `idle`；`firePose` 修复全程停 `idle` 的问题，改为 `fireCharge` 聚气 → `windup` 同帧 `firePush` 推掌 → 收招 `t < 0.65` 保持推掌后回 `idle`。`DATA.player.pose` 仅调小纯视觉 `punchLunge/punchLean/punchSquash`，减小 `firePose` 的旋转/缩放叠加；音波波纹视觉起点移至双掌前缘（`p.x + facing*64, p.y - 88`），新增朝左 `.sound-wave.reverse` 镜像亮端并优化不透明度前段保持曲线，拳风位置按各段真实拳峰对齐；命中盒、伤害、冷却、`p.x/p.y`、碰撞与奖励均未改动。减动效保留全部离散切帧且无前冲位移与夸张缩放。同步更新 `tests/action-pose.test.js`、`tools/browser-smoke.js`、`AGENTS.md`、`README.md` 与 `src/assets/baby/README.md`，并重新生成快乐体字体子集覆盖新增注释汉字。未触碰 `baby.png`、`baby-glance.png` 与模式 A。
+
+**影响范围与实际验证方式：** 模式 B 轻击、音波视觉关键帧与纯视觉特效挂点；执行 `node --check src/js/*.js`、全量 `node --test tests/*.test.js`、`node tools/browser-smoke.js`，并用无头 Chrome 在真实舞台按当帧解码实拍轻击三连衔接、左右向音波聚气/推掌波纹与减动效离散切帧（无头截图验证不等同于真机手感验收）。
+
+
+## 2026-12-26 横版接入 v2 奶娃关键帧与动作流畅度优化
+
+**更新类型：** 美术素材接入 / 动作视觉优化 / 测试与文档同步
+
+**改动内容：** 将 v2 跑步（`run_01/run_02/run_04/run_05`）、跳跃三段（`jump/apex/fall`）、`land` 落地缓冲、`dash`/`dive`/`skid`/`doubleJump` 共 12 张新关键帧正式接入 `src/assets/baby/poses/`，清理退役旧 `run/runA–D` 与临时 `poses-v2/`（备选 `run_03/run_06` 归入 `source-baby-poses/v2/` 保留）。`ActionPose.frames` 与 `poseFor` 更新为新四相循环、按 `vy` 三段空中选帧、二段跳 `airJumpTimer` 团身帧、`runTurn` 比例急停 `skid` 与可被打断的纯视觉 `landTimer`（0.09s）落地缓冲；`action.js` 仅记录/递减视觉计时字段（顿帧时随 `updatePlayer` 冻结），不改位移、速度、碰撞盒、`p.x/p.y/vy`、命中帧、冷却与奖励；`DATA.player.pose` 调小 `runBounce/runSquash/runStretch/runLeanAmp/leanRun` 并调 `runStride` 120 避免与帧内重心叠加过猛。冲刺残影 `url` 同步改指 `dash.png`。旧 `punch.png`/`punchB.png` 用纯 Node 零依赖脚本 `tools/calibrate-punch-poses.js` 做 HSV 毛发色温校准靠近 `idle.png` 亮黄色（alpha 与轮廓不变、左右手交替不变）。同步更新单测、浏览器冒烟断言、`AGENTS.md`、`README.md`、`src/assets/baby/README.md`，并重新生成快乐体子集覆盖新增注释汉字。未触碰 `baby.png`、`baby-glance.png` 或模式 A。
+
+**影响范围与实际验证方式：** 模式 B 视觉关键帧与姿态映射；执行 `node --check src/js/*.js`、全量 `node --test tests/*.test.js`、`node tools/browser-smoke.js`，并用无头 Chrome 在桌面与横屏视口实拍跑动折返/急停、跳跃三段与落地缓冲、二段跳与气流、冲刺残影与俯冲帧、减动效固定帧，核对脚底基准线对齐、无白边与轮廓异常（无头截图验证不等同于真机手感验收）。
+
+
 ## 2026-12-23 补全站酷快乐体子集，消除标题内汉字混用字体
 
 **更新类型：** 字体资源修复 / 防回归测试 / 开发工具

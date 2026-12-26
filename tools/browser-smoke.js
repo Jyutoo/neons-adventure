@@ -731,6 +731,29 @@ async function main() {
         p.y = 560; p.vy = 0; p.onGround = true; p.jumps = 0; p.jumpBuffer = 0; p.action = null;
         document.getElementById('effectLayer').innerHTML = '';
         a.update(0.016);
+        // v2 动作帧序列：jump → apex → fall、二段跳 doubleJump、dash/残影、dive、真实落地 land 与移动打断
+        const v2 = {};
+        p.y = 400; p.onGround = false; p.vy = -500; a.renderFrame(); v2.rise = el.dataset.frame;
+        p.vy = 30; a.renderFrame(); v2.apex = el.dataset.frame;
+        p.vy = 380; a.renderFrame(); v2.fall = el.dataset.frame;
+        p.vy = -500; p.airJumpTimer = 0.04; a.renderFrame(); v2.dj = el.dataset.frame;
+        p.airJumpTimer = -1;
+        a.state.time = Math.max(a.state.time, 1); p.dashReadyAt = 0;
+        a.tryDash(); a.update(0.02); a.renderFrame();
+        v2.dash = el.dataset.frame;
+        v2.dashGhosts = document.querySelectorAll('#effectLayer .dash-ghost').length;
+        p.action = null; p.x = 360; p.y = 420; p.vy = 200; p.onGround = false;
+        document.getElementById('effectLayer').innerHTML = '';
+        a.tryAttack(); a.update(0.016); a.renderFrame();
+        v2.dive = el.dataset.frame;
+        for (let i = 0; i < 40 && p.action === 'dive'; i++) { a.state.hitstop = 0; a.update(1 / 60); }
+        a.renderFrame();
+        v2.land = el.dataset.frame; v2.landY = p.y;
+        a.pressTouch('ArrowRight', 77); a.update(0.016); a.releaseTouch(77); a.renderFrame();
+        v2.afterLandMove = el.dataset.frame; v2.landAfterMove = p.landTimer;
+        p.y = 560; p.vy = 0; p.onGround = true; p.jumps = 0; p.jumpBuffer = 0; p.action = null; p.moving = false; p.landTimer = 0;
+        p.invulnUntil = 0; p.dashIframesUntil = 0;
+        document.getElementById('effectLayer').innerHTML = '';
         p.x = 360; p.action = null; p.moving = false; p.hitResolved = false;
         const enemy = a.spawnEnemy('basic', p.x + 64, { speed: 0, range: -100 });
         enemy.hp = 500; enemy.maxHp = 500;
@@ -765,12 +788,63 @@ async function main() {
           src: sprite.currentSrc || sprite.src,
           effects: [...document.querySelectorAll('#effectLayer > *')].map(node => node.className)
         };
-        p.action = null; a.state.hitstop = 0;
+        // 轻击三连独立关键帧 + 段间抱架（不闪 idle）采样
+        a.state.enemies.length = 0;
+        a.state.status = 'playing'; a.state.hitstop = 0;
+        p.action = null; p.hitResolved = false; p.queuedCombo = false; p.comboIndex = 0; p.comboTimer = 0; p.moving = false;
+        p.invulnUntil = 0; p.hurtUntil = 0; p.x = 360; p.y = 560; p.onGround = true;
+        const dummy = a.spawnEnemy('basic', p.x + 66, { speed: 0, range: -100 });
+        dummy.hp = 5000; dummy.maxHp = 5000;
+        const chain = { windupFrames: [], hitFrames: [], hps: [] };
+        a.tryAttack();
+        for (let seg = 0; seg < 3; seg++) {
+          const step = window.ACTION_DATA.player.combo[seg];
+          if (seg > 0) { a.state.hitstop = 0; a.tryAttack(); }
+          if (seg > 0) { a.state.hitstop = 0; a.update(window.ACTION_DATA.player.combo[seg - 1].recover + 0.01); a.renderFrame(); chain.windupFrames.push(el.dataset.frame); }
+          else { a.update(0.01); a.renderFrame(); chain.windupFrames.push(el.dataset.frame); }
+          a.state.hitstop = 0;
+          a.update(step.windup); a.renderFrame();
+          chain.hitFrames.push(el.dataset.frame);
+          chain.hps.push(dummy.hp);
+        }
+        // 音波：fireCharge 蓄力 → windup 同帧 firePush + 掌前波纹 → 收招推掌保持/收回；朝左 reverse 波纹
+        p.action = null; p.hitResolved = false; p.queuedCombo = false; p.comboIndex = 0; p.moving = false;
+        p.facing = 1; p.invulnUntil = 0; a.state.hitstop = 0; a.state.time += 5; p.fireReadyAt = 0;
+        document.getElementById('effectLayer').innerHTML = '';
+        dummy.hp = 5000; dummy.x = p.x + 90;
+        const sonic = {};
+        a.tryFire(); a.update(0.04); a.renderFrame();
+        sonic.windup = el.dataset.frame;
+        sonic.waveBefore = document.querySelectorAll('#effectLayer .sound-wave').length;
+        a.state.hitstop = 0; a.update(window.ACTION_DATA.player.fire.windup - 0.04); a.renderFrame();
+        sonic.impact = el.dataset.frame;
+        sonic.hpAfter = dummy.hp;
+        sonic.expectedHp = 5000 - window.ACTION_DATA.player.fire.damage * a.state.stats.fireDamageMul * a.state.stats.attackDamageMul;
+        const waveEl = document.querySelector('#effectLayer .sound-wave:not(.echo)');
+        sonic.waveClass = waveEl ? waveEl.className : '';
+        sonic.waveLeft = waveEl ? parseFloat(waveEl.style.left) : NaN;
+        sonic.waveTop = waveEl ? parseFloat(waveEl.style.top) : NaN;
+        sonic.waveW = waveEl ? parseFloat(waveEl.style.width) : NaN;
+        sonic.pxAtWave = p.x; sonic.pyAtWave = p.y;
+        sonic.expectedW = window.ACTION_DATA.player.fire.range - 64;
+        const fSpan = (window.ACTION_DATA.player.pose.fireWindow) - (window.ACTION_DATA.player.pose.fireHold);
+        p.actionTimer = window.ACTION_DATA.player.fire.windup + window.ACTION_DATA.player.pose.fireHold + fSpan * 0.5;
+        a.renderFrame(); sonic.recEarly = el.dataset.frame;
+        p.actionTimer = window.ACTION_DATA.player.fire.windup + window.ACTION_DATA.player.pose.fireHold + fSpan * 0.8;
+        a.renderFrame(); sonic.recLate = el.dataset.frame;
+        p.action = null; p.hitResolved = false; p.facing = -1; a.state.time += 5; p.fireReadyAt = 0; a.state.hitstop = 0;
+        a.tryFire(); a.update(window.ACTION_DATA.player.fire.windup); a.renderFrame();
+        const revWave = document.querySelector('#effectLayer .sound-wave.reverse');
+        sonic.reverseLeft = revWave ? parseFloat(revWave.style.left) : NaN;
+        sonic.revPx = p.x;
+        sonic.reverseBg = revWave ? getComputedStyle(revWave).backgroundImage.includes('at right') || getComputedStyle(revWave).backgroundImage.includes('100%') : false;
+
+        p.action = null; p.facing = 1; p.moving = false; a.state.hitstop = 0;
         a.hurtPlayer(5); a.renderFrame();
         const hurt = { pose: el.dataset.pose, stage: el.dataset.stage, frame: el.dataset.frame };
         a.state.status = 'lost'; a.renderFrame();
         const dead = { pose: el.dataset.pose, frame: el.dataset.frame, bodyRot: parseFloat(el.style.getPropertyValue('--body-rot')), src: sprite.currentSrc || sprite.src };
-        return { idle, idleTransform2, combat, align, run1, run2, jump1, jet, windup, impact, heavy, hurt, dead, x0, xHit, cfg, frameSizes };
+        return { idle, idleTransform2, combat, align, run1, run2, jump1, jet, v2, windup, impact, heavy, chain, sonic, hurt, dead, x0, xHit, cfg, frameSizes };
       })()`);
       const hit = result.impact;
       must(Object.values(result.frameSizes).every(size => size && size[0] === 352 && size[1] === 304), `关键帧素材加载异常：${JSON.stringify(result.frameSizes)}`);
@@ -780,7 +854,10 @@ async function main() {
       must(result.idle.transform !== result.idleTransform2, '待机未做上下浮动循环');
       must(Math.abs(result.align.dx) <= 0.5 && result.align.bottomGap === 8 && result.align.width === 176 && result.align.height === 152, `关键帧画布未对齐脚底锚点：${JSON.stringify(result.align)}`);
       must(result.combat.pose === 'combat' && result.combat.frame === 'idle' && parseFloat(result.combat.bodySY) < 1, `战斗待机异常：${JSON.stringify(result.combat)}`);
-      must(result.run1.pose === 'run' && result.run1.stage === 'loop' && /^run[A-D]$/.test(result.run1.frame) && /run[A-D]\.png/.test(result.run1.src), `跑动四相帧异常：${JSON.stringify(result.run1)}`);
+      must(result.run1.pose === 'run' && result.run1.stage === 'loop' && /^run(01|02|04|05)$/.test(result.run1.frame) && /run_0[1245]\.png/.test(result.run1.src), `跑动四相帧异常：${JSON.stringify(result.run1)}`);
+      must(result.v2.rise === 'jump' && result.v2.apex === 'apex' && result.v2.fall === 'fall' && result.v2.dj === 'doubleJump', `v2 空中三段或二段跳帧异常：${JSON.stringify(result.v2)}`);
+      must(result.v2.dash === 'dash' && result.v2.dashGhosts > 0 && result.v2.dive === 'dive', `v2 冲刺/俯冲帧或残影异常：${JSON.stringify(result.v2)}`);
+      must(result.v2.land === 'land' && result.v2.landY === 560 && /^run(01|02|04|05)$/.test(result.v2.afterLandMove) && result.v2.landAfterMove === 0, `v2 落地缓冲或移动打断异常：${JSON.stringify(result.v2)}`);
       must(parseFloat(result.run1.hipRot) > 0 && (result.run1.rigY !== result.run2.rigY || result.run1.hipRot !== result.run2.hipRot), `跑动缺少起伏或髋轴前倾：${JSON.stringify({ a: result.run1, b: result.run2 })}`);
       must(result.run1.frame !== result.run2.frame, `跑动应随相位切换关键帧：${result.run1.frame} → ${result.run2.frame}`);
       must(result.jump1.jumps === 1 && result.jump1.jets === 0, `一段跳不应触发二段跳气流：${JSON.stringify(result.jump1)}`);
@@ -788,12 +865,12 @@ async function main() {
       must(result.jet.left === result.jet.preX && Math.abs(result.jet.top - (result.jet.preY + 2)) <= 0.05, `二段跳气流位置应在触发时的脚底：${JSON.stringify(result.jet)}`);
       must(result.jet.z === '1' && result.jet.pointer === 'none' && result.jet.ringAnim === 'jetRing' && result.jet.streakAnim === 'jetStreak', `二段跳气流层级/动画异常：${JSON.stringify(result.jet)}`);
       must(result.jet.afterExhausted === '1:2', `二段跳次数用尽后不应重复生成气流：${result.jet.afterExhausted}`);
-      must(result.windup.pose === 'punch1' && result.windup.stage === 'windup' && result.windup.frame === 'idle' && result.windup.hp === 500, `蓄力帧状态异常：${JSON.stringify(result.windup)}`);
-      must(hit.pose === 'punch1' && hit.stage === 'impact' && hit.frame === 'punch', `出拳帧状态异常：${hit.pose}/${hit.stage}/${hit.frame}`);
+      must(result.windup.pose === 'punch1' && result.windup.stage === 'windup' && result.windup.frame === 'punchPrep' && result.windup.hp === 500, `蓄力抱架帧状态异常：${JSON.stringify(result.windup)}`);
+      must(hit.pose === 'punch1' && hit.stage === 'impact' && hit.frame === 'punch1', `出拳帧状态异常：${hit.pose}/${hit.stage}/${hit.frame}`);
       must(hit.hp === 486, `挥拳命中当帧应扣 14 血：${hit.hp}`);
       must(hit.x === result.xHit, `挥拳视觉前冲不应改写玩家坐标：${hit.x} vs ${result.xHit}`);
       must(hit.rigX === `${result.cfg.punchLunge[0].toFixed(2)}px` && hit.bodyRot === `${result.cfg.punchLean[0].toFixed(2)}deg`, `出拳视觉变量异常：${hit.rigX} / ${hit.bodyRot}`);
-      must(/punch\.png/.test(hit.src) && hit.spriteWidth === 176 && hit.rigTransform !== 'none', `未切到侧视挥拳帧：${hit.src}`);
+      must(/punch1\.png/.test(hit.src) && hit.spriteWidth === 176 && hit.rigTransform !== 'none', `未切到第 1 段刺拳帧：${hit.src}`);
       must(hit.hitClass && hit.hitDx > 0 && hit.hitRot > 0, `敌人受击反馈未生效：${JSON.stringify({ hitClass: hit.hitClass, hitDx: hit.hitDx, hitRot: hit.hitRot })}`);
       must(hit.figureTransform !== 'none', '敌人骨架未应用受击位移');
       must(hit.effects.some(name => name.includes('impact-burst')) && hit.effects.some(name => name === 'punch-arc') && hit.effects.some(name => name === 'damage-number'), `命中特效缺失：${hit.effects.join(',')}`);
@@ -801,6 +878,12 @@ async function main() {
       must(result.heavy.rigX === `${result.cfg.heavyLunge.toFixed(2)}px` && /kick\.png/.test(result.heavy.src), `重击未切到踢腿帧：${result.heavy.rigX} / ${result.heavy.src}`);
       must(result.heavy.effects.some(name => name === 'kick-arc') && result.heavy.effects.some(name => name.includes('impact-burst') && name.includes('heavy')) && result.heavy.effects.some(name => name === 'damage-number heavy'), `重击特效异常：${result.heavy.effects.join(',')}`);
       must(!result.heavy.effects.some(name => name.includes('punch-arc')), '重击不应再出现拳风');
+      must(JSON.stringify(result.chain.windupFrames) === JSON.stringify(['punchPrep', 'punchPrep', 'punchPrep']) && JSON.stringify(result.chain.hitFrames) === JSON.stringify(['punch1', 'punch2', 'punch3']), `轻击三连抱架/出拳帧序列异常：${JSON.stringify(result.chain)}`);
+      const s = result.sonic;
+      must(s.windup === 'fireCharge' && s.waveBefore === 0 && s.impact === 'firePush' && Math.abs(s.hpAfter - s.expectedHp) < 0.01, `音波聚气/推掌与伤害同帧异常：${JSON.stringify(s)}`);
+      must(s.recEarly === 'firePush' && s.recLate === 'idle', `音波收招推掌保持/收回异常：${s.recEarly}/${s.recLate}`);
+      must(s.waveClass === 'sound-wave' && Math.abs(s.waveLeft - (s.pxAtWave + 64)) < 0.5 && Math.abs(s.waveTop - (s.pyAtWave - 88)) < 0.5 && Math.abs(s.waveW - s.expectedW) < 0.5, `音波掌前起点异常：${JSON.stringify(s)}`);
+      must(Number.isFinite(s.reverseLeft) && Math.abs(s.reverseLeft - (s.revPx - 64)) < 0.5, `朝左音波反向亮端异常：${JSON.stringify(s)}`);
       must(result.hurt.pose === 'hurt' && result.hurt.stage === 'hold' && result.hurt.frame === 'idle', `受击姿态异常：${JSON.stringify(result.hurt)}`);
       must(result.dead.pose === 'dead' && result.dead.frame === 'idle' && result.dead.bodyRot < -30 && /idle\.png/.test(result.dead.src), `失败倒地姿态异常：${JSON.stringify(result.dead)}`);
       await noHorizontalOverflow(cdp, '横版桌面');
